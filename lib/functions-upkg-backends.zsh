@@ -136,11 +136,54 @@ _upkg_run_search_dnf() {
   _upkg_finish_search_results dnf "${rows[@]}"
 }
 
+_upkg_parse_pacman_search_output() {
+  emulate -L zsh
+  setopt extendedglob
+
+  local manager=$1 output=$2
+  local line header rest repo name version desc
+  local -a rows=()
+
+  # Inline whitespace collapse and glob validation avoid per-line regex and
+  # function-call overhead on large repository search results.
+  for line in ${(f)output}; do
+    [[ -n $line ]] || continue
+
+    if [[ $line == [[:space:]]* ]]; then
+      if (( ${#rows[@]} > 0 )); then
+        desc=${line//$'\r'/}
+        desc=${desc//[$'\n'$'\t' ]##/ }
+        desc=${desc# }
+        desc=${desc% }
+        if [[ -n $desc ]]; then
+          if [[ ${rows[-1]} == *$'\t' ]]; then
+            rows[-1]+=$desc
+          else
+            rows[-1]+=" $desc"
+          fi
+        fi
+      fi
+      continue
+    fi
+
+    header=${line%% *}
+    rest=${line#"$header"}
+    rest=${rest# }
+    [[ $header == */* && -n $rest && $rest != "$line" ]] || continue
+    repo=${header%%/*}
+    name=${header#*/}
+    [[ -n $repo && -n $name && $repo != *[^[:alnum:]_.+-]* && $name != *[^[:alnum:]_@.+:-]* ]] || continue
+    version=${rest%% *}
+    rows+=("${name}"$'\t'"${version}"$'\t')
+  done
+
+  _upkg_finish_search_results "$manager" "${rows[@]}"
+}
+
 _upkg_run_search_pacman() {
   emulate -L zsh
 
-  local output diagnostic rc line header rest name version desc=''
-  local -a rows
+  local output diagnostic rc
 
   _upkg_search_progress pacman ''
   LC_ALL=C _upkg_capture_query pacman --color never -Ss -- "$@"
@@ -161,51 +204,13 @@ _upkg_run_search_pacman() {
     return 1
   fi
 
-  # Inline whitespace collapse and glob validation avoid per-line regex and
-  # function-call overhead on large repository search results.
-  () {
-    setopt localoptions extendedglob
-    local repo
-    for line in ${(f)output}; do
-      [[ -n $line ]] || continue
-
-      if [[ $line == [[:space:]]* ]]; then
-        if (( ${#rows[@]} > 0 )); then
-          desc=${line//$'\r'/}
-          desc=${desc//[$'\n'$'\t' ]##/ }
-          desc=${desc# }
-          desc=${desc% }
-          if [[ -n $desc ]]; then
-            if [[ ${rows[-1]} == *$'\t' ]]; then
-              rows[-1]+=$desc
-            else
-              rows[-1]+=" $desc"
-            fi
-          fi
-        fi
-        continue
-      fi
-
-      header=${line%% *}
-      rest=${line#"$header"}
-      rest=${rest# }
-      [[ $header == */* && -n $rest && $rest != "$line" ]] || continue
-      repo=${header%%/*}
-      name=${header#*/}
-      [[ -n $repo && -n $name && $repo != *[^[:alnum:]_.+-]* && $name != *[^[:alnum:]_@.+:-]* ]] || continue
-      version=${rest%% *}
-      rows+=("${name}"$'\t'"${version}"$'\t')
-    done
-  }
-
-  _upkg_finish_search_results pacman "${rows[@]}"
+  _upkg_parse_pacman_search_output pacman "$output"
 }
 
 _upkg_run_search_paru() {
   emulate -L zsh
 
-  local output diagnostic rc line header rest name version desc=''
-  local -a rows
+  local output diagnostic rc
 
   _upkg_search_progress paru ''
   LC_ALL=C _upkg_capture_query paru --color never -Ss -- "$@"
@@ -226,44 +231,7 @@ _upkg_run_search_paru() {
     return 1
   fi
 
-  # Inline whitespace collapse and glob validation avoid per-line regex and
-  # function-call overhead on large repository search results.
-  () {
-    setopt localoptions extendedglob
-    local repo
-    for line in ${(f)output}; do
-      [[ -n $line ]] || continue
-
-      if [[ $line == [[:space:]]* ]]; then
-        if (( ${#rows[@]} > 0 )); then
-          desc=${line//$'\r'/}
-          desc=${desc//[$'\n'$'\t' ]##/ }
-          desc=${desc# }
-          desc=${desc% }
-          if [[ -n $desc ]]; then
-            if [[ ${rows[-1]} == *$'\t' ]]; then
-              rows[-1]+=$desc
-            else
-              rows[-1]+=" $desc"
-            fi
-          fi
-        fi
-        continue
-      fi
-
-      header=${line%% *}
-      rest=${line#"$header"}
-      rest=${rest# }
-      [[ $header == */* && -n $rest && $rest != "$line" ]] || continue
-      repo=${header%%/*}
-      name=${header#*/}
-      [[ -n $repo && -n $name && $repo != *[^[:alnum:]_.+-]* && $name != *[^[:alnum:]_@.+:-]* ]] || continue
-      version=${rest%% *}
-      rows+=("${name}"$'\t'"${version}"$'\t')
-    done
-  }
-
-  _upkg_finish_search_results paru "${rows[@]}"
+  _upkg_parse_pacman_search_output paru "$output"
 }
 
 _upkg_run_search_brew() {

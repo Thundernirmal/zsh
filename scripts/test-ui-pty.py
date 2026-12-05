@@ -186,6 +186,43 @@ _ui_is_rich_terminal || exit 19
     assert b"captured-trunc 10 abcdefghijklmnop [abc...mnop]" in output, output
     assert b"direct-safe 4 abcdefghijklmnop [a\xe2\x80\xa6op\n] scratch=op" in output, output
     assert hashlib.sha256(output).hexdigest() == TRUNCATION_SHA256, output.decode(errors="replace")
+    # F1 & F2: verify rich-PTY SGR + glyph parity for _ui_panel_prefix_reply /
+    # _ui_color_reply and Unicode vs ASCII truncation markers in a live PTY.
+    rich_parity = run(r'''
+source "$1/25-theme.zsh"
+source "$1/lib/functions-common.zsh"
+COLUMNS=100
+_zsh_theme_resolve_settings || exit 20
+for _ZSH_UI_GLYPH_TIER in unicode ascii; do
+  print -nr -- "PREFIX_DIRECT:${_ZSH_UI_GLYPH_TIER}:"
+  _ui_panel_prefix
+  print ''
+  _ui_panel_prefix_reply
+  print -r -- "PREFIX_REPLY:${_ZSH_UI_GLYPH_TIER}:${REPLY}"
+  print -nr -- "COLOR_DIRECT:${_ZSH_UI_GLYPH_TIER}:"
+  _ui_color accent
+  _ui_reset
+  print ''
+  _ui_color_reply accent; c=$REPLY
+  _ui_reset_reply; r=$REPLY
+  print -r -- "COLOR_REPLY:${_ZSH_UI_GLYPH_TIER}:${c}${r}"
+  _ui_safe_truncate_reply 10 abcdefghijklmnopqrstu
+  print -r -- "SAFE_TRUNC:${_ZSH_UI_GLYPH_TIER}:${REPLY}"
+done
+''')
+    lines = dict(line.split(b":", 1) for line in rich_parity.splitlines() if b":" in line)
+    for tier, expected_glyph, expected_trunc in (
+        (b"unicode", "│ ".encode(), "abcd…qrstu".encode()),
+        (b"ascii", b"| ", b"abc...rstu"),
+    ):
+        p_direct = [l.split(b":", 2)[2] for l in rich_parity.splitlines() if l.startswith(b"PREFIX_DIRECT:" + tier + b":")][0]
+        p_reply = [l.split(b":", 2)[2] for l in rich_parity.splitlines() if l.startswith(b"PREFIX_REPLY:" + tier + b":")][0]
+        assert p_direct == p_reply and expected_glyph in p_reply and b"\x1b[" in p_reply, (tier, p_direct, p_reply)
+        c_direct = [l.split(b":", 2)[2] for l in rich_parity.splitlines() if l.startswith(b"COLOR_DIRECT:" + tier + b":")][0]
+        c_reply = [l.split(b":", 2)[2] for l in rich_parity.splitlines() if l.startswith(b"COLOR_REPLY:" + tier + b":")][0]
+        assert c_direct == c_reply and b"\x1b[" in c_reply, (tier, c_direct, c_reply)
+        s_trunc = [l.split(b":", 2)[2] for l in rich_parity.splitlines() if l.startswith(b"SAFE_TRUNC:" + tier + b":")][0]
+        assert s_trunc == expected_trunc, (tier, s_trunc, expected_trunc)
     print("ok: UI PTY parity, live width, fallback, scratch state, and public height override")
 
 

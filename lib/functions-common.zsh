@@ -194,8 +194,15 @@ _ui_safe_truncate_impl() {
 
 _ui_safe_truncate_reply() {
   emulate -L zsh
+  local width=$1
+  shift
+  local text="$*" non_ascii_pattern='*[^ -~]*'
+  if (( width > 0 )) && [[ $text != ${~non_ascii_pattern} ]] && (( ${#text} <= width )); then
+    REPLY=$text
+    return 0
+  fi
   local _UI_SAFE_TRUNCATE_OUT=''
-  _ui_safe_truncate_impl "$@"
+  _ui_safe_truncate_impl "$width" "$text"
   REPLY=$_UI_SAFE_TRUNCATE_OUT
 }
 

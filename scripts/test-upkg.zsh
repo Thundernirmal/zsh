@@ -2667,6 +2667,18 @@ printf "%s\n" "empty-name/ 1.0-1"
   assert_equals "${_UPKG_SEARCH_ROWS[1]}" $'pacman\tripgrep\t14.1.1-1\tfast search tool' 'pacman parser keeps valid row and description' || return 1
   _UPKG_SEARCH_ROWS=()
 
+  write_fake paru '
+printf "%s\n" "aur/ripgrep-git 14.1.1-1"
+printf "%s\n" "    fast search tool"
+printf "%s\n" "aur/repo/nested 1.0-1"
+printf "%s\n" "/empty-repo 1.0-1"
+printf "%s\n" "empty-name/ 1.0-1"
+'
+  _upkg_run_search_paru ripgrep
+  assert_equals "${#_UPKG_SEARCH_ROWS[@]}" 1 'paru parser accepts only valid repo/name headers' || return 1
+  assert_equals "${_UPKG_SEARCH_ROWS[1]}" $'paru\tripgrep-git\t14.1.1-1\tfast search tool' 'paru parser keeps valid row and description' || return 1
+  _UPKG_SEARCH_ROWS=()
+
   command rm -f "$fakebin/paru" "$fakebin/pacman"
   write_fake apt '
 case "$*" in
