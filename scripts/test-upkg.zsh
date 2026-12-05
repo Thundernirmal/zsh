@@ -1133,6 +1133,40 @@ EOF_ORACLE
   print -- 'ok: search parsers match the frozen pre-conversion oracle'
 }
 
+# ZSH-081: the npx capability check must see all of npm's output even when
+# replaying it to the caller blocks. With the caller's pipe already full, the
+# old multios tee stalled before writing its capture, so the check read an
+# empty file every time; the fixed capture completes before any replay.
+test_npm_npx_capture_complete() {
+  local npm_dir="$tmp_prefix/npx-capture" output
+
+  command mkdir -p "$npm_dir/bin" || return 1
+  print -rl -- '#!/bin/sh' \
+    'printf "%s\n" npx-key-one' \
+    'printf "%s\n" "npm cache usage: unsupported npx subcommand" >&2' \
+    'if IFS= read -r answer; then printf "%s\n" "read:$answer" >&2; fi' \
+    'exit 1' >"$npm_dir/bin/npm"
+  command chmod +x "$npm_dir/bin/npm" || return 1
+  output=$(print -r -- y | PATH="$npm_dir/bin:$original_path" zsh -f -c '
+    source "$1/55-ui-helpers.zsh" || exit 10
+    source "$1/60-functions.zsh" || exit 11
+    _zsh_functions_load || exit 12
+    _zsh_functions_load_domain upkg || exit 13
+    integer pfd rc
+    exec {pfd}> >(command sleep 2; command cat >/dev/null)
+    # Reopening through /dev/fd keeps O_NONBLOCK off the shared pipe.
+    command dd if=/dev/zero of=/dev/fd/$pfd bs=4096 count=1024 oflag=nonblock 2>/dev/null
+    _upkg_run_npm_npx_cache_command ls >&$pfd 2>&$pfd
+    rc=$?
+    exec {pfd}>&-
+    print -r -- "rc=$rc stdout=$_UPKG_NPM_NPX_STDOUT stderr=$_UPKG_NPM_NPX_STDERR"
+  ' zsh "$repo_dir")
+  assert_contains "$output" 'rc=1 ' 'npx capture keeps npm exit status while its replay is blocked' || return 1
+  assert_contains "$output" 'stdout=npx-key-one' 'npx capture holds npm stdout before the replay can drain' || return 1
+  assert_contains "$output" 'stderr=npm cache usage: unsupported npx subcommand' 'npx capture holds npm stderr before the replay can drain' || return 1
+  assert_not_contains "$output" 'read:' 'npx capture gives npm no stdin to wait on while its output is hidden' || return 1
+}
+
 main() {
   local output cmd_status route state_role npm_stdout npm_stderr stderr_output
   local parser_stdout="$tmp_prefix/upkg-parser.stdout"
@@ -2733,6 +2767,7 @@ esac
 
   test_upkg_timing || return 1
   test_upkg_parser_oracle || return 1
+  test_npm_npx_capture_complete || return 1
 }
 
 main "$@"

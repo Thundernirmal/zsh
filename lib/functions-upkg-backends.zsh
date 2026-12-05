@@ -1385,12 +1385,10 @@ _upkg_run_clean_nix() {
 
 _upkg_run_npm_npx_cache_command() {
   emulate -L zsh
-  setopt multios
 
   local action=$1
   local stdout_file='' stderr_file='' stdout_output='' stderr_output=''
   local rc
-  integer stdout_fd stderr_fd
 
   typeset -g _UPKG_NPM_NPX_STDOUT=''
   typeset -g _UPKG_NPM_NPX_STDERR=''
@@ -1406,23 +1404,16 @@ _upkg_run_npm_npx_cache_command() {
     return 1
   }
 
-  exec {stdout_fd}>&1 || {
-    command rm -f -- "$stdout_file" "$stderr_file"
-    return 1
-  }
-  exec {stderr_fd}>&2 || {
-    exec {stdout_fd}>&-
-    command rm -f -- "$stdout_file" "$stderr_file"
-    return 1
-  }
-
-  # Zsh multios duplicate each native stream to its original descriptor and a
-  # private diagnostic file, preserving output while allowing capability checks.
-  command npm cache npx "$action" >&$stdout_fd >"$stdout_file" 2>&$stderr_fd 2>"$stderr_file"
+  # npm writes straight to the private files, which are complete once it exits,
+  # and the streams are replayed afterwards. A multios tee could still be
+  # copying after npm exited, leaving the capability check an empty file.
+  # Nothing reaches the terminal until npm exits, so a prompt from a wrapper
+  # such as a Corepack shim must read EOF and fail rather than wait unseen.
+  command npm cache npx "$action" </dev/null >"$stdout_file" 2>"$stderr_file"
   rc=$?
 
-  exec {stdout_fd}>&-
-  exec {stderr_fd}>&-
+  [[ -s $stdout_file ]] && command cat -- "$stdout_file"
+  [[ -s $stderr_file ]] && command cat -- "$stderr_file" >&2
 
   stdout_output=$(<"$stdout_file")
   stderr_output=$(<"$stderr_file")
