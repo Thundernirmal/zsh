@@ -660,6 +660,62 @@ test_display_width() {
   assert_equals "$REPLY" 5 'truncated CJK rows fit the requested cells' || return 1
   truncated=$(_ui_safe_truncate 3 $'e\u0301x')
   assert_equals "$truncated" $'e\u0301x' 'combining sequences survive truncation' || return 1
+
+  # Q4: _ui_safe_truncate_reply parity with _ui_safe_truncate.
+  truncated=$(_ui_safe_truncate 10 'abcdefghijklmnopqrstu')
+  _ui_safe_truncate_reply 10 'abcdefghijklmnopqrstu'
+  assert_equals "$REPLY" "$truncated" '_ui_safe_truncate_reply matches _ui_safe_truncate for ASCII' || return 1
+  _ui_safe_truncate_reply 5 'ab雪cd'
+  assert_equals "$REPLY" "$(_ui_safe_truncate 5 'ab雪cd')" '_ui_safe_truncate_reply matches _ui_safe_truncate for CJK' || return 1
+
+  # Q7: _ui_pad_reply ASCII fast path (left and right alignment).
+  _ui_pad_reply left 6 'abc'
+  assert_equals "$REPLY" 'abc   ' '_ui_pad_reply ASCII fast path left-pads' || return 1
+  _ui_pad_reply right 6 'abc'
+  assert_equals "$REPLY" '   abc' '_ui_pad_reply ASCII fast path right-pads' || return 1
+
+  # Q6: invalid UTF-8 and truncated trailing multibyte sequences.
+  _ui_display_width $'\xff'
+  assert_equals "$REPLY" 1 'single invalid UTF-8 byte measures 1 cell' || return 1
+  _ui_display_width $'a\xffb'
+  assert_equals "$REPLY" 3 'embedded invalid UTF-8 byte measures 1 cell' || return 1
+  _ui_display_width $'\xe6\xbc'
+  assert_equals "$REPLY" 1 'truncated trailing multibyte sequence measures 1 cell' || return 1
+  _ui_display_width $'漢\xe6\xbc'
+  assert_equals "$REPLY" 3 'CJK plus truncated trailing multibyte measures 3 cells' || return 1
+
+  # Q5: verify hardcoded CJK/Hangul fast-path blocks match lib/ui-width-data.zsh.
+  if (( ! ${_ZSH_UI_WIDTH_DATA_LOADED:-0} )); then
+    source "$repo_dir/lib/ui-width-data.zsh" || return 1
+  fi
+  local fast_start fast_end idx covered
+  for fast_start fast_end in $(( 0x3250 )) $(( 0xA48C )) $(( 0xAC00 )) $(( 0xD7A3 )); do
+    for (( idx = 1; idx <= ${#_ZSH_UI_ZERO_START[@]}; idx++ )); do
+      if (( _ZSH_UI_ZERO_END[idx] >= fast_start && _ZSH_UI_ZERO_START[idx] <= fast_end )); then
+        print -u2 -- "not ok: fast-path wide block $fast_start..$fast_end overlaps zero-width table"
+        return 1
+      fi
+    done
+    covered=0
+    for (( idx = 1; idx <= ${#_ZSH_UI_WIDE_START[@]}; idx++ )); do
+      if (( _ZSH_UI_WIDE_START[idx] <= fast_start && _ZSH_UI_WIDE_END[idx] >= fast_end )); then
+        covered=1
+        break
+      fi
+    done
+    assert_equals "$covered" 1 "fast-path wide block $fast_start..$fast_end is covered by ui-width-data.zsh" || return 1
+  done
+
+  # Q3: _ui_panel_prefix_reply and _ui_color_reply match _ui_panel_prefix and _ui_color in plain/NO_COLOR/ascii modes.
+  _ui_panel_prefix_reply
+  assert_equals "$REPLY" "$(_ui_panel_prefix)" '_ui_panel_prefix_reply matches _ui_panel_prefix in plain mode' || return 1
+  assert_equals "$REPLY" '' '_ui_panel_prefix_reply is empty in plain mode' || return 1
+  _ui_color_reply accent
+  assert_equals "$REPLY" "$(_ui_color accent)" '_ui_color_reply matches _ui_color in plain mode' || return 1
+  NO_COLOR=1 _ui_panel_prefix_reply
+  assert_equals "$REPLY" '' '_ui_panel_prefix_reply is empty under NO_COLOR' || return 1
+  NO_COLOR=1 _ui_color_reply accent
+  assert_equals "$REPLY" '' '_ui_color_reply is empty under NO_COLOR' || return 1
 }
 
 test_human_bytes() {
@@ -684,6 +740,12 @@ test_human_bytes() {
   assert_equals "$output" '888PiB' 'large byte counts never overflow into negative text' || return 1
   output=$(_ui_human_bytes 9223372036854775807)
   assert_equals "$output" '8192PiB' 'the signed 64-bit ceiling formats without wrapping' || return 1
+
+  # Q7: direct _reply variants.
+  _ui_human_bytes_reply 1536
+  assert_equals "$REPLY" '1.5KiB' '_ui_human_bytes_reply formats fractional KiB' || return 1
+  _ui_human_kib_reply 1048576
+  assert_equals "$REPLY" '1.0GiB' '_ui_human_kib_reply formats GiB' || return 1
 }
 
 test_alias_probes_are_quiet() {

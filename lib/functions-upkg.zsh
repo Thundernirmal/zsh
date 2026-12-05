@@ -1090,23 +1090,14 @@ _upkg_format_search_rows() {
     _ui_panel_kv 'Results' "${#rows[@]} match(es)" muted text
     _ui_section_break
 
-    local c_border='' c_accent='' c_text='' c_info='' c_muted='' c_reset='' prefix
+    local c_accent='' c_text='' c_info='' c_muted='' c_reset='' prefix
     local non_ascii_pattern='*[^ -~]*'
-    if _ui_is_rich_terminal; then
-      c_reset=$'\033[0m'
-      if (( $+functions[_zsh_theme_sgr] )); then
-        _zsh_theme_sgr border fg ui && c_border=$REPLY
-        _zsh_theme_sgr accent fg ui && c_accent=$REPLY
-        _zsh_theme_sgr text fg ui && c_text=$REPLY
-        _zsh_theme_sgr info fg ui && c_info=$REPLY
-        _zsh_theme_sgr muted fg ui && c_muted=$REPLY
-      fi
-    fi
-    if _ui_ascii_mode; then
-      prefix="${c_border}| ${c_reset}"
-    else
-      prefix="${c_border}│ ${c_reset}"
-    fi
+    _ui_panel_prefix_reply; prefix=$REPLY
+    _ui_reset_reply; c_reset=$REPLY
+    _ui_color_reply accent; c_accent=$REPLY
+    _ui_color_reply text; c_text=$REPLY
+    _ui_color_reply info; c_info=$REPLY
+    _ui_color_reply muted; c_muted=$REPLY
 
     for row in "${rows[@]}"; do
       fields=("${(@ps:\t:)row}")

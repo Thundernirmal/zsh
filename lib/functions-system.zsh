@@ -490,25 +490,16 @@ ports() {
   fi
   _ui_section_break
 
-  local c_border='' c_info='' c_success='' c_warning='' c_text='' c_accent='' c_muted='' c_reset='' prefix c_state
+  local c_info='' c_success='' c_warning='' c_text='' c_accent='' c_muted='' c_reset='' prefix c_state
   local addr_cell port_cell proc_cell
-  if _ui_is_rich_terminal; then
-    c_reset=$'\033[0m'
-    if (( $+functions[_zsh_theme_sgr] )); then
-      _zsh_theme_sgr border fg ui && c_border=$REPLY
-      _zsh_theme_sgr info fg ui && c_info=$REPLY
-      _zsh_theme_sgr success fg ui && c_success=$REPLY
-      _zsh_theme_sgr warning fg ui && c_warning=$REPLY
-      _zsh_theme_sgr text fg ui && c_text=$REPLY
-      _zsh_theme_sgr accent fg ui && c_accent=$REPLY
-      _zsh_theme_sgr muted fg ui && c_muted=$REPLY
-    fi
-  fi
-  if _ui_ascii_mode; then
-    prefix="${c_border}| ${c_reset}"
-  else
-    prefix="${c_border}│ ${c_reset}"
-  fi
+  _ui_panel_prefix_reply; prefix=$REPLY
+  _ui_reset_reply; c_reset=$REPLY
+  _ui_color_reply info; c_info=$REPLY
+  _ui_color_reply success; c_success=$REPLY
+  _ui_color_reply warning; c_warning=$REPLY
+  _ui_color_reply text; c_text=$REPLY
+  _ui_color_reply accent; c_accent=$REPLY
+  _ui_color_reply muted; c_muted=$REPLY
 
   integer idx
   for (( idx = 1; idx <= ${#rows[@]}; idx++ )); do
@@ -720,20 +711,11 @@ path() {
   _ui_title_line 'PATH Entries' "${#entries[@]} entries" accent '󰉋' '*'
   _ui_section_break
 
-  local c_border='' c_muted='' c_text='' c_reset='' prefix idx_cell
-  if _ui_is_rich_terminal; then
-    c_reset=$'\033[0m'
-    if (( $+functions[_zsh_theme_sgr] )); then
-      _zsh_theme_sgr border fg ui && c_border=$REPLY
-      _zsh_theme_sgr muted fg ui && c_muted=$REPLY
-      _zsh_theme_sgr text fg ui && c_text=$REPLY
-    fi
-  fi
-  if _ui_ascii_mode; then
-    prefix="${c_border}| ${c_reset}"
-  else
-    prefix="${c_border}│ ${c_reset}"
-  fi
+  local c_muted='' c_text='' c_reset='' prefix idx_cell
+  _ui_panel_prefix_reply; prefix=$REPLY
+  _ui_reset_reply; c_reset=$REPLY
+  _ui_color_reply muted; c_muted=$REPLY
+  _ui_color_reply text; c_text=$REPLY
 
   integer idx
   for (( idx = 1; idx <= shown; idx++ )); do

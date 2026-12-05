@@ -79,16 +79,32 @@ _ui_ascii_mode() {
   [[ ${_ZSH_UI_GLYPH_TIER:-ascii} == ascii ]]
 }
 
-_ui_color() {
+_ui_color_reply() {
   emulate -L zsh
 
   local role=$1
   local layer=${2:-fg}
 
+  REPLY=''
   _ui_is_rich_terminal || return 0
   (( $+functions[_zsh_theme_sgr] )) || return 0
-  _zsh_theme_sgr "$role" "$layer" ui || return 0
-  print -nr -- "$REPLY"
+  _zsh_theme_sgr "$role" "$layer" ui || REPLY=''
+}
+
+_ui_color() {
+  emulate -L zsh
+
+  local REPLY
+  _ui_color_reply "$@"
+  [[ -n $REPLY ]] && print -nr -- "$REPLY"
+}
+
+_ui_reset_reply() {
+  if _ui_is_rich_terminal; then
+    REPLY=$'\033[0m'
+  else
+    REPLY=''
+  fi
 }
 
 _ui_reset() {
@@ -679,20 +695,32 @@ _ui_section_break() {
   print ''
 }
 
-_ui_panel_prefix() {
+_ui_panel_prefix_reply() {
   emulate -L zsh
 
   if _ui_plain_mode; then
+    REPLY=''
     return 0
   fi
 
-  _ui_color border
+  local c_border='' c_reset=''
+  _ui_color_reply border
+  c_border=$REPLY
+  _ui_reset_reply
+  c_reset=$REPLY
   if _ui_ascii_mode; then
-    print -nr -- '| '
+    REPLY="${c_border}| ${c_reset}"
   else
-    print -nr -- '│ '
+    REPLY="${c_border}│ ${c_reset}"
   fi
-  _ui_reset
+}
+
+_ui_panel_prefix() {
+  emulate -L zsh
+
+  local REPLY
+  _ui_panel_prefix_reply
+  [[ -n $REPLY ]] && print -nr -- "$REPLY"
 }
 
 _ui_panel_kv() {

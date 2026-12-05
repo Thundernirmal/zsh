@@ -65,7 +65,7 @@ _ui_safe_text() {
   print -r -- "$REPLY"
 }
 
-_ui_safe_truncate_reply() {
+_ui_safe_truncate_impl() {
   emulate -L zsh
 
   local width=$1
@@ -80,139 +80,7 @@ _ui_safe_truncate_reply() {
   integer have_display_width=$(( $+functions[_ui_display_width] ))
 
   (( width > 0 )) || {
-    REPLY=''
-    return 0
-  }
-
-  # Printable ASCII without backslashes and fitting in width needs no marker check.
-  if [[ $text != ${~non_ascii_pattern} ]] && (( ${#text} <= width )); then
-    REPLY=$text
-    return 0
-  fi
-
-  if _ui_ascii_mode; then
-    marker='...'
-  fi
-
-  if (( have_display_width )); then
-    _ui_display_width "$text"
-    text_width=$REPLY
-    _ui_display_width "$marker"
-    marker_width=$REPLY
-  else
-    text_width=${#text}
-    marker_width=${#marker}
-  fi
-
-  if (( text_width <= width )); then
-    REPLY=$text
-    return 0
-  fi
-
-  if (( width <= marker_width )); then
-    REPLY=${marker[1,width]}
-    return 0
-  fi
-
-  left=$(( (width - marker_width) / 2 ))
-  right=$(( width - marker_width - left ))
-
-  # Printable ASCII without a backslash has no escape tokens: every token is
-  # one cell, so slice directly.
-  if [[ $text != ${~non_ascii_pattern} && $text != *\\* ]]; then
-    prefix=${text[1,left]}
-    suffix=${text[-right,-1]}
-    if (( $+functions[_ui_strip_leading_marks_reply] )); then
-      _ui_strip_leading_marks_reply "$suffix"
-      suffix=$REPLY
-    fi
-    REPLY="${prefix}${marker}${suffix}"
-    return 0
-  fi
-
-  for (( index = 1; index <= ${#text}; index++ )); do
-    token=${text[$index]}
-
-    if [[ $token == $'\\' ]]; then
-      pair=${text[$index,$(( index + 1 ))]}
-      quad=${text[$index,$(( index + 3 ))]}
-
-      if [[ $quad == \\x[0-9a-fA-F][0-9a-fA-F] ]]; then
-        token=$quad
-        (( index += 3 ))
-      else
-        case $pair in
-          '\n'|'\r'|'\t'|'\e'|'\a'|'\b'|'\f'|'\v')
-            token=$pair
-            (( index++ ))
-            ;;
-        esac
-      fi
-    fi
-
-    tokens+=("$token")
-  done
-
-  prefix_width=0
-  for token in "${tokens[@]}"; do
-    if (( have_display_width )); then
-      # One printable ASCII character measures 1, as _ui_display_width would.
-      if [[ $token == ${~ascii_char_pattern} ]]; then
-        REPLY=1
-      else
-        _ui_display_width "$token"
-      fi
-      token_width=$REPLY
-    else
-      token_width=${#token}
-    fi
-    (( prefix_width + token_width <= left )) || break
-    prefix+=$token
-    (( prefix_width += token_width ))
-  done
-
-  suffix_width=0
-  for (( index = ${#tokens[@]}; index >= 1; index-- )); do
-    token=${tokens[$index]}
-    if (( have_display_width )); then
-      # One printable ASCII character measures 1, as _ui_display_width would.
-      if [[ $token == ${~ascii_char_pattern} ]]; then
-        REPLY=1
-      else
-        _ui_display_width "$token"
-      fi
-      token_width=$REPLY
-    else
-      token_width=${#token}
-    fi
-    (( suffix_width + token_width <= right )) || break
-    suffix="${token}${suffix}"
-    (( suffix_width += token_width ))
-  done
-
-  if (( $+functions[_ui_strip_leading_marks_reply] )); then
-    _ui_strip_leading_marks_reply "$suffix"
-    suffix=$REPLY
-  fi
-  REPLY="${prefix}${marker}${suffix}"
-}
-
-_ui_safe_truncate() {
-  emulate -L zsh
-
-  local width=$1
-  shift
-
-  local text="$*"
-  local marker='…'
-  local token pair quad prefix='' suffix=''
-  local non_ascii_pattern='*[^ -~]*' ascii_char_pattern='[ -~]'
-  local -a tokens
-  integer index left right token_width prefix_width suffix_width text_width marker_width
-  integer have_display_width=$(( $+functions[_ui_display_width] ))
-
-  (( width > 0 )) || {
-    print -r -- ''
+    _UI_SAFE_TRUNCATE_OUT=''
     return 0
   }
 
@@ -231,12 +99,12 @@ _ui_safe_truncate() {
   fi
 
   if (( text_width <= width )); then
-    print -r -- "$text"
+    _UI_SAFE_TRUNCATE_OUT=$text
     return 0
   fi
 
   if (( width <= marker_width )); then
-    print -r -- "${marker[1,width]}"
+    _UI_SAFE_TRUNCATE_OUT=${marker[1,width]}
     return 0
   fi
 
@@ -244,8 +112,7 @@ _ui_safe_truncate() {
   right=$(( width - marker_width - left ))
 
   # Printable ASCII without a backslash has no escape tokens: every token is
-  # one cell, so slice directly. The token loops below leave REPLY at the last
-  # measured token width (1) before the leading-mark pass; keep that scratch.
+  # one cell, so slice directly. Keep the same REPLY scratch as the token loop.
   if [[ $text != ${~non_ascii_pattern} && $text != *\\* ]]; then
     prefix=${text[1,left]}
     suffix=${text[-right,-1]}
@@ -254,7 +121,7 @@ _ui_safe_truncate() {
       _ui_strip_leading_marks_reply "$suffix"
       suffix=$REPLY
     fi
-    print -r -- "${prefix}${marker}${suffix}"
+    _UI_SAFE_TRUNCATE_OUT="${prefix}${marker}${suffix}"
     return 0
   fi
 
@@ -322,7 +189,21 @@ _ui_safe_truncate() {
     _ui_strip_leading_marks_reply "$suffix"
     suffix=$REPLY
   fi
-  print -r -- "${prefix}${marker}${suffix}"
+  _UI_SAFE_TRUNCATE_OUT="${prefix}${marker}${suffix}"
+}
+
+_ui_safe_truncate_reply() {
+  emulate -L zsh
+  local _UI_SAFE_TRUNCATE_OUT=''
+  _ui_safe_truncate_impl "$@"
+  REPLY=$_UI_SAFE_TRUNCATE_OUT
+}
+
+_ui_safe_truncate() {
+  emulate -L zsh
+  local _UI_SAFE_TRUNCATE_OUT=''
+  _ui_safe_truncate_impl "$@"
+  print -r -- "$_UI_SAFE_TRUNCATE_OUT"
 }
 
 _ui_profile_role() {

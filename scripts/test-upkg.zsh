@@ -2646,6 +2646,26 @@ esac
   assert_contains "${_UPKG_SEARCH_ROWS[1]}" '\e]52;c;QUJD\a\e[2Jtitle' 'search rows show control bytes as visible escapes' || return 1
   assert_contains "${_UPKG_SEARCH_ROWS[1]}" '1.0.0\e[2J' 'search rows sanitize the version field too' || return 1
   _UPKG_SEARCH_ROWS=()
+  # Q7: _upkg_search_add_rows ASCII fast path (exactly 2 tabs vs 3+ tabs).
+  _upkg_search_add_rows pacman $'ripgrep\t14.1.1-1\tfast grep'
+  assert_equals "${_UPKG_SEARCH_ROWS[1]}" $'pacman\tripgrep\t14.1.1-1\tfast grep' 'ASCII 2-tab row takes fast path intact' || return 1
+  _upkg_search_add_rows pacman $'pkg\t1.0\tdesc\textra-tab'
+  assert_equals "${_UPKG_SEARCH_ROWS[2]}" $'pacman\tpkg\t1.0\tdesc' 'ASCII 3-tab row falls back and drops extra tab fields' || return 1
+  _UPKG_SEARCH_ROWS=()
+
+  # Q7: pacman/paru header validation rejects extra slash, empty repo, empty name.
+  write_fake pacman '
+printf "%s\n" "extra/ripgrep 14.1.1-1"
+printf "%s\n" "    fast search tool"
+printf "%s\n" "extra/repo/nested 1.0-1"
+printf "%s\n" "/empty-repo 1.0-1"
+printf "%s\n" "empty-name/ 1.0-1"
+'
+  _UPKG_SEARCH_ROWS=()
+  _upkg_run_search_pacman ripgrep
+  assert_equals "${#_UPKG_SEARCH_ROWS[@]}" 1 'pacman parser accepts only valid repo/name headers' || return 1
+  assert_equals "${_UPKG_SEARCH_ROWS[1]}" $'pacman\tripgrep\t14.1.1-1\tfast search tool' 'pacman parser keeps valid row and description' || return 1
+  _UPKG_SEARCH_ROWS=()
 
   command rm -f "$fakebin/paru" "$fakebin/pacman"
   write_fake apt '
