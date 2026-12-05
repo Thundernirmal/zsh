@@ -352,8 +352,8 @@ _search_pick_collect() {
   REPLY=$rows
 }
 
-# Open a picked file in ${VISUAL:-$EDITOR}, at a line for editors known to take
-# +<line>; with no editor configured, print the choice instead.
+# Open a picked file in ${VISUAL:-$EDITOR}, jumping to a line for editors with
+# known line-jump syntax; with no editor configured, print the choice instead.
 _search_pick_open() {
   emulate -L zsh
 
@@ -369,7 +369,21 @@ _search_pick_open() {
   [[ $file == -* ]] && file=./$file
   if [[ -n $line ]]; then
     case ${words[1]:t} in
-      vi|vim|nvim|view|nano|emacs|emacsclient|micro) words+=("+$line") ;;
+      vi|vim|nvim|view|nano|emacs|emacsclient|micro)
+        words+=("+$line")
+        ;;
+      code|code-insiders|codium|cursor)
+        if [[ $file != *:* ]]; then
+          command "${words[@]}" --goto "${file}:${line}"
+          return $?
+        fi
+        ;;
+      hx|helix|zed|zeditor|subl|sublime_text)
+        if [[ $file != *:* ]]; then
+          command "${words[@]}" "${file}:${line}"
+          return $?
+        fi
+        ;;
     esac
   fi
   command "${words[@]}" "$file"

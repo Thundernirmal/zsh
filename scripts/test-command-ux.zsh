@@ -218,12 +218,15 @@ test_pick_guards_and_editor() (
 for a in "$@"; do printf "<%s>" "$a"; done; printf "\n"' >"$fakebin/vim"
   command cp -- "$fakebin/vim" "$fakebin/code"
   command cp -- "$fakebin/vim" "$fakebin/nvim"
-  command chmod +x -- "$fakebin/vim" "$fakebin/code" "$fakebin/nvim"
+  command cp -- "$fakebin/code" "$fakebin/custom-ed"
+  command chmod +x -- "$fakebin/vim" "$fakebin/code" "$fakebin/nvim" "$fakebin/custom-ed"
   PATH="$fakebin:$old_path"; rehash
   output=$(VISUAL='' EDITOR=vim _search_pick_open './note one.txt' 7)
   assert_equals "$output" '<+7><./note one.txt>' 'a line-aware editor receives +line before the file' || return 1
   output=$(VISUAL='' EDITOR=code _search_pick_open ./note.txt 7)
-  assert_equals "$output" '<./note.txt>' 'an editor that cannot take +line is not given one' || return 1
+  assert_equals "$output" '<--goto><./note.txt:7>' 'code receives --goto file:line' || return 1
+  output=$(VISUAL='' EDITOR=custom-ed _search_pick_open ./note.txt 7)
+  assert_equals "$output" '<./note.txt>' 'an editor without known line-jump syntax is not given one' || return 1
   output=$(VISUAL=nvim EDITOR=code _search_pick_open -dash.txt 2)
   assert_equals "$output" '<+2><./-dash.txt>' 'VISUAL wins and a leading-dash name cannot become an option' || return 1
   output=$(VISUAL='' EDITOR="$fakebin/vim -p" _search_pick_open 'sp ace.txt' 4)

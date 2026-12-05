@@ -2189,6 +2189,42 @@ exit 1' > "$fakebin/du"
   assert_equals "${#leftovers[@]}" 0 'scan error capture leaves no temporary files' || return 1
 )
 
+test_search_pick_open() {
+  local ed_bin="$tmp_dir/editor-bin" ed_log="$tmp_dir/editor.log" name
+  command mkdir -p -- "$ed_bin"
+  for name in vim code cursor hx zed subl custom-ed; do
+    print -r -- "#!/bin/sh
+printf '%s|' '$name' >> \"$ed_log\"
+printf '%s ' \"\$@\" >> \"$ed_log\"
+printf '\n' >> \"$ed_log\"" > "$ed_bin/$name"
+    command chmod +x -- "$ed_bin/$name"
+  done
+
+  : >| "$ed_log"
+  VISUAL="$ed_bin/vim" _search_pick_open 'foo.txt' '42'
+  VISUAL="$ed_bin/code" _search_pick_open 'foo.txt' '42'
+  VISUAL="$ed_bin/cursor" _search_pick_open 'foo.txt' '42'
+  VISUAL="$ed_bin/hx" _search_pick_open 'foo.txt' '42'
+  VISUAL="$ed_bin/zed" _search_pick_open 'foo.txt' '42'
+  VISUAL="$ed_bin/subl" _search_pick_open 'foo.txt' '42'
+  VISUAL="$ed_bin/custom-ed" _search_pick_open 'foo.txt' '42'
+  VISUAL="$ed_bin/code" _search_pick_open 'foo.txt' ''
+  VISUAL="$ed_bin/code" _search_pick_open 'a:b.txt' '42'
+  VISUAL="$ed_bin/hx" _search_pick_open 'a:b.txt' '42'
+
+  local -a recorded=( "${(@f)$(<"$ed_log")}" )
+  assert_equals "${recorded[1]}" 'vim|+42 foo.txt ' 'vim keeps +line syntax' || return 1
+  assert_equals "${recorded[2]}" 'code|--goto foo.txt:42 ' 'code uses --goto file:line' || return 1
+  assert_equals "${recorded[3]}" 'cursor|--goto foo.txt:42 ' 'cursor uses --goto file:line' || return 1
+  assert_equals "${recorded[4]}" 'hx|foo.txt:42 ' 'hx uses file:line' || return 1
+  assert_equals "${recorded[5]}" 'zed|foo.txt:42 ' 'zed uses file:line' || return 1
+  assert_equals "${recorded[6]}" 'subl|foo.txt:42 ' 'subl uses file:line' || return 1
+  assert_equals "${recorded[7]}" 'custom-ed|foo.txt ' 'unknown editors receive file only' || return 1
+  assert_equals "${recorded[8]}" 'code|foo.txt ' 'missing line passes file only' || return 1
+  assert_equals "${recorded[9]}" 'code|a:b.txt ' 'code skips --goto for paths containing colon' || return 1
+  assert_equals "${recorded[10]}" 'hx|a:b.txt ' 'hx skips :line for paths containing colon' || return 1
+}
+
 main() {
   source "$repo_dir/55-ui-helpers.zsh"
   source "$repo_dir/60-functions.zsh"
@@ -2224,6 +2260,7 @@ main() {
   test_fbr_worktree_navigation || return 1
   test_fbr_remote_collision || return 1
   test_fbr_canonical_refs || return 1
+  test_search_pick_open || return 1
 }
 
 main "$@"
