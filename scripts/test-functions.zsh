@@ -1052,6 +1052,47 @@ test_fbr_worktree_navigation() {
     return 1
   }
 
+  local empty_repo="$tmp_dir/fbr-empty-repo" empty_err
+  command mkdir -p -- "$empty_repo"
+  command git -C "$empty_repo" init -q || {
+    builtin cd -- "$original_dir"
+    return 1
+  }
+  if (( $+commands[python3] )); then
+    empty_err=$(python3 -c '
+import errno, os, pty, select, subprocess, sys
+master, slave = pty.openpty()
+cmd = ["zsh", "-dfc",
+       "source \"$1/init.zsh\"; _fzf_require_ready() { return 0; }; fzf() { print -u2 -- fzf-should-not-run; return 99; }; cd \"$2\" && fbr",
+       "test", sys.argv[1], sys.argv[2]]
+p = subprocess.Popen(cmd, stdin=slave, stdout=slave, stderr=slave)
+os.close(slave)
+out = bytearray()
+while True:
+    if not select.select([master], [], [], 0.2)[0]:
+        if p.poll() is not None:
+            break
+        continue
+    try:
+        chunk = os.read(master, 4096)
+    except OSError as e:
+        if e.errno == errno.EIO:
+            break
+        raise
+    if not chunk:
+        break
+    out.extend(chunk)
+os.close(master)
+rc = p.wait()
+text = out.decode("utf-8", "replace").strip()
+sys.stdout.write(f"rc={rc} out={text}")
+' "$repo_dir" "$empty_repo")
+    assert_equals "$empty_err" 'rc=1 out=fbr: no branches found' 'fbr reports no branches found in a real PTY without launching fzf' || {
+      builtin cd -- "$original_dir"
+      return 1
+    }
+  fi
+
   builtin cd -- "$original_dir"
 }
 
