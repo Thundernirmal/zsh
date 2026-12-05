@@ -274,14 +274,16 @@ _ui_display_width() {
   emulate -L zsh
   setopt MULTIBYTE
 
-  local text=$1 char rest run
-  local non_ascii_pattern='*[^ -~]*' non_ascii_tail='[^ -~]*'
-  integer code width=0 index=1 len=${#text}
+  local text=$1 non_ascii_pattern='*[^ -~]*'
 
   if [[ $text != ${~non_ascii_pattern} ]]; then
-    REPLY=$len
+    REPLY=${#text}
     return 0
   fi
+
+  # Declared after the ASCII return so the common case pays for none of them.
+  local char rest run non_ascii_tail='[^ -~]*'
+  integer code width=0 index=1 len=${#text}
 
   # Walk by character index to avoid O(N^2) string copying on non-ASCII runs,
   # while still consuming printable-ASCII runs in one slice.
@@ -476,7 +478,8 @@ _ui_pad_reply() {
 
   local raw="$*"
   local non_ascii_pattern='*[^ -~]*'
-  if [[ $raw != ${~non_ascii_pattern} ]] && (( ${#raw} <= width )); then
+  # Length first: over-wide text skips the pattern match entirely.
+  if (( ${#raw} <= width )) && [[ $raw != ${~non_ascii_pattern} ]]; then
     if [[ $align == right ]]; then
       printf -v REPLY '%*s%s' "$(( width - ${#raw} ))" '' "$raw"
     else

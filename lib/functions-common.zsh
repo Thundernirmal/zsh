@@ -197,7 +197,7 @@ _ui_safe_truncate_reply() {
   local width=$1
   shift
   local text="$*" non_ascii_pattern='*[^ -~]*'
-  if (( width > 0 )) && [[ $text != ${~non_ascii_pattern} ]] && (( ${#text} <= width )); then
+  if (( width > 0 && ${#text} <= width )) && [[ $text != ${~non_ascii_pattern} ]]; then
     REPLY=$text
     return 0
   fi
