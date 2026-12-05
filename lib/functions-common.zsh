@@ -72,7 +72,7 @@ _ui_safe_truncate_impl() {
   shift
 
   local text="$*"
-  local marker='…'
+  local marker=${_UI_SAFE_TRUNCATE_MARKER:-…}
   local token pair quad prefix='' suffix=''
   local non_ascii_pattern='*[^ -~]*' ascii_char_pattern='[ -~]'
   local -a tokens
@@ -84,7 +84,7 @@ _ui_safe_truncate_impl() {
     return 0
   }
 
-  if _ui_ascii_mode; then
+  if [[ -z ${_UI_SAFE_TRUNCATE_MARKER:-} ]] && _ui_ascii_mode; then
     marker='...'
   fi
 
@@ -206,6 +206,15 @@ _ui_safe_truncate_reply() {
   REPLY=$_UI_SAFE_TRUNCATE_OUT
 }
 
+# Table cells pass '...': they formerly truncated inside command
+# substitution, saw a pipe, and always showed the ASCII marker.
+_ui_safe_truncate_marker_reply() {
+  emulate -L zsh
+  local _UI_SAFE_TRUNCATE_MARKER=$1
+  shift
+  _ui_safe_truncate_reply "$@"
+}
+
 _ui_safe_truncate() {
   emulate -L zsh
   local _UI_SAFE_TRUNCATE_OUT=''
@@ -309,6 +318,20 @@ if ! (( $+functions[_ui_truncate] )); then
     emulate -L zsh
     shift
     print -r -- "$*"
+  }
+fi
+if ! (( $+functions[_ui_truncate_reply] )); then
+  _ui_truncate_reply() {
+    emulate -L zsh
+    shift
+    REPLY="$*"
+  }
+fi
+if ! (( $+functions[_ui_truncate_marker_reply] )); then
+  _ui_truncate_marker_reply() {
+    emulate -L zsh
+    shift 2
+    REPLY="$*"
   }
 fi
 if ! (( $+functions[_ui_pad] )); then

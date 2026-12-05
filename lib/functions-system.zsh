@@ -522,10 +522,12 @@ ports() {
       *) c_state=$c_warning ;;
     esac
 
-    _ui_pad_reply left "$addr_width" "$address"; addr_cell=$REPLY
+    _ui_truncate_marker_reply '...' "$addr_width" "$address"
+    _ui_pad_reply left "$addr_width" "$REPLY"; addr_cell=$REPLY
     _ui_pad_reply right 5 "$port"; port_cell=$REPLY
-    _ui_pad_reply left "$proc_width" "$process"; proc_cell=$REPLY
-    _ui_truncate_reply 18 "pid=$pid"; pid_text=$REPLY
+    _ui_truncate_marker_reply '...' "$proc_width" "$process"
+    _ui_pad_reply left "$proc_width" "$REPLY"; proc_cell=$REPLY
+    _ui_truncate_marker_reply '...' 18 "pid=$pid"; pid_text=$REPLY
 
     print -r -- "${prefix}${c_info}[${c_reset}${netid}${c_info}]${c_reset} ${c_state}[${c_reset}${state}${c_state}]${c_reset} ${c_text}${addr_cell}${c_reset}:${c_accent}${port_cell}${c_reset} ${c_muted}${proc_cell}${c_reset} ${c_muted}${pid_text}${c_reset}"
   done
@@ -723,7 +725,7 @@ path() {
     [ -n "$entry" ] || entry='.'
     _ui_safe_text_reply "$entry"
     display_entry=$REPLY
-    _ui_safe_truncate_reply "$path_width" "$display_entry"
+    _ui_safe_truncate_marker_reply '...' "$path_width" "$display_entry"
     display_entry=$REPLY
     printf -v idx_cell '%*s' "$index_width" "$idx"
     print -r -- "${prefix}${c_muted}${idx_cell}${c_reset} ${c_text}${display_entry}${c_reset}"

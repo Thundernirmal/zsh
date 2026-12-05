@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import pty
 import select
+import shutil
 import subprocess
 import tempfile
 import time
@@ -135,6 +136,59 @@ bigfiles "$HOME/tree" 5
 '''
 
 
+# Every table cuts long cells with the ASCII marker in every glyph tier, as
+# GUIDE.md documents. These cells formerly truncated inside command
+# substitution, so '...' is the established output; keep the tables uniform.
+TABLE_MARKERS = r"""
+source "$1/25-theme.zsh"
+source "$1/60-functions.zsh"
+_zsh_functions_load || exit 30
+for domain in files system nix upkg; do _zsh_functions_load_domain $domain || exit 31; done
+_zsh_theme_resolve_settings || exit 32
+COLUMNS=100
+long=averyveryverylongnamethatcannotfitinanytablecolumnwithoutbeingcut0123456789
+mkdir -p "$HOME/tree" "$HOME/bin" "$HOME/$long"
+print -r -- data > "$HOME/tree/$long"
+print -rl -- '#!/bin/sh' \
+  'echo "Netid State Recv-Q Send-Q Local Address:Port Peer Address:Port Process"' \
+  "echo 'tcp LISTEN 0 128 ${long}.example:8080 0.0.0.0:* users:((\"${long}\",pid=4242,fd=3))'" > "$HOME/bin/ss"
+chmod +x "$HOME/bin/ss"
+path=("$HOME/bin" "$HOME/$long" $path)
+_zsh_run_owned_query() { "$@"; }
+_npkg_nix() { print -r -- '{"elements":{"'$long'":{"active":true,"attrPath":"legacyPackages.x86_64-linux.'$long'","originalUrl":"flake:nixpkgs","storePaths":["/nix/store/00000000000000000000000000000000-x-1.0"]}}}'; }
+_npkg_eval_installable_record() { return 99; }
+for _ZSH_UI_GLYPH_TIER in unicode ascii; do
+  print -r -- "@@ $_ZSH_UI_GLYPH_TIER dusage"; dusage "$HOME/tree" 5
+  print -r -- "@@ $_ZSH_UI_GLYPH_TIER bigfiles"; bigfiles "$HOME/tree" 5
+  print -r -- "@@ $_ZSH_UI_GLYPH_TIER ports"; ports
+  print -r -- "@@ $_ZSH_UI_GLYPH_TIER path"; path
+  if command -v jq >/dev/null 2>&1; then
+    print -r -- "@@ $_ZSH_UI_GLYPH_TIER npkg-outdated"; npkg outdated
+  fi
+  print -r -- "@@ $_ZSH_UI_GLYPH_TIER upkg-search"
+  _UPKG_THEME_MODE=rich _upkg_format_search_rows "brew"$'\t'"$long"$'\t'"1.0"$'\t'"$long"
+done
+print -r -- "@@ end"
+"""
+
+
+def check_table_markers():
+    output = run(TABLE_MARKERS).decode()
+    sections = {}
+    for chunk in output.split("@@ ")[1:]:
+        title, _, body = chunk.partition("\n")
+        sections[title.strip()] = body
+    tables = ["dusage", "bigfiles", "ports", "path", "upkg-search"]
+    if shutil.which("jq"):
+        tables.append("npkg-outdated")
+    for tier in ("unicode", "ascii"):
+        for table in tables:
+            body = sections[f"{tier} {table}"]
+            assert "0123456789" in body, (tier, table, body)
+            assert "..." in body and "…" not in body, (tier, table, body)
+    print("ok: rich tables cut long cells with '...' in the unicode and ascii glyph tiers")
+
+
 def main():
     # A captured icon sees a pipe and falls back to ASCII, so check a real terminal.
     icons = run(SCAN_ICONS).decode()
@@ -224,6 +278,7 @@ done
         s_trunc = [l.split(b":", 2)[2] for l in rich_parity.splitlines() if l.startswith(b"SAFE_TRUNC:" + tier + b":")][0]
         assert s_trunc == expected_trunc, (tier, s_trunc, expected_trunc)
     print("ok: UI PTY parity, live width, fallback, scratch state, and public height override")
+    check_table_markers()
 
 
 if __name__ == "__main__":

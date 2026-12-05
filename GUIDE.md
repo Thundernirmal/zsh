@@ -157,6 +157,8 @@ Dashboards use the shared semantic theme renderer only when all of these are tru
 
 Pipes, redirects, narrow terminals, non-UTF-8 locales, and dumb terminals receive deterministic plain text.
 
+Table values too wide for their column, such as long paths, addresses, or package names, are shortened in the middle, with `...` marking the cut in every output mode and glyph tier.
+
 | Setting | Effect |
 |---|---|
 | `ZSH_UI_THEME=terminal` | Select the dashboard palette; built-ins are `catppuccin-mocha`, `catppuccin-latte`, `nord`, `gruvbox-dark`, and `terminal` |

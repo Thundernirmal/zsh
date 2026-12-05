@@ -1061,7 +1061,7 @@ dusage() {
     label=${entry_path##*/}
     [ -n "$label" ] || label=$entry_path
     _ui_safe_text_reply "$label"
-    _ui_safe_truncate_reply "$name_width" "$REPLY"
+    _ui_safe_truncate_marker_reply '...' "$name_width" "$REPLY"
     label=$REPLY
 
     _ui_panel_prefix
@@ -1246,7 +1246,7 @@ bigfiles() {
     fi
 
     _ui_safe_text_reply "$label"
-    _ui_safe_truncate_reply "$path_width" "$REPLY"
+    _ui_safe_truncate_marker_reply '...' "$path_width" "$REPLY"
     label=$REPLY
     _ui_human_kib_reply "$kib"
     size_text=$REPLY

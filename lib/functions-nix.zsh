@@ -1017,11 +1017,11 @@
         *) marker=unknown; role=danger ;;
       esac
 
-      _ui_safe_truncate_reply "$name_width" "${names[$idx]}"
+      _ui_safe_truncate_marker_reply '...' "$name_width" "${names[$idx]}"
       _ui_pad_reply left "$name_width" "$REPLY"; name_cell=$REPLY
-      _ui_safe_truncate_reply "$version_width" "${installed_versions[$idx]}"
+      _ui_safe_truncate_marker_reply '...' "$version_width" "${installed_versions[$idx]}"
       _ui_pad_reply left "$version_width" "$REPLY"; inst_cell=$REPLY
-      _ui_safe_truncate_reply "$version_width" "${available_versions[$idx]}"
+      _ui_safe_truncate_marker_reply '...' "$version_width" "${available_versions[$idx]}"
       _ui_pad_reply left "$version_width" "$REPLY"; avail_cell=$REPLY
 
       _ui_panel_prefix
