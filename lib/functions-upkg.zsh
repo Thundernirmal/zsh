@@ -917,22 +917,12 @@ _upkg_npm_outdated_looks_valid() {
 # Reply-returning parser helpers avoid one command substitution per field.
 _upkg_search_trim_reply() {
   emulate -L zsh
+  setopt extendedglob
 
-  REPLY=$1
-
-  REPLY=${REPLY//$'\r'/}
-  REPLY=${REPLY//$'\n'/ }
-  REPLY=${REPLY//$'\t'/ }
-
-  while [ "${REPLY# }" != "$REPLY" ]; do
-    REPLY=${REPLY# }
-  done
-  while [ "${REPLY% }" != "$REPLY" ]; do
-    REPLY=${REPLY% }
-  done
-  while [[ $REPLY == *'  '* ]]; do
-    REPLY=${REPLY//'  '/' '}
-  done
+  REPLY=${1//$'\r'/}
+  REPLY=${REPLY//[$'\n'$'\t' ]##/ }
+  REPLY=${REPLY# }
+  REPLY=${REPLY% }
 }
 
 _upkg_brew_version_from_header_reply() {
@@ -982,6 +972,7 @@ _upkg_search_add_rows() {
 
   local manager=$1 row REPLY
   local name version description
+  local unsafe_row_pattern=$'*[^ -~\t]*'
   shift
   local -a rows=( "$@" ) fields
 
@@ -990,6 +981,10 @@ _upkg_search_add_rows() {
   (( ${#rows[@]} > 0 )) || return 0
 
   for row in "${rows[@]}"; do
+    if [[ $row != ${~unsafe_row_pattern} && $row == *$'\t'*$'\t'* && $row != *$'\t'*$'\t'*$'\t'* ]]; then
+      _UPKG_SEARCH_ROWS+=("${manager}"$'\t'"${row}")
+      continue
+    fi
     fields=("${(@ps:\t:)row}")
     # Registries control this text, so control sequences must stay inert.
     _ui_safe_text_reply "${fields[1]:-}"; name=$REPLY
@@ -1095,41 +1090,65 @@ _upkg_format_search_rows() {
     _ui_panel_kv 'Results' "${#rows[@]} match(es)" muted text
     _ui_section_break
 
+    local c_border='' c_accent='' c_text='' c_info='' c_muted='' c_reset='' prefix
+    local non_ascii_pattern='*[^ -~]*'
+    if _ui_is_rich_terminal; then
+      c_reset=$'\033[0m'
+      if (( $+functions[_zsh_theme_sgr] )); then
+        _zsh_theme_sgr border fg ui && c_border=$REPLY
+        _zsh_theme_sgr accent fg ui && c_accent=$REPLY
+        _zsh_theme_sgr text fg ui && c_text=$REPLY
+        _zsh_theme_sgr info fg ui && c_info=$REPLY
+        _zsh_theme_sgr muted fg ui && c_muted=$REPLY
+      fi
+    fi
+    if _ui_ascii_mode; then
+      prefix="${c_border}| ${c_reset}"
+    else
+      prefix="${c_border}│ ${c_reset}"
+    fi
+
     for row in "${rows[@]}"; do
       fields=("${(@ps:\t:)row}")
       manager=${fields[1]:-}; name=${fields[2]:-}; version=${fields[3]:-}; description=${fields[4]:-}
       [ -n "$version" ] || version='?'
-      _upkg_search_trim_reply "$description"
-      description=$REPLY
-      # Color helpers overwrite REPLY, so keep each cell before printing.
-      _upkg_search_cell_reply "$manager_width" "$manager"
-      manager_cell=$REPLY
-      _upkg_search_cell_reply "$name_width" "$name"
-      name_cell=$REPLY
-      _upkg_search_cell_reply "$version_width" "$version"
-      version_cell=$REPLY
-
-      _ui_panel_prefix
-      _ui_color accent
-      _ui_pad left "$manager_width" "$manager_cell"
-      _ui_reset
-      print -nr -- ' '
-      _ui_color text
-      _ui_pad left "$name_width" "$name_cell"
-      _ui_reset
-      print -nr -- ' '
-      _ui_color info
-      _ui_pad left "$version_width" "$version_cell"
-      _ui_reset
-      if [ -n "$description" ]; then
-        _upkg_search_cell_reply "$desc_width" "$description"
-        description_cell=$REPLY
-        print -nr -- ' '
-        _ui_color muted
-        print -nr -- "$description_cell"
-        _ui_reset
+      if [[ $description == (' '*|*' '|*'  '*|*$'\t'*|*$'\r'*|*$'\n'*) ]]; then
+        _upkg_search_trim_reply "$description"
+        description=$REPLY
       fi
-      print ''
+      if [[ $manager != ${~non_ascii_pattern} ]] && (( ${#manager} <= manager_width )); then
+        printf -v manager_cell '%-*s' "$manager_width" "$manager"
+      else
+        _upkg_search_cell_reply "$manager_width" "$manager"
+        _ui_pad_reply left "$manager_width" "$REPLY"
+        manager_cell=$REPLY
+      fi
+      if [[ $name != ${~non_ascii_pattern} ]] && (( ${#name} <= name_width )); then
+        printf -v name_cell '%-*s' "$name_width" "$name"
+      else
+        _upkg_search_cell_reply "$name_width" "$name"
+        _ui_pad_reply left "$name_width" "$REPLY"
+        name_cell=$REPLY
+      fi
+      if [[ $version != ${~non_ascii_pattern} ]] && (( ${#version} <= version_width )); then
+        printf -v version_cell '%-*s' "$version_width" "$version"
+      else
+        _upkg_search_cell_reply "$version_width" "$version"
+        _ui_pad_reply left "$version_width" "$REPLY"
+        version_cell=$REPLY
+      fi
+
+      if [[ -n $description ]]; then
+        if [[ $description != ${~non_ascii_pattern} ]] && (( ${#description} <= desc_width )); then
+          description_cell=$description
+        else
+          _upkg_search_cell_reply "$desc_width" "$description"
+          description_cell=$REPLY
+        fi
+        print -r -- "${prefix}${c_accent}${manager_cell}${c_reset} ${c_text}${name_cell}${c_reset} ${c_info}${version_cell}${c_reset} ${c_muted}${description_cell}${c_reset}"
+      else
+        print -r -- "${prefix}${c_accent}${manager_cell}${c_reset} ${c_text}${name_cell}${c_reset} ${c_info}${version_cell}${c_reset}"
+      fi
     done
   fi
 }

@@ -490,6 +490,26 @@ ports() {
   fi
   _ui_section_break
 
+  local c_border='' c_info='' c_success='' c_warning='' c_text='' c_accent='' c_muted='' c_reset='' prefix c_state
+  local addr_cell port_cell proc_cell
+  if _ui_is_rich_terminal; then
+    c_reset=$'\033[0m'
+    if (( $+functions[_zsh_theme_sgr] )); then
+      _zsh_theme_sgr border fg ui && c_border=$REPLY
+      _zsh_theme_sgr info fg ui && c_info=$REPLY
+      _zsh_theme_sgr success fg ui && c_success=$REPLY
+      _zsh_theme_sgr warning fg ui && c_warning=$REPLY
+      _zsh_theme_sgr text fg ui && c_text=$REPLY
+      _zsh_theme_sgr accent fg ui && c_accent=$REPLY
+      _zsh_theme_sgr muted fg ui && c_muted=$REPLY
+    fi
+  fi
+  if _ui_ascii_mode; then
+    prefix="${c_border}| ${c_reset}"
+  else
+    prefix="${c_border}│ ${c_reset}"
+  fi
+
   integer idx
   for (( idx = 1; idx <= ${#rows[@]}; idx++ )); do
     line=${rows[$idx]}
@@ -507,32 +527,16 @@ ports() {
     _ui_safe_text_reply "$process"
     process=$REPLY
     case $state in
-      LISTEN|UNCONN) state_role=success ;;
-      *) state_role=warning ;;
+      LISTEN|UNCONN) c_state=$c_success ;;
+      *) c_state=$c_warning ;;
     esac
 
-    _ui_panel_prefix
-    _ui_badge "$netid" info
-    print -nr -- ' '
-    _ui_badge "$state" "$state_role"
-    print -nr -- ' '
-    _ui_color text
-    _ui_pad left "$addr_width" "$(_ui_truncate "$addr_width" "$address")"
-    _ui_reset
-    print -nr -- ':'
-    _ui_color accent
-    _ui_pad right 5 "$port"
-    _ui_reset
-    print -nr -- ' '
-    _ui_color muted
-    _ui_pad left "$proc_width" "$(_ui_truncate "$proc_width" "$process")"
-    _ui_reset
-    print -nr -- ' '
-    pid_text=$(_ui_truncate 18 "pid=$pid")
-    _ui_color muted
-    print -nr -- "$pid_text"
-    _ui_reset
-    print ''
+    _ui_pad_reply left "$addr_width" "$address"; addr_cell=$REPLY
+    _ui_pad_reply right 5 "$port"; port_cell=$REPLY
+    _ui_pad_reply left "$proc_width" "$process"; proc_cell=$REPLY
+    _ui_truncate_reply 18 "pid=$pid"; pid_text=$REPLY
+
+    print -r -- "${prefix}${c_info}[${c_reset}${netid}${c_info}]${c_reset} ${c_state}[${c_reset}${state}${c_state}]${c_reset} ${c_text}${addr_cell}${c_reset}:${c_accent}${port_cell}${c_reset} ${c_muted}${proc_cell}${c_reset} ${c_muted}${pid_text}${c_reset}"
   done
 
   if (( missing_owner )); then
@@ -716,21 +720,31 @@ path() {
   _ui_title_line 'PATH Entries' "${#entries[@]} entries" accent '󰉋' '*'
   _ui_section_break
 
+  local c_border='' c_muted='' c_text='' c_reset='' prefix idx_cell
+  if _ui_is_rich_terminal; then
+    c_reset=$'\033[0m'
+    if (( $+functions[_zsh_theme_sgr] )); then
+      _zsh_theme_sgr border fg ui && c_border=$REPLY
+      _zsh_theme_sgr muted fg ui && c_muted=$REPLY
+      _zsh_theme_sgr text fg ui && c_text=$REPLY
+    fi
+  fi
+  if _ui_ascii_mode; then
+    prefix="${c_border}| ${c_reset}"
+  else
+    prefix="${c_border}│ ${c_reset}"
+  fi
+
   integer idx
   for (( idx = 1; idx <= shown; idx++ )); do
     entry=${entries[$idx]}
     [ -n "$entry" ] || entry='.'
-    display_entry=$(_ui_safe_text "$entry")
-
-    _ui_panel_prefix
-    _ui_color muted
-    _ui_pad right "$index_width" "$idx"
-    _ui_reset
-    print -nr -- ' '
-    _ui_color text
-    print -nr -- "$(_ui_safe_truncate "$path_width" "$display_entry")"
-    _ui_reset
-    print ''
+    _ui_safe_text_reply "$entry"
+    display_entry=$REPLY
+    _ui_safe_truncate_reply "$path_width" "$display_entry"
+    display_entry=$REPLY
+    printf -v idx_cell '%*s' "$index_width" "$idx"
+    print -r -- "${prefix}${c_muted}${idx_cell}${c_reset} ${c_text}${display_entry}${c_reset}"
   done
 
 }

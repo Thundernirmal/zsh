@@ -1015,6 +1015,7 @@
     _ui_reset
     print ''
 
+    local name_cell inst_cell avail_cell
     for idx in "${display_rows[@]}"; do
       package_state=${statuses[$idx]}
       case $package_state in
@@ -1023,20 +1024,27 @@
         *) marker=unknown; role=danger ;;
       esac
 
+      _ui_safe_truncate_reply "$name_width" "${names[$idx]}"
+      _ui_pad_reply left "$name_width" "$REPLY"; name_cell=$REPLY
+      _ui_safe_truncate_reply "$version_width" "${installed_versions[$idx]}"
+      _ui_pad_reply left "$version_width" "$REPLY"; inst_cell=$REPLY
+      _ui_safe_truncate_reply "$version_width" "${available_versions[$idx]}"
+      _ui_pad_reply left "$version_width" "$REPLY"; avail_cell=$REPLY
+
       _ui_panel_prefix
       _ui_badge "$marker" "$role"
       _ui_repeat "$(( status_width - ${#marker} - 2 ))" ' '
       print -nr -- ' '
       _ui_color text
-      _ui_pad left "$name_width" "$(_ui_safe_truncate "$name_width" "${names[$idx]}")"
+      print -nr -- "$name_cell"
       _ui_reset
       print -nr -- ' '
       _ui_color muted
-      _ui_pad left "$version_width" "$(_ui_safe_truncate "$version_width" "${installed_versions[$idx]}")"
+      print -nr -- "$inst_cell"
       _ui_reset
       print -nr -- ' '
       _ui_color info
-      _ui_pad left "$version_width" "$(_ui_safe_truncate "$version_width" "${available_versions[$idx]}")"
+      print -nr -- "$avail_cell"
       _ui_reset
       print ''
     done

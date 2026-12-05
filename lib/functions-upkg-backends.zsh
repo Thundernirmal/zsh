@@ -161,18 +161,27 @@ _upkg_run_search_pacman() {
     return 1
   fi
 
-  # Parser helpers return in REPLY; keep that scratch out of caller state.
+  # Inline whitespace collapse and glob validation avoid per-line regex and
+  # function-call overhead on large repository search results.
   () {
-    local REPLY
+    setopt localoptions extendedglob
+    local repo
     for line in ${(f)output}; do
-      [ -n "$line" ] || continue
+      [[ -n $line ]] || continue
 
       if [[ $line == [[:space:]]* ]]; then
         if (( ${#rows[@]} > 0 )); then
-          _upkg_search_trim_reply "$line"
-          desc=$REPLY
-          _upkg_append_search_description_reply "${rows[-1]}" "$desc"
-          rows[-1]=$REPLY
+          desc=${line//$'\r'/}
+          desc=${desc//[$'\n'$'\t' ]##/ }
+          desc=${desc# }
+          desc=${desc% }
+          if [[ -n $desc ]]; then
+            if [[ ${rows[-1]} == *$'\t' ]]; then
+              rows[-1]+=$desc
+            else
+              rows[-1]+=" $desc"
+            fi
+          fi
         fi
         continue
       fi
@@ -180,9 +189,10 @@ _upkg_run_search_pacman() {
       header=${line%% *}
       rest=${line#"$header"}
       rest=${rest# }
-      [[ $header =~ '^[[:alnum:]_.+-]+/[[:alnum:]_@.+:-]+$' ]] || continue
-      [[ -n $rest && $rest != "$line" ]] || continue
+      [[ $header == */* && -n $rest && $rest != "$line" ]] || continue
+      repo=${header%%/*}
       name=${header#*/}
+      [[ -n $repo && -n $name && $repo != *[^[:alnum:]_.+-]* && $name != *[^[:alnum:]_@.+:-]* ]] || continue
       version=${rest%% *}
       rows+=("${name}"$'\t'"${version}"$'\t')
     done
@@ -216,18 +226,27 @@ _upkg_run_search_paru() {
     return 1
   fi
 
-  # Parser helpers return in REPLY; keep that scratch out of caller state.
+  # Inline whitespace collapse and glob validation avoid per-line regex and
+  # function-call overhead on large repository search results.
   () {
-    local REPLY
+    setopt localoptions extendedglob
+    local repo
     for line in ${(f)output}; do
-      [ -n "$line" ] || continue
+      [[ -n $line ]] || continue
 
       if [[ $line == [[:space:]]* ]]; then
         if (( ${#rows[@]} > 0 )); then
-          _upkg_search_trim_reply "$line"
-          desc=$REPLY
-          _upkg_append_search_description_reply "${rows[-1]}" "$desc"
-          rows[-1]=$REPLY
+          desc=${line//$'\r'/}
+          desc=${desc//[$'\n'$'\t' ]##/ }
+          desc=${desc# }
+          desc=${desc% }
+          if [[ -n $desc ]]; then
+            if [[ ${rows[-1]} == *$'\t' ]]; then
+              rows[-1]+=$desc
+            else
+              rows[-1]+=" $desc"
+            fi
+          fi
         fi
         continue
       fi
@@ -235,9 +254,10 @@ _upkg_run_search_paru() {
       header=${line%% *}
       rest=${line#"$header"}
       rest=${rest# }
-      [[ $header =~ '^[[:alnum:]_.+-]+/[[:alnum:]_@.+:-]+$' ]] || continue
-      [[ -n $rest && $rest != "$line" ]] || continue
+      [[ $header == */* && -n $rest && $rest != "$line" ]] || continue
+      repo=${header%%/*}
       name=${header#*/}
+      [[ -n $repo && -n $name && $repo != *[^[:alnum:]_.+-]* && $name != *[^[:alnum:]_@.+:-]* ]] || continue
       version=${rest%% *}
       rows+=("${name}"$'\t'"${version}"$'\t')
     done

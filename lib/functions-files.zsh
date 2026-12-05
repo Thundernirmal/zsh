@@ -978,7 +978,9 @@ dusage() {
       line=${lines[$plain_idx]}
       kib=${line%%$'\t'*}
       entry_path=${line#*$'\t'}
-      printf '%-8s %s\n' "$(_ui_human_kib "$kib")" "$(_ui_safe_text "$entry_path")"
+      _ui_human_kib_reply "$kib"; size_text=$REPLY
+      _ui_safe_text_reply "$entry_path"
+      printf '%-8s %s\n' "$size_text" "$REPLY"
     done
     if (( scan_status != 0 )); then
       print -u2 -r -- "dusage: incomplete scan in '$display_target' (du exit $scan_status); results are partial"
@@ -1030,7 +1032,8 @@ dusage() {
     line=${lines[$idx]}
     kib=${line%%$'\t'*}
     entry_path=${line#*$'\t'}
-    size_text=$(_ui_human_kib "$kib")
+    _ui_human_kib_reply "$kib"
+    size_text=$REPLY
     percent_text=''
 
     if (( total_kib > 0 && percent_width > 0 )); then
@@ -1039,8 +1042,9 @@ dusage() {
 
     label=${entry_path##*/}
     [ -n "$label" ] || label=$entry_path
-    label=$(_ui_safe_text "$label")
-    label=$(_ui_safe_truncate "$name_width" "$label")
+    _ui_safe_text_reply "$label"
+    _ui_safe_truncate_reply "$name_width" "$REPLY"
+    label=$REPLY
 
     _ui_panel_prefix
     # Not captured: a command substitution sees a pipe and picks the ASCII glyph.
@@ -1160,12 +1164,15 @@ bigfiles() {
     shown=$limit
     (( shown > line_count )) && shown=$line_count
 
+    local size_text
     integer plain_idx
     for (( plain_idx = 1; plain_idx <= shown; plain_idx++ )); do
       line=${lines[$plain_idx]}
       kib=${line%%$'\t'*}
       file_path=${line#*$'\t'}
-      printf '%-8s %s\n' "$(_ui_human_kib "$kib")" "$(_ui_safe_text "$file_path")"
+      _ui_human_kib_reply "$kib"; size_text=$REPLY
+      _ui_safe_text_reply "$file_path"
+      printf '%-8s %s\n' "$size_text" "$REPLY"
     done
     if (( incomplete_status != 0 )); then
       print -u2 -r -- "bigfiles: incomplete scan in '$display_target' ($incomplete_detail); results are partial"
@@ -1207,6 +1214,7 @@ bigfiles() {
   fi
   _ui_section_break
 
+  local size_text
   integer idx
   for (( idx = 1; idx <= shown; idx++ )); do
     line=${lines[$idx]}
@@ -1219,8 +1227,11 @@ bigfiles() {
       label=$file_path
     fi
 
-    label=$(_ui_safe_text "$label")
-    label=$(_ui_safe_truncate "$path_width" "$label")
+    _ui_safe_text_reply "$label"
+    _ui_safe_truncate_reply "$path_width" "$REPLY"
+    label=$REPLY
+    _ui_human_kib_reply "$kib"
+    size_text=$REPLY
 
     _ui_panel_prefix
     # Not captured: a command substitution sees a pipe and picks the ASCII glyph.
@@ -1231,7 +1242,7 @@ bigfiles() {
     _ui_reset
     print -nr -- ' '
     _ui_color muted
-    _ui_pad right "$size_width" "$(_ui_human_kib "$kib")"
+    _ui_pad right "$size_width" "$size_text"
     _ui_reset
     print -nr -- ' '
     _ui_bar "$bar_width" "$kib" "$total_kib" accent

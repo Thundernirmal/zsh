@@ -212,6 +212,12 @@ _ui_char_width() {
     REPLY=1
     return 0
   fi
+  # Fast path for large contiguous CJK and Hangul wide blocks (zero-free in
+  # lib/ui-width-data.zsh): 0x3250..0xA48C and 0xAC00..0xD7A3.
+  if (( (code >= 0x3250 && code <= 0xA48C) || (code >= 0xAC00 && code <= 0xD7A3) )); then
+    REPLY=2
+    return 0
+  fi
   if (( ! ${_ZSH_UI_WIDTH_DATA_LOADED:-0} )); then
     setopt localoptions no_aliases
     source "$_ZSH_UI_HELPERS_DIR/lib/ui-width-data.zsh" || return 1
@@ -252,30 +258,35 @@ _ui_display_width() {
   emulate -L zsh
   setopt MULTIBYTE
 
-  local text=$1 run
+  local text=$1 char rest run
   local non_ascii_pattern='*[^ -~]*' non_ascii_tail='[^ -~]*'
-  integer code width=0 remaining
+  integer code width=0 index=1 len=${#text}
 
   if [[ $text != ${~non_ascii_pattern} ]]; then
-    REPLY=${#text}
+    REPLY=$len
     return 0
   fi
 
-  # Count each printable-ASCII run at once; measure other code points singly.
-  # The character count bounds the walk: Zsh counts a trailing incomplete
-  # multibyte sequence as one character but slices it byte by byte.
-  remaining=${#text}
-  while (( remaining > 0 )); do
-    run=${text%%${~non_ascii_tail}}
-    if [[ -n $run ]]; then
-      (( width += ${#run}, remaining -= ${#run} ))
-      (( remaining > 0 )) || break
-      text=${text:${#run}}
+  # Walk by character index to avoid O(N^2) string copying on non-ASCII runs,
+  # while still consuming printable-ASCII runs in one slice.
+  while (( index <= len )); do
+    char=${text[index]}
+    (( code = #char ))
+    if (( code >= 32 && code <= 126 )); then
+      rest=${text[index,-1]}
+      run=${rest%%${~non_ascii_tail}}
+      (( width += ${#run}, index += ${#run} ))
+      continue
     fi
-    (( code = #text ))
-    _ui_char_width $code
-    (( width += REPLY, remaining-- ))
-    text=${text:1}
+    if (( code < 128 )); then
+      (( width++ ))
+    elif (( (code >= 0x3250 && code <= 0xA48C) || (code >= 0xAC00 && code <= 0xD7A3) )); then
+      (( width += 2 ))
+    else
+      _ui_char_width $code
+      (( width += REPLY ))
+    fi
+    (( index++ ))
   done
   REPLY=$width
 }
@@ -447,7 +458,18 @@ _ui_pad_reply() {
   local width=$2
   shift 2
 
-  _ui_truncate_reply "$width" "$*"
+  local raw="$*"
+  local non_ascii_pattern='*[^ -~]*'
+  if [[ $raw != ${~non_ascii_pattern} ]] && (( ${#raw} <= width )); then
+    if [[ $align == right ]]; then
+      printf -v REPLY '%*s%s' "$(( width - ${#raw} ))" '' "$raw"
+    else
+      printf -v REPLY '%s%*s' "$raw" "$(( width - ${#raw} ))" ''
+    fi
+    return 0
+  fi
+
+  _ui_truncate_reply "$width" "$raw"
   local text=$REPLY
   local text_width
   integer padding_width
@@ -470,7 +492,7 @@ _ui_pad() {
   print -nr -- "$REPLY"
 }
 
-_ui_human_bytes() {
+_ui_human_bytes_reply() {
   emulate -L zsh
 
   local bytes=${1:-0}
@@ -489,7 +511,7 @@ _ui_human_bytes() {
   done
 
   if (( unit_index == 1 )); then
-    print -r -- "${bytes}${units[$unit_index]}"
+    REPLY="${bytes}${units[$unit_index]}"
     return 0
   fi
 
@@ -503,13 +525,18 @@ _ui_human_bytes() {
 
   if (( scaled >= 100 )); then
     rounded=$(( whole + (remainder * 2 >= divisor ? 1 : 0) ))
-    print -r -- "${rounded}${units[$unit_index]}"
+    REPLY="${rounded}${units[$unit_index]}"
   else
-    print -r -- "$(( scaled / 10 )).$(( scaled % 10 ))${units[$unit_index]}"
+    REPLY="$(( scaled / 10 )).$(( scaled % 10 ))${units[$unit_index]}"
   fi
 }
 
-_ui_human_kib() {
+_ui_human_bytes() {
+  _ui_human_bytes_reply "$@"
+  print -r -- "$REPLY"
+}
+
+_ui_human_kib_reply() {
   emulate -L zsh
 
   local kib=${1:-0}
@@ -518,7 +545,12 @@ _ui_human_kib() {
     ''|*[!0-9]*) kib=0 ;;
   esac
 
-  _ui_human_bytes $(( kib * 1024 ))
+  _ui_human_bytes_reply $(( kib * 1024 ))
+}
+
+_ui_human_kib() {
+  _ui_human_kib_reply "$@"
+  print -r -- "$REPLY"
 }
 
 _ui_bar() {
