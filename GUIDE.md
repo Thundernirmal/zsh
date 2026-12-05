@@ -590,7 +590,7 @@ ft --pick TODO src
 extract --keep -- file.gz
 ```
 
-Text search uses automatic color for clean redirected output. General helpers accept `-h`/`--help` before work; usage errors return 1. Every error a helper prints starts with the command name in lower case (`croot: not in a Git repository`, `extract: 'x.zip' is not a valid file`). The shared fzf guard is the exception: it reports as `zsh config:` because it serves every picker. `ztheme`, `npkg`, and `cgm` with no arguments print their usage on stdout and return 0; a wrong subcommand returns 1. Use `--` to end option parsing in `extract`, `ff`, and `ft`.
+Text search uses automatic color for clean redirected output. General helpers accept `-h`/`--help` before work; usage errors return 1. An unknown option to `extract`, `ff`, `ft`, `fkill`, `fbr`, `zdoctor`, or `tips` prints the short `upkg` shape on stderr: the error, an optional `Did you mean:` line when one of the command's flags is within two edits, one `Usage:` line, and a pointer to `<command> --help`. Every error a helper prints starts with the command name in lower case (`croot: not in a Git repository`, `extract: 'x.zip' is not a valid file`). The shared fzf guard is the exception: it reports as `zsh config:` because it serves every picker. `ztheme`, `npkg`, and `cgm` with no arguments print their usage on stdout and return 0; a wrong subcommand returns 1. Use `--` to end option parsing in `extract`, `ff`, and `ft`.
 
 `headers`, `myip`, and `weather` use 5-second connection and 15-second overall timeout budgets. Override them with positive integer `ZSH_HTTP_CONNECT_TIMEOUT` and `ZSH_HTTP_MAX_TIME` settings. Zero is rejected. Curl failures preserve the exit status and add a command-specific diagnostic.
 
@@ -620,7 +620,7 @@ All three commands apply the safe-text contract described in [Terminal output mo
 
 #### fkill and fbr
 
-`fkill` requires a terminal and defaults to `SIGTERM` (`15`), allowing graceful shutdown. Numeric and named forms are normalized, so `15`, `-15`, `TERM`, and `SIGTERM` all select the same signal. Invalid signals fail before the picker opens. The list shows PID, owner, elapsed time, and command with a preview of full details and working directory; it covers the current user's processes unless `--all` is given. A single SIGTERM sends immediately, while SIGKILL or a multi-selection names the targets and signal for confirmation first. Each kill reports its own outcome, and no privilege escalation is attempted. Pass `9` only when force is necessary:
+`fkill` requires a terminal and defaults to `SIGTERM` (`15`), allowing graceful shutdown. Numeric and named forms are normalized, so `15`, `-15`, `TERM`, and `SIGTERM` all select the same signal. Invalid signals fail before the picker opens. A word starting with `--` is an option, so `fkill --bogus` reports an unknown option rather than an invalid signal. The list shows PID, owner, elapsed time, and command with a preview of full details and working directory; it covers the current user's processes unless `--all` is given. A single SIGTERM sends immediately, while SIGKILL or a multi-selection names the targets and signal for confirmation first. Each kill reports its own outcome, and no privilege escalation is attempted. Pass `9` only when force is necessary:
 
 ```zsh
 fkill

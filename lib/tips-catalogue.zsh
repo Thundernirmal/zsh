@@ -195,8 +195,7 @@ tips() {
       shift
       ;;
     -?*)
-      print -u2 -r -- "tips: unknown option: $1"
-      _zsh_tips_usage >&2
+      _ui_usage_error tips 'tips [--all | <query>]' "unknown option: $1" "$1" --all --help
       return 1
       ;;
   esac

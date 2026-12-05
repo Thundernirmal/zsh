@@ -85,6 +85,11 @@ fkill() {
         return 0
         ;;
       --all|-a) all_users=1 ;;
+      # Signals may start with one dash (-9, -KILL); two dashes mark an option.
+      --?*)
+        _ui_usage_error fkill 'fkill [--all] [signal]' "unknown option: $arg" "$arg" --all --help
+        return 1
+        ;;
       *)
         if (( signal_given )); then
           print -u2 -r -- "fkill: too many arguments: $arg"
@@ -785,8 +790,7 @@ zdoctor() {
       -h|--help) _zdoctor_usage; return 0 ;;
       --) ;;
       -*)
-        print -u2 -r -- "zdoctor: unknown option: $arg"
-        _zdoctor_usage >&2
+        _ui_usage_error zdoctor 'zdoctor [--network] [--secrets]' "unknown option: $arg" "$arg" --network --secrets --help
         return 1
         ;;
       *)

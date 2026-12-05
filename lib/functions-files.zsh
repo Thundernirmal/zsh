@@ -94,8 +94,8 @@ extract() {
           continue
           ;;
         -*)
-          print -u2 -r -- "extract: unknown option: $arg"
-          _extract_usage >&2
+          _ui_usage_error extract 'extract [--keep] [--destination <dir>] <file>' "unknown option: $arg" "$arg" \
+            --keep --keep-input --destination --dest --help
           return 1
           ;;
       esac
@@ -471,8 +471,8 @@ ff() {
           continue
           ;;
         -*)
-          print -u2 -r -- "ff: unknown option: $arg"
-          _ff_usage >&2
+          _ui_usage_error ff 'ff [--pick] [--hidden|--no-hidden] [--no-ignore] [--follow|--no-follow] <pattern> [path]' \
+            "unknown option: $arg" "$arg" --pick --hidden --no-hidden --no-ignore --follow --no-follow --help
           return 1
           ;;
       esac
@@ -631,8 +631,8 @@ ft() {
           continue
           ;;
         -*)
-          print -u2 -r -- "ft: unknown option: $arg"
-          _ft_usage >&2
+          _ui_usage_error ft 'ft [--pick] [--hidden] [--no-ignore] [--follow] [--fixed-strings] [--ignore-case] <pattern> [path]' \
+            "unknown option: $arg" "$arg" --pick --hidden --no-ignore --follow --fixed-strings --ignore-case --help
           return 1
           ;;
       esac

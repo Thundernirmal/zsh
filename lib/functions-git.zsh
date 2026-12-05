@@ -175,8 +175,7 @@ fbr() {
       shift
       ;;
     -?*)
-      print -u2 -r -- "fbr: unknown option: $1"
-      print -u2 -r -- 'Usage: fbr [query]'
+      _ui_usage_error fbr 'fbr [query]' "unknown option: $1" "$1" --help
       return 1
       ;;
   esac

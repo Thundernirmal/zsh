@@ -6,9 +6,8 @@ This directory tracks unresolved findings and their repair requirements. Reports
 
 | ID | Report | Priority |
 | --- | --- | --- |
-| ZSH-083 | [unknown-option errors differ between helpers](ZSH-083-unknown-option-errors.md) | P2 |
 
-Completed findings are retained in Git history.
+No reports are open. Completed findings are retained in Git history.
 
 ## Report structure and verification
 
@@ -16,4 +15,4 @@ Use [TEMPLATE.md](TEMPLATE.md) for the metadata and ten-section structure. Revie
 
 Follow [AGENTS.md](../../AGENTS.md) for required verification and documentation ownership. Reproductions must isolate optional tools and use synthetic credentials and package fixtures instead of real upgrades or cleanup.
 
-The requested repair workflow is: fix one coherent issue, commit it, obtain subagent review, address findings, and then proceed to the next issue. Remove each resolved report and index entry once verified; preserve the explanation in its commit. IDs are stable and must not be renumbered or reused; ZSH-049 through ZSH-080 were used by the fix/e2e-review commits, ZSH-081 and ZSH-082 were resolved by the npm capture and owned-signal test fixes, and ZSH-083 is open above, so the next new report starts at ZSH-084.
+The requested repair workflow is: fix one coherent issue, commit it, obtain subagent review, address findings, and then proceed to the next issue. Remove each resolved report and index entry once verified; preserve the explanation in its commit. IDs are stable and must not be renumbered or reused; ZSH-049 through ZSH-080 were used by the fix/e2e-review commits, ZSH-081 through ZSH-083 were resolved by the E2E audit follow-up commits, so the next new report starts at ZSH-084.
