@@ -154,7 +154,12 @@ case $workload in
   safe-truncate)
     _ui_display_width '雪'
     t0=$EPOCHREALTIME
-    for (( i = 1; i <= batch; i++ )); do _ui_safe_truncate TRUNC_WIDTH "$text"; done >| "$scratch/result"
+    # Baselines before the reply form only have the printing helper.
+    if (( $+functions[_ui_safe_truncate_reply] )); then
+      for (( i = 1; i <= batch; i++ )); do _ui_safe_truncate_reply TRUNC_WIDTH "$text"; print -r -- "$REPLY"; done >| "$scratch/result"
+    else
+      for (( i = 1; i <= batch; i++ )); do _ui_safe_truncate TRUNC_WIDTH "$text"; done >| "$scratch/result"
+    fi
     elapsed=$(( (EPOCHREALTIME - t0) * 1000 ))
     ;;
   pad)

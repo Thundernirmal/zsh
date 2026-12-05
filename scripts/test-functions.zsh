@@ -521,10 +521,10 @@ test_control_character_paths() {
   safe=$(_ui_safe_text $'plain λ 雪')
   assert_equals "$safe" 'plain λ 雪' 'safe-text helper preserves ordinary Unicode' || return 1
   safe=$(_ui_safe_text $'123456\eABCDEFGHIJKLMNO')
-  truncated=$(_ui_safe_truncate 17 "$safe")
+  truncated=$(_ui_safe_truncate_reply 17 "$safe"; print -r -- "$REPLY")
   assert_equals "$truncated" '123456...IJKLMNO' 'safe truncation never splits a short visible escape' || return 1
   safe=$(_ui_safe_text $'1234\x7fABCDEFGHIJKLMNO')
-  truncated=$(_ui_safe_truncate 17 "$safe")
+  truncated=$(_ui_safe_truncate_reply 17 "$safe"; print -r -- "$REPLY")
   assert_equals "$truncated" '1234...IJKLMNO' 'safe truncation never splits a hexadecimal escape' || return 1
   assert_not_contains "$truncated" '\x...' 'safe truncation emits no partial hexadecimal escape' || return 1
 
@@ -652,21 +652,22 @@ test_display_width() {
   _ui_display_width "$padded"
   assert_equals "$REPLY" 6 'padded CJK rows fill the requested cells' || return 1
 
-  truncated=$(_ui_safe_truncate 6 'ab雪cd')
+  truncated=$(_ui_safe_truncate_reply 6 'ab雪cd'; print -r -- "$REPLY")
   assert_equals "$truncated" 'ab雪cd' 'fitting CJK text is left whole' || return 1
-  truncated=$(_ui_safe_truncate 5 'ab雪cd')
+  truncated=$(_ui_safe_truncate_reply 5 'ab雪cd'; print -r -- "$REPLY")
   assert_equals "$truncated" 'a...d' 'CJK truncation keeps whole cells around the marker' || return 1
   _ui_display_width "$truncated"
   assert_equals "$REPLY" 5 'truncated CJK rows fit the requested cells' || return 1
-  truncated=$(_ui_safe_truncate 3 $'e\u0301x')
+  truncated=$(_ui_safe_truncate_reply 3 $'e\u0301x'; print -r -- "$REPLY")
   assert_equals "$truncated" $'e\u0301x' 'combining sequences survive truncation' || return 1
 
-  # Q4: _ui_safe_truncate_reply parity with _ui_safe_truncate.
-  truncated=$(_ui_safe_truncate 10 'abcdefghijklmnopqrstu')
+  # Q4: the in-shell reply form uses the TTY marker that captured calls cannot see.
   _ui_safe_truncate_reply 10 'abcdefghijklmnopqrstu'
-  assert_equals "$REPLY" "$truncated" '_ui_safe_truncate_reply matches _ui_safe_truncate for ASCII' || return 1
-  _ui_safe_truncate_reply 5 'ab雪cd'
-  assert_equals "$REPLY" "$(_ui_safe_truncate 5 'ab雪cd')" '_ui_safe_truncate_reply matches _ui_safe_truncate for CJK' || return 1
+  assert_equals "$REPLY" 'abc...rstu' '_ui_safe_truncate_reply cuts ASCII around the marker' || return 1
+  _ui_safe_truncate_marker_reply '...' 5 'ab雪cd'
+  assert_equals "$REPLY" 'a...d' '_ui_safe_truncate_marker_reply cuts CJK on whole cells' || return 1
+  (( ! $+functions[_ui_safe_truncate] && ! $+functions[_ui_safe_truncate_impl] ))
+  assert_status "$?" 0 'only the reply forms of safe truncation are defined' || return 1
 
   # Q7: _ui_pad_reply ASCII fast path (left and right alignment).
   _ui_pad_reply left 6 'abc'
@@ -1316,11 +1317,28 @@ probe() {
   IFS= read -r -d '' out < "$scratch/out"
   print -r -- "$label ${(qqqq)out} rc=$rc scratch=${(qqqq)REPLY}:${(j:,:)reply}"
 }
+probe_safe() {
+  # The frozen helper prints and leaves REPLY as scratch; the live one returns
+  # its result in REPLY. Compare the cut text, status and reply array.
+  local label=$1 rc out=''
+  shift
+  REPLY=sentinel; reply=(one two)
+  if (( $+functions[_ui_safe_truncate] )); then
+    _ui_safe_truncate "$@" >| "$scratch/out"; rc=$?
+    IFS= read -r -d '' out < "$scratch/out"
+    out=${out%$'\n'}
+  else
+    _ui_safe_truncate_reply "$@" >| "$scratch/out"; rc=$?
+    out=$REPLY
+    [[ -s $scratch/out ]] && out+=" stdout"
+  fi
+  print -r -- "$label ${(qqqq)out} rc=$rc reply=${(j:,:)reply}"
+}
 run_set() {
   local text=$1 both_pads=${2:-1} w
   for w in "${widths[@]}"; do
     probe "trunc w=$w ${(qqqq)text}" _ui_truncate_reply "$w" "$text"
-    probe "safe w=$w ${(qqqq)text}" _ui_safe_truncate "$w" "$text"
+    probe_safe "safe w=$w ${(qqqq)text}" "$w" "$text"
     probe "padl w=$w ${(qqqq)text}" _ui_pad_reply left "$w" "$text"
     (( both_pads )) && probe "padr w=$w ${(qqqq)text}" _ui_pad_reply right "$w" "$text"
   done
@@ -1375,15 +1393,14 @@ for config in no-width no-strip neither; do
   esac
   print -r -- "### fallback $config"
   for text in "${ascii_base[1,30]}" $'ab雪́cd' 'a\nb\tc' $'́abc' 'path/with\\backslash/name'; do
-    for w in 0 1 2 3 4 5 9 24; do probe "safe w=$w ${(qqqq)text}" _ui_safe_truncate "$w" "$text"; done
+    for w in 0 1 2 3 4 5 9 24; do probe_safe "safe w=$w ${(qqqq)text}" "$w" "$text"; done
   done
 done
 functions[_ui_display_width]=$saved_width
 functions[_ui_strip_leading_marks_reply]=$saved_strip
 # Unset and outer-local scratch for representative calls.
 print -r -- "### scratch states"
-for call in '_ui_truncate_reply 9 abcdefghijklmnop' '_ui_safe_truncate 9 abcdefghijklmnop' '_ui_safe_truncate 1 abcdef' \
-    '_ui_safe_truncate 4 abcdef' '_ui_pad_reply left 9 abcdefghijklmnop' '_ui_display_width abc' '_ui_safe_truncate 40 short'; do
+for call in '_ui_truncate_reply 9 abcdefghijklmnop' '_ui_pad_reply left 9 abcdefghijklmnop' '_ui_display_width abc'; do
   unset REPLY reply
   ${=call} >/dev/null; print -r -- "unset $call -> ${+REPLY}:${REPLY-}:${+reply}"
   () { local REPLY=outer; local -a reply=(o1 o2); ${=call} >/dev/null; print -r -- "local $call -> $REPLY:${(j:,:)reply}"; }
@@ -1710,7 +1727,7 @@ EOF_WIDTH_REFERENCE
     _ui_display_width "plain ascii label"
     _ui_truncate_reply 9 "plain ascii label"
     _ui_pad_reply left 9 "plain ascii label"
-    _ui_safe_truncate 9 "plain ascii label" >/dev/null
+    _ui_safe_truncate_reply 9 "plain ascii label"
     print -r -- "${_ZSH_UI_WIDTH_DATA_LOADED:-0}"' width "$repo_dir")
   assert_equals "$loaded" 0 'ASCII width and truncation leave Unicode width tables unloaded' || return 1
 }

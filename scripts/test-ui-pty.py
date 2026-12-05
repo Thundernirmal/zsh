@@ -99,13 +99,13 @@ for _ZSH_UI_GLYPH_TIER in unicode ascii; do
       print -r -- "captured-trunc $w ${(q)text} [$(_ui_truncate $w "$text")]"
       _ui_pad_reply left $w "$text"; print -r -- "direct-pad $w ${(q)text} [$REPLY]"
       REPLY=sentinel
-      print -rn -- "direct-safe $w ${(q)text} ["; _ui_safe_truncate $w "$text"; print -r -- "] scratch=$REPLY"
-      print -r -- "captured-safe $w ${(q)text} [$(_ui_safe_truncate $w "$text")]"
+      _ui_safe_truncate_reply $w "$text"; print -r -- "direct-safe $w ${(q)text} [$REPLY]"
+      print -r -- "captured-safe $w ${(q)text} [$(_ui_safe_truncate_reply $w "$text"; print -r -- "$REPLY")]"
     done
   done
 done
 '''
-TRUNCATION_SHA256 = "3cc3bf37f8418e5bf14dc14126a1cefbaeebf538e879435db86df5fbdb39a85a"
+TRUNCATION_SHA256 = "d0f6cdfcf7e21b84f623e007005469b129e296324009d53c8d19e64eceff2ded"
 
 
 OUTPUT_MODES = r'''
@@ -238,7 +238,7 @@ _ui_is_rich_terminal || exit 19
     output = run(TRUNCATION)
     assert b"direct-trunc 10 abcdefghijklmnop [abcd\xe2\x80\xa6lmnop]" in output, output
     assert b"captured-trunc 10 abcdefghijklmnop [abc...mnop]" in output, output
-    assert b"direct-safe 4 abcdefghijklmnop [a\xe2\x80\xa6op\n] scratch=op" in output, output
+    assert b"direct-safe 4 abcdefghijklmnop [a\xe2\x80\xa6op]" in output, output
     assert hashlib.sha256(output).hexdigest() == TRUNCATION_SHA256, output.decode(errors="replace")
     # F1 & F2: verify rich-PTY SGR + glyph parity for _ui_panel_prefix_reply /
     # _ui_color_reply and Unicode vs ASCII truncation markers in a live PTY.

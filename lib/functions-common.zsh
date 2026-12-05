@@ -65,22 +65,29 @@ _ui_safe_text() {
   print -r -- "$REPLY"
 }
 
-_ui_safe_truncate_impl() {
+# Cut text to width cells, keeping escape tokens whole; the result is in REPLY.
+_ui_safe_truncate_reply() {
   emulate -L zsh
 
   local width=$1
   shift
 
-  local text="$*"
+  local text="$*" non_ascii_pattern='*[^ -~]*'
+  # Fitting printable ASCII needs no measurement.
+  if (( width > 0 && ${#text} <= width )) && [[ $text != ${~non_ascii_pattern} ]]; then
+    REPLY=$text
+    return 0
+  fi
+
   local marker=${_UI_SAFE_TRUNCATE_MARKER:-…}
   local token pair quad prefix='' suffix=''
-  local non_ascii_pattern='*[^ -~]*' ascii_char_pattern='[ -~]'
+  local ascii_char_pattern='[ -~]'
   local -a tokens
   integer index left right token_width prefix_width suffix_width text_width marker_width
-  integer have_display_width=$(( $+functions[_ui_display_width] ))
+  integer have_display_width=$(( $+functions[_ui_display_width] )) ascii_text=0
 
   (( width > 0 )) || {
-    _UI_SAFE_TRUNCATE_OUT=''
+    REPLY=''
     return 0
   }
 
@@ -88,9 +95,15 @@ _ui_safe_truncate_impl() {
     marker='...'
   fi
 
+  # Printable ASCII is one cell per character, so its width is its length.
+  [[ $text != ${~non_ascii_pattern} ]] && ascii_text=1
   if (( have_display_width )); then
-    _ui_display_width "$text"
-    text_width=$REPLY
+    if (( ascii_text )); then
+      text_width=${#text}
+    else
+      _ui_display_width "$text"
+      text_width=$REPLY
+    fi
     _ui_display_width "$marker"
     marker_width=$REPLY
   else
@@ -99,29 +112,22 @@ _ui_safe_truncate_impl() {
   fi
 
   if (( text_width <= width )); then
-    _UI_SAFE_TRUNCATE_OUT=$text
+    REPLY=$text
     return 0
   fi
 
   if (( width <= marker_width )); then
-    _UI_SAFE_TRUNCATE_OUT=${marker[1,width]}
+    REPLY=${marker[1,width]}
     return 0
   fi
 
   left=$(( (width - marker_width) / 2 ))
   right=$(( width - marker_width - left ))
 
-  # Printable ASCII without a backslash has no escape tokens: every token is
-  # one cell, so slice directly. Keep the same REPLY scratch as the token loop.
-  if [[ $text != ${~non_ascii_pattern} && $text != *\\* ]]; then
-    prefix=${text[1,left]}
-    suffix=${text[-right,-1]}
-    (( have_display_width )) && REPLY=1
-    if (( $+functions[_ui_strip_leading_marks_reply] )); then
-      _ui_strip_leading_marks_reply "$suffix"
-      suffix=$REPLY
-    fi
-    _UI_SAFE_TRUNCATE_OUT="${prefix}${marker}${suffix}"
+  # Printable ASCII without a backslash has no escape tokens or combining
+  # marks: every token is one cell, so slice directly.
+  if (( ascii_text )) && [[ $text != *\\* ]]; then
+    REPLY="${text[1,left]}${marker}${text[-right,-1]}"
     return 0
   fi
 
@@ -189,21 +195,7 @@ _ui_safe_truncate_impl() {
     _ui_strip_leading_marks_reply "$suffix"
     suffix=$REPLY
   fi
-  _UI_SAFE_TRUNCATE_OUT="${prefix}${marker}${suffix}"
-}
-
-_ui_safe_truncate_reply() {
-  emulate -L zsh
-  local width=$1
-  shift
-  local text="$*" non_ascii_pattern='*[^ -~]*'
-  if (( width > 0 && ${#text} <= width )) && [[ $text != ${~non_ascii_pattern} ]]; then
-    REPLY=$text
-    return 0
-  fi
-  local _UI_SAFE_TRUNCATE_OUT=''
-  _ui_safe_truncate_impl "$width" "$text"
-  REPLY=$_UI_SAFE_TRUNCATE_OUT
+  REPLY="${prefix}${marker}${suffix}"
 }
 
 # Table cells pass '...': they formerly truncated inside command
@@ -213,13 +205,6 @@ _ui_safe_truncate_marker_reply() {
   local _UI_SAFE_TRUNCATE_MARKER=$1
   shift
   _ui_safe_truncate_reply "$@"
-}
-
-_ui_safe_truncate() {
-  emulate -L zsh
-  local _UI_SAFE_TRUNCATE_OUT=''
-  _ui_safe_truncate_impl "$@"
-  print -r -- "$_UI_SAFE_TRUNCATE_OUT"
 }
 
 _ui_profile_role() {
