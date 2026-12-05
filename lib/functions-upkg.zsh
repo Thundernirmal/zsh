@@ -1309,20 +1309,10 @@ _upkg_search_progress() {
 _upkg_search_progress_clear() {
   emulate -L zsh
 
-  local width REPLY
-
   [ -n "${_UPKG_THEME_MODE:-}" ] || return 0
   _ui_plain_mode && return 0
 
-  _ui_term_width_reply
-  width=$REPLY
-  case $width in
-    ''|*[!0-9]*) width=80 ;;
-  esac
-
-  print -nr -- $'\r'
-  _ui_repeat "$width" ' '
-  print -nr -- $'\r'
+  print -nr -- $'\r\e[2K'
 }
 
 # Inventories are captured until they finish, so show what is running meanwhile.
