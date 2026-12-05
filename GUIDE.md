@@ -362,7 +362,7 @@ dusage    bigfiles   fkill      fbr        croot      path
 ports     myip       gitcount   fanprofile
 ```
 
-`npkg` and `cgm` are registered only when their optional commands are available. The definitions understand subcommands, aliases, manager lists, archive suffixes, directories, counts, URLs, and signals. `npkg` completion may read an existing attribute cache, and `cgm` completion reads the name-only catalogue. Pressing Tab never runs Nix, refreshes a cache, contacts Secret Service, or retrieves a credential value.
+`npkg` and `cgm` are registered only when their optional commands are available. The definitions understand subcommands, aliases, manager lists, archive suffixes, directories, counts, URLs, and signals. Helpers that take no arguments (`croot`, `path`, `myip`, `weather`, `gitcount`, and `fanprofile`) show a `no arguments` hint on Tab; type `-` first and Tab offers `-h`/`--help`. `npkg` completion may read an existing attribute cache, and `cgm` completion reads the name-only catalogue. Pressing Tab never runs Nix, refreshes a cache, contacts Secret Service, or retrieves a credential value.
 
 If the parent `~/.zshrc` has not run `compinit`, command-specific completion is not registered. Heavy menu selection, grouped listings, and global coloured completion lists are intentionally omitted because they made completion noticeably slower.
 
@@ -554,7 +554,7 @@ Picker-specific actions are unchanged: Escape and interruption remain non-destru
 | `mkcd <dir>` | Create a directory and enter it |
 | `ff [--pick] [options] <pattern> [path]` | Find names case-insensitively; `--pick` opens a match |
 | `ft [--pick] [options] <pattern> [path]` | Search file contents; `--pick` opens a match at its line |
-| `peek <file>` | Preview the first 200 lines with `bat`, `batcat`, or `sed`; a note on stderr says when the file is longer |
+| `peek <file>` | Preview the first 200 lines with `bat`, `batcat`, or `sed`; a note on stderr says when the file is longer and suggests `cat`, plus `bcat` when it is defined |
 | `headers <url>` | Follow redirects and print HTTP headers |
 | `fanprofile` | Show the current Linux platform or ASUS fan profile |
 | `dusage [path] [count]` | Rank immediate entries by disk usage |

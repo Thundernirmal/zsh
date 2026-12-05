@@ -769,7 +769,11 @@ peek() {
   rc=$?
   # Stops reading at line 201, so a huge file costs no more than a short one.
   if (( rc == 0 )) && [[ -f $1 && -n $(command sed -n '201{s/^/x/p;q}' -- "$1" 2>/dev/null) ]]; then
-    print -u2 -r -- 'peek: showing the first 200 lines; use cat for the whole file'
+    if (( $+aliases[bcat] || $+functions[bcat] )); then
+      print -u2 -r -- 'peek: showing the first 200 lines; use cat or bcat for the whole file'
+    else
+      print -u2 -r -- 'peek: showing the first 200 lines; use cat for the whole file'
+    fi
   fi
   return $rc
 }

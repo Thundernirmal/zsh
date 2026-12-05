@@ -439,8 +439,13 @@ if (( $+functions[compdef] )); then
     esac
   }
 
+  # A bare Tab keeps the "no arguments" hint; typing "-" first offers help.
   _zsh_no_arguments() {
-    _message 'no arguments'
+    if (( CURRENT == 2 )) && [[ $PREFIX == -* ]]; then
+      _arguments '(-h --help)'{-h,--help}'[show usage]'
+    else
+      _message 'no arguments'
+    fi
   }
 
   _zsh_fbr() {

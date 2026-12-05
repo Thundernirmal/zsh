@@ -806,6 +806,13 @@ printf "%s\n" "$@"' >"$bat_stub/bat"
   output=$(PATH=$sed_only peek "$fixture_dir/long.txt" 2>"$fixture_dir/peek.err") || return 1
   assert_equals "${#${(f)output}}" 200 'peek fallback stops at line 200' || return 1
   assert_contains "$(<"$fixture_dir/peek.err")" 'first 200 lines' 'peek says when a file is longer than the preview' || return 1
+  # The hint names bcat only when this shell actually defines it.
+  output=$(unalias bcat 2>/dev/null; unfunction bcat 2>/dev/null; PATH=$sed_only peek "$fixture_dir/long.txt" 2>&1 >/dev/null) || return 1
+  assert_equals "$output" 'peek: showing the first 200 lines; use cat for the whole file' 'peek hint omits bcat when it is undefined' || return 1
+  output=$(alias bcat=_zsh_bcat; PATH=$sed_only peek "$fixture_dir/long.txt" 2>&1 >/dev/null) || return 1
+  assert_equals "$output" 'peek: showing the first 200 lines; use cat or bcat for the whole file' 'peek hint mentions bcat when the alias exists' || return 1
+  output=$(unalias bcat 2>/dev/null; bcat() { :; }; PATH=$sed_only peek "$fixture_dir/long.txt" 2>&1 >/dev/null) || return 1
+  assert_equals "$output" 'peek: showing the first 200 lines; use cat or bcat for the whole file' 'peek hint mentions bcat when a function provides it' || return 1
   output=$(PATH=$sed_only peek "$fixture_dir/exact.txt" 2>"$fixture_dir/peek.err") || return 1
   assert_equals "${#${(f)output}}" 200 'peek fallback shows a file of exactly 200 lines' || return 1
   assert_equals "$(<"$fixture_dir/peek.err")" '' 'peek stays quiet when nothing was cut' || return 1
