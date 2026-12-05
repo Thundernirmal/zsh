@@ -34,7 +34,11 @@ for _zsh_syntax_file in ./*.zsh ./lib/*.zsh ./functions/ztheme ./functions/_fbr_
 done
 unset _zsh_syntax_file
 sh -n ./scripts/check-deps.sh
-zsh ./scripts/test-init.zsh
+if (( $+commands[setsid] )) && ( : </dev/tty ) 2>/dev/null; then
+  setsid -w zsh ./scripts/test-init.zsh </dev/null
+else
+  zsh ./scripts/test-init.zsh
+fi
 zsh ./scripts/test-theme.zsh
 zsh ./scripts/test-theme-rgb.zsh
 zsh ./scripts/test-functions.zsh
