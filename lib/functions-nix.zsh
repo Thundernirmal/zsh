@@ -252,25 +252,18 @@
             attr={}
             printf "${_c_attr}Attr:${_c0} %s\n" "$attr"
             printf "${_c_attr}Install ref:${_c0} nixpkgs#%s\n\n" "$attr"
+            # The fallback is "{ }" because fzf substitutes the attr for an empty brace pair.
             meta_json=$(command nix --extra-experimental-features "nix-command flakes" \
-              eval --json --apply "p: { v = p.version or \"\"; d = p.meta.description or \"\"; h = p.meta.homepage or \"\"; }" "nixpkgs#$attr" 2>/dev/null || echo "{}")
+              eval --json --apply "p: { v = p.version or \"\"; d = p.meta.description or \"\"; h = p.meta.homepage or \"\"; }" "nixpkgs#$attr" 2>/dev/null || echo "{ }")
 
-            desc=$(printf "%s\n" "$meta_json" | command jq -r ".d | select(. != \"\") // empty")
-            ver=$(printf "%s\n" "$meta_json" | command jq -r ".v | select(. != \"\") // empty")
-            hp=$(printf "%s\n" "$meta_json" | command jq -r ".h | select(. != \"\") // empty")
-
-            if [ -n "$desc" ]; then
-              printf "${_c_muted}Description:${_c0}\n%s\n\n" "$desc"
-            else
+            if ! printf "%s\n" "$meta_json" | command jq -r \
+              --arg cm "$_c_muted" --arg cs "$_c_success" --arg ci "$_c_info" --arg c0 "$_c0" \
+              "
+                (if (.d // \"\") != \"\" then \"\(\$cm)Description:\(\$c0)\n\(.d)\n\" else \"\(\$cm)(no description available)\(\$c0)\n\" end),
+                (if (.v // \"\") != \"\" then \"\(\$cs)Version:\(\$c0) \(.v)\" else empty end),
+                (if (.h // \"\") != \"\" then \"\(\$ci)Homepage:\(\$c0) \(if (.h | type) == \"array\" then (.h | join(\", \")) else .h end)\" else empty end)
+              " 2>/dev/null; then
               printf "${_c_muted}(no description available)${_c0}\n\n"
-            fi
-
-            if [ -n "$ver" ]; then
-              printf "${_c_success}Version:${_c0} %s\n" "$ver"
-            fi
-
-            if [ -n "$hp" ]; then
-              printf "${_c_info}Homepage:${_c0} %s\n" "$hp"
             fi
           ' \
         < "$cache_file"
