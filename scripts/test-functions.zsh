@@ -1067,13 +1067,25 @@ test_fbr_worktree_navigation() {
     return 1
   }
   if (( $+commands[python3] )); then
+    # init.zsh always loads modules from $HOME/.config/zsh, so point a fixture
+    # home at this checkout; CI does not clone the repo to that path.
+    local pty_home="$tmp_dir/fbr-pty-home" pty_bin="$tmp_dir/fbr-pty-bin"
+    command mkdir -p -- "$pty_home/.config" "$pty_bin"
+    command ln -s -- "${repo_dir:A}" "$pty_home/.config/zsh"
+    # fbr runs `command fzf`, which bypasses shell functions, so the stub
+    # must be an executable on PATH to catch an unexpected launch.
+    print -r -- '#!/bin/sh
+echo fzf-should-not-run >&2
+exit 99' > "$pty_bin/fzf"
+    command chmod +x -- "$pty_bin/fzf"
     empty_err=$(python3 -c '
 import errno, os, pty, select, subprocess, sys
 master, slave = pty.openpty()
 cmd = ["zsh", "-dfc",
-       "source \"$1/init.zsh\"; _fzf_require_ready() { return 0; }; fzf() { print -u2 -- fzf-should-not-run; return 99; }; cd \"$2\" && fbr",
-       "test", sys.argv[1], sys.argv[2]]
-p = subprocess.Popen(cmd, stdin=slave, stdout=slave, stderr=slave)
+       "source \"$HOME/.config/zsh/init.zsh\"; _fzf_require_ready() { return 0; }; cd \"$1\" && fbr",
+       "test", sys.argv[2]]
+env = dict(os.environ, HOME=sys.argv[1], PATH=sys.argv[3] + os.pathsep + os.environ.get("PATH", ""))
+p = subprocess.Popen(cmd, stdin=slave, stdout=slave, stderr=slave, env=env)
 os.close(slave)
 out = bytearray()
 while True:
@@ -1094,7 +1106,7 @@ os.close(master)
 rc = p.wait()
 text = out.decode("utf-8", "replace").strip()
 sys.stdout.write(f"rc={rc} out={text}")
-' "$repo_dir" "$empty_repo")
+' "$pty_home" "$empty_repo" "$pty_bin")
     assert_equals "$empty_err" 'rc=1 out=fbr: no branches found' 'fbr reports no branches found in a real PTY without launching fzf' || {
       builtin cd -- "$original_dir"
       return 1
