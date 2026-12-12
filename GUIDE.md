@@ -354,7 +354,7 @@ zhelp --help
 
 - **Availability filtering:** By default, commands unavailable on this machine are hidden; plain listings note how many were hidden and point to `zhelp --all`. If a query matches only unavailable commands, `zhelp` names them, suggests `zhelp --all <query>`, and returns 1. Disabled global aliases report `opt-in; export ZSH_GLOBAL_ALIASES=1 before startup`.
 - **Search and ranking:** Queries match anywhere inside command names (`kill` finds `fkill`) and at word boundaries in categories, summaries, and usage strings (never examples). Exact name matches rank first, then prefix matches, name substrings, and remaining matches. Multi-word queries match as a phrase (`zhelp cgm env` finds `cgm-env`). When nothing matches, up to five `Close matches:` are suggested.
-- **Action entries:** `upkg-plan`, `npkg-remove`, `cgm-env`, `cgm-status`, and `cgm-check` expose common subcommand workflows and follow their parent command's availability.
+- **Action entries:** `upkg-plan`, `npkg-remove`, `cgm-env`, `cgm-status`, and `cgm-check` expose common subcommand workflows and disappear when their parent command is unavailable (`cgm-check` additionally requires `gdbus` even when `cgm` is available).
 - **Interactive palette:** Shows aligned command, category, and summary columns. Pressing Enter places the editable example in the command buffer without executing it. A CLI query seeds the filter while keeping the full eligible catalogue browsable if you clear the search box. Ctrl+P toggles usage previews, Ctrl+/ toggles wrapping, and Escape leaves the buffer unchanged. Falls back to plain output when fzf or a terminal is unavailable.
 
 ### tips
@@ -725,7 +725,8 @@ upkg search ripgrep viewer --only=brew,npm
 - Uses manager-owned commands only—never deletes project files, user config, application data, or Nix profile generations (rollback history is preserved; Flatpak never passes `--delete-data`).
 - Note that `dnf clean all` removes all cached metadata and RPMs (including valid ones), so later DNF runs must re-download them.
 - `--dry-run` uses safe unprivileged probes where supported and prints `would run` otherwise; it never calls `sudo` or requires `--sudo`.
-- Flatpak system cleanup/updates may prompt via polkit; user and system scopes run as separate phases. Older npm versions without `cache npx` still run `npm cache verify` and report a partial result.
+- Flatpak updates and system cleanup may request authorization through polkit. User and system cleanup are attempted as separate phases.
+- Older npm versions without `cache npx` still run `npm cache verify` and report a partial result.
 
 ### Results and exit status
 
@@ -812,8 +813,8 @@ upkg clean --sudo --only=apt
 
 `npkg refresh` and `npkg outdated` require `jq`. Interactive `add`, `find`, and `remove` also require a terminal and supported `fzf`.
 
-- The attribute index lives in `${XDG_CACHE_HOME:-$HOME/.cache}/npkg/` (falling back to `$HOME/.cache` if `XDG_CACHE_HOME` is relative) and auto-refreshes on picker use after 24 hours.
-- Refreshes publish atomically via temporary files. If a refresh fails (e.g., offline), pickers warn and fall back to the existing cache, failing only if none exists.
+- The attribute index lives in `${XDG_CACHE_HOME:-$HOME/.cache}/npkg/` (falling back to `$HOME/.cache` if `XDG_CACHE_HOME` is relative) and auto-refreshes after 24 hours when using the `add` or `find` picker (`remove` reads installed profile JSON directly).
+- Refreshes publish atomically via temporary files. If a refresh fails (e.g., offline), the `add` and `find` pickers warn and fall back to the existing cache, failing only if none exists.
 - Tab completion reads any existing cache offline and never triggers Nix. Multi-select pickers use Tab to mark packages and show a live selection count in the footer.
 
 ### Outdated semantics
