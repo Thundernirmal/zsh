@@ -480,14 +480,17 @@ ports() {
   }
 
   # Identical rows, such as SO_REUSEPORT listeners, render once with a count
-  # (ZSH-098). First-seen order keeps the TCP-first, port-sorted layout.
+  # (ZSH-098). First-seen order keeps the TCP-first, port-sorted layout. A row
+  # holds a process name, which any local program chooses, so it is only ever
+  # a key expanded outside arithmetic: inside (( )) a subscript is evaluated
+  # as code (ZSH-102).
   local -A row_counts
   local -a unique_rows
   local count_text='' times='×'
   integer count_width=0
   for line in "${rows[@]}"; do
     (( ${+row_counts[$line]} )) || unique_rows+=( "$line" )
-    (( row_counts[$line]++ ))
+    row_counts[$line]=$(( ${row_counts[$line]:-0} + 1 ))
   done
   _ui_ascii_mode && times='x'
 
@@ -528,7 +531,7 @@ ports() {
   for (( idx = 1; idx <= ${#unique_rows[@]}; idx++ )); do
     line=${unique_rows[$idx]}
     count_text=''
-    (( row_counts[$line] > 1 )) && count_text=" ${c_accent}${times}${row_counts[$line]}${c_reset}"
+    (( ${row_counts[$line]} > 1 )) && count_text=" ${c_accent}${times}${row_counts[$line]}${c_reset}"
     netid=${line%%${row_delim}*}
     line=${line#*${row_delim}}
     state=${line%%${row_delim}*}

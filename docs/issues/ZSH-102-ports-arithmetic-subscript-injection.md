@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Open |
+| Status | Fixed |
 | Priority | P1: command injection from listening process names and runtime errors / broken deduplication on bracket characters |
 | Audit date | 2026-12-12 |
 | Audited baseline | `83f79f4` on `docs/terminal-review-issues` (PR #54) |
@@ -84,3 +84,11 @@ Add hostile-process-name cases (`$(...)`, backticks, unbalanced `[` and `]`) to 
 
 - [ZSH-098](ZSH-098-ports-path-duplicates.md) (introduced `row_counts[$line]` in commit `3255f25`)
 - Zsh `zshmisc(1)` / `zshparam(1)` arithmetic evaluation of array subscripts inside `(( ... ))`
+
+## Work log
+
+- 2026-12-12 (phase 5): fixed in `lib/functions-system.zsh`. The duplicate counter keeps the row only as a key expanded outside arithmetic: `row_counts[$line]=$(( ${row_counts[$line]:-0} + 1 ))` and `(( ${row_counts[$line]} > 1 ))`. An associative-array assignment subscript is not math-evaluated, and the expanded count is a plain integer. A comment records why.
+  - Searched the PR diff and the whole repository for other arithmetic subscripts with variable keys. The remaining ones use integer indexes (`structurally_valid[$idx]`), fixed internal buckets (`status_counts[$bucket]`), or the `$+functions[...]` expansion, so only `ports` was affected.
+  - Reproduced first in a new Rex session (`pr54-regressions`) with a fake `ss`: `PWNED_FROM_PORTS` and `BACKTICK_RAN` printed, and `ports:173: bad math expression` appeared twice. After the fix, nothing runs, stderr is empty, and the `foo]bar` rows collapse to `×2`.
+  - `test_ports_and_path_duplicates` now includes process names with `$(touch …)`, backticks, an unbalanced `]`, and `a[1+1]`. It checks that the marker file is never created, stderr is empty, `Sockets: 6 (4 distinct …)` is reported, and both bracketed names collapse with `×2`; it fails without the fix. A separate fake `ss` keeps the plain-output assertions intact.
+  - `zsh scripts/run-tests.zsh` exits 0 with 2,856 ok in the configured 113-column terminal.

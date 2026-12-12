@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Open |
+| Status | Fixed |
 | Priority | P1: the required verification runner `zsh scripts/run-tests.zsh` fails locally in a normal configured terminal and stops every later suite |
 | Audit date | 2026-12-12 |
 | Audited baseline | `83f79f4` on `docs/terminal-review-issues` (PR #54) |
@@ -100,3 +100,11 @@ Run `zsh scripts/test-theme.zsh` and `zsh scripts/run-tests.zsh` directly inside
 - [ZSH-084](ZSH-084-tty-dependent-test-failure.md) (previous TTY-dependent test failure)
 - [ZSH-087](ZSH-087-fbr-column-overflow.md) and [ZSH-089](ZSH-089-picker-footer-truncation.md) (`test_picker_width_fitting` added in `dd091f1`)
 - [ZSH-099](ZSH-099-nested-shells-accumulate-fzf-options.md) (exported `_ZSH_FZF_MARK_*` markers and rollback test added in `dd2b9cb`)
+
+## Work log
+
+- 2026-12-12 (phase 5): fixed in `scripts/test-theme.zsh` only; runtime code is unchanged.
+  - The suite and each `run_theme_case` fixture now unset `_ZO_FZF_OPTS` and every `_ZSH_FZF_MARK_*` (`unset -m`), as they already did for `FZF_*_OPTS`, so markers a configured parent shell exports no longer leak into the rollback fixture.
+  - `test_picker_width_fitting` runs its width cases under `local -h COLUMNS`, a hidden-special local that zsh does not refresh from `TIOCGWINSZ`. `COLUMNS=0` therefore still exercises the 80-column fallback (`71`) with a terminal attached; verified in a real terminal at 113 columns, where the special `COLUMNS=0` reads back as 113.
+  - Reproduced both cases first in a new Rex session (`pr54-regressions`), in a configured shell with all eight markers exported: `actual: 51 …` at 113 columns and `mark=old-mark,1` at 80 columns.
+  - After the fix, `zsh scripts/test-theme.zsh` passes at 113 and 80 columns in that configured shell and piped. `zsh scripts/run-tests.zsh` exits 0 with 2,856 ok at 113 columns, both with stdout on the terminal and through `tee`.

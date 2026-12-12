@@ -2,9 +2,11 @@
 
 set -u
 
-# Native-fzf cases also bypass run_theme_case; isolate the entire suite.
+# Native-fzf cases also bypass run_theme_case; isolate the entire suite,
+# including the markers a configured parent shell exports (ZSH-101).
 unset FZF_DEFAULT_OPTS FZF_CTRL_T_OPTS FZF_ALT_C_OPTS FZF_CTRL_R_OPTS \
-  FZF_COMPLETION_OPTS FZF_COMPLETION_PATH_OPTS FZF_COMPLETION_DIR_OPTS
+  FZF_COMPLETION_OPTS FZF_COMPLETION_PATH_OPTS FZF_COMPLETION_DIR_OPTS _ZO_FZF_OPTS
+unset -m '_ZSH_FZF_MARK_*'
 
 typeset -r repo_dir=${0:A:h:h}
 typeset -r zsh_bin=${commands[zsh]}
@@ -31,7 +33,8 @@ assert_status() {
 run_theme_case() {
   local setup=$1 body=$2
   local command_text
-  command_text='unset FZF_DEFAULT_OPTS FZF_CTRL_T_OPTS FZF_ALT_C_OPTS FZF_CTRL_R_OPTS FZF_COMPLETION_OPTS FZF_COMPLETION_PATH_OPTS FZF_COMPLETION_DIR_OPTS'$'\n'
+  command_text='unset FZF_DEFAULT_OPTS FZF_CTRL_T_OPTS FZF_ALT_C_OPTS FZF_CTRL_R_OPTS FZF_COMPLETION_OPTS FZF_COMPLETION_PATH_OPTS FZF_COMPLETION_DIR_OPTS _ZO_FZF_OPTS'$'\n'
+  command_text+="unset -m '_ZSH_FZF_MARK_*'"$'\n'
   command_text+=$setup$'\n'
   command_text+="source ${(q)repo_dir}/25-theme.zsh"$'\n'
   command_text+=$body
@@ -307,12 +310,17 @@ printf "%s" "$1" > "$FZF_PLACEHOLDER_RESULT"' >"$helper"
 # the list pane, which shares the width with a right-hand preview at 100+.
 test_picker_width_fitting() {
   local output
+  # With a terminal attached, assigning the special COLUMNS 0 reads the real
+  # width back; a hidden-special local keeps the fallback case at 0 (ZSH-101).
   output=$(run_theme_case '' '
-for case in compact:0:1 compact:64:1 compact:99:1 compact:100:1 compact:113:1 compact:113:0 roomy:113:1 minimal:113:1 compact:10:1; do
-  ZSH_FZF_LAYOUT=${case%%:*} COLUMNS=${${case#*:}%:*}
-  _zsh_theme_fzf_list_width_reply ${case##*:} || exit 30
-  print -rn -- "$REPLY "
-done
+() {
+  local -h COLUMNS
+  for case in compact:0:1 compact:64:1 compact:99:1 compact:100:1 compact:113:1 compact:113:0 roomy:113:1 minimal:113:1 compact:10:1; do
+    ZSH_FZF_LAYOUT=${case%%:*} COLUMNS=${${case#*:}%:*}
+    _zsh_theme_fzf_list_width_reply ${case##*:} || exit 30
+    print -rn -- "$REPLY "
+  done
+}
 print
 ZSH_FZF_LAYOUT=bogus
 _zsh_theme_fzf_list_width_reply 1 && exit 31

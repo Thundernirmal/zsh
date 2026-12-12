@@ -2208,6 +2208,35 @@ FIXTURE' > "$fakebin/ss"
   [[ ${#matches} == 1 && ${matches[1]} != *(×|x)<->* ]]
   assert_status "$?" 0 'a unique socket row carries no count' || return 1
 
+  # ZSH-102: a process name is data, never code or arithmetic.
+  local marker_file="$tmp_dir/ports-injected" errors hostile_bin="$tmp_dir/ports-hostile-bin"
+  command mkdir -p -- "$hostile_bin" || return 1
+  print -r -- '#!/bin/sh
+cat <<"FIXTURE"
+Netid State  Recv-Q Send-Q Local Address:Port Peer Address:Port Process
+tcp   LISTEN 0      128    127.0.0.1:8080     0.0.0.0:*         users:(("$(touch '"$marker_file"')",pid=1,fd=3))
+tcp   LISTEN 0      128    127.0.0.1:8081     0.0.0.0:*         users:(("`touch '"$marker_file"'`",pid=2,fd=3))
+udp   UNCONN 0      0      127.0.0.1:9999     0.0.0.0:*         users:(("foo]bar",pid=3,fd=3))
+udp   UNCONN 0      0      127.0.0.1:9999     0.0.0.0:*         users:(("foo]bar",pid=3,fd=3))
+udp   UNCONN 0      0      127.0.0.1:9998     0.0.0.0:*         users:(("a[1+1]",pid=4,fd=3))
+udp   UNCONN 0      0      127.0.0.1:9998     0.0.0.0:*         users:(("a[1+1]",pid=4,fd=3))
+FIXTURE' > "$hostile_bin/ss"
+  command chmod +x -- "$hostile_bin/ss"
+  output=$(PATH="$hostile_bin:$PATH" ports 2>"$tmp_dir/ports-errors")
+  errors=$(<"$tmp_dir/ports-errors")
+  output=${output//$'\e'\[[0-9;]##m/}
+  [[ ! -e $marker_file ]]
+  assert_status "$?" 0 'rich ports never runs code from a process name' || return 1
+  assert_equals "$errors" '' 'rich ports reports no math errors for bracketed process names' || return 1
+  assert_contains "$output" 'Sockets: 6 (4 distinct; repeats shown as ' 'rich ports counts hostile rows like any other' || return 1
+  out_lines=( "${(@f)output}" )
+  matches=( "${(@M)out_lines:#*foo\]bar*}" )
+  [[ ${#matches} == 1 && ${matches[1]} == *(×|x)2 ]]
+  assert_status "$?" 0 'identical rows with an unbalanced bracket collapse with a count' || return 1
+  matches=( "${(@M)out_lines:#*a\[1+1\]*}" )
+  [[ ${#matches} == 1 && ${matches[1]} == *(×|x)2 ]]
+  assert_status "$?" 0 'identical rows with a subscript-like name collapse with a count' || return 1
+
   output=$(PATH="/first:/second::/first:$PATH" path)
   output=${output//$'\e'\[[0-9;]##m/}
   assert_contains "$output" '   4 /first (duplicate of #1)' 'rich path marks a repeated entry with its first position' || return 1
