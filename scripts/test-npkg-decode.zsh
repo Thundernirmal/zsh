@@ -260,3 +260,63 @@ assert test "$(npkg ls -h)" = 'native:profile list -h'
   assert test "$(npkg list)" = 'native:profile list'
 )
 print 'ok: npkg list passes any argument, and a missing jq, through to nix profile list'
+
+# The install picker's preview runs in fzf's shell, nested inside a quoted jq
+# program. Capture it from a fake fzf and run it against a fake nix so quoting
+# or fallback regressions fail here instead of in an interactive picker.
+command mkdir -p "$scratch/preview-bin"
+print -rl -- '#!/bin/sh' \
+  'while [ $# -gt 0 ]; do [ "$1" = --preview ] && { printf "%s" "$2" > "$NPKG_PREVIEW_FILE"; shift; }; shift; done' \
+  'cat > /dev/null' > "$scratch/preview-bin/fzf"
+print -rl -- '#!/bin/sh' '[ -n "${NPKG_PREVIEW_FAIL-}" ] && exit 1' 'printf "%s\n" "$NPKG_PREVIEW_JSON"' > "$scratch/preview-bin/nix"
+command chmod +x "$scratch/preview-bin/fzf" "$scratch/preview-bin/nix"
+print -r -- hello > "$scratch/attrs"
+export NPKG_PREVIEW_FILE="$scratch/preview-body"
+(
+  path=("$scratch/preview-bin" $path)
+  _npkg_require_picker() { return 0; }
+  _npkg_attr_index() { print -r -- "$scratch/attrs"; }
+  _fzf_picker_multi_args() { REPLY=''; reply=(); }
+  _fzf_picker_context_args() { reply=(); }
+  _fzf_picker_preview_args() { reply=(); }
+  _ui_is_rich_terminal() { return 1; }
+  _npkg_pick_installables > /dev/null
+) || exit 1
+typeset preview_body=$(<"$NPKG_PREVIEW_FILE")
+[[ $preview_body == *'jq -r'* ]] || { print -u2 -r -- 'not ok: npkg install preview was not captured'; exit 1; }
+
+typeset head=$'<a>Attr:<0> hello\n<a>Install ref:<0> nixpkgs#hello\n\n' none=$'<m>(no description available)<0>\n'
+typeset -a preview_cases=(
+  'full' '{"v":"1.0","d":"A tool","h":"https://x"}' $'<m>Description:<0>\nA tool\n\n<s>Version:<0> 1.0\n<i>Homepage:<0> https://x'
+  'empty fields' '{"v":"","d":"","h":""}' "$none"
+  'empty object' '{}' "$none"
+  'empty stdout' '' "$none"
+  'nix failure' '' "$none"
+  'invalid json' 'not-json' "$none"
+  'empty array homepage' '{"h":[]}' "$none"
+  'array homepage' '{"h":["https://a","https://b"]}' "$none"$'\n<i>Homepage:<0> https://a, https://b'
+  'literal metacharacters' '{"d":"cost $cm \\(x) `id` \"q\""}' $'<m>Description:<0>\ncost $cm \\(x) `id` "q"\n'
+)
+typeset shell_cmd label json want got fail
+integer case_index
+for shell_cmd in "$(command -v sh)" "$(command -v zsh) -f"; do
+  for ((case_index=1;case_index<=${#preview_cases};case_index+=3)); do
+    label=$preview_cases[case_index] json=$preview_cases[case_index+1]
+    fail=''
+    [[ $label == 'nix failure' ]] && fail=1
+    # Command substitution strips trailing newlines from both sides alike.
+    want=$(print -rn -- "${head}${preview_cases[case_index+2]}")
+    got=$(
+      NPKG_PREVIEW_JSON=$json NPKG_PREVIEW_FAIL=$fail \
+      _c_attr='<a>' _c_muted='<m>' _c_success='<s>' _c_info='<i>' _c0='<0>' \
+      PATH="$scratch/preview-bin:$PATH" ${=shell_cmd} -c "${preview_body//\{\}/'hello'}" 2>&1
+    )
+    [[ $got == "$want" ]] || {
+      print -u2 -r -- "not ok: npkg install preview ($label, ${shell_cmd:t})"
+      print -u2 -r -- "want: ${(q+)want}"
+      print -u2 -r -- "got:  ${(q+)got}"
+      exit 1
+    }
+  done
+done
+print 'ok: npkg install preview renders metadata, array homepages, and fallbacks under sh and zsh without shell expansion'

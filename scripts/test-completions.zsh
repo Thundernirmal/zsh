@@ -655,6 +655,46 @@ printf "%s\n" "$0" >> "$_ZSH_COMPLETION_LOG"' > "$fakebin/$tool"
   assert_equals "$(file_contents "$invocation_log")" '' 'upkg completion invokes no package manager or tput' || return 1
 }
 
+# Drive the real completion system in a pty, recording what compadd and
+# _message receive, so the test sees what a user's Tab would show.
+test_no_argument_helper_completion() {
+  local home="$tmp_dir/no-args-home" out='' line expected
+  local -a cases=(
+    'croot '        'MSG:no arguments'
+    'croot -'       $'HIT:--help\nHIT:-h'
+    'croot --help ' 'MSG:no arguments'
+    'gitcount -'    $'HIT:--help\nHIT:-h'
+  )
+  integer index
+
+  zmodload zsh/zpty 2>/dev/null || { print -- 'skip: no-argument completion needs zsh/zpty'; return 0; }
+  command mkdir -p -- "$home/.config" || return 1
+  command ln -s -- "${repo_dir:A}" "$home/.config/zsh" || return 1
+  zpty no_args env -i HOME="$home" TERM=dumb PATH="$PATH" "$zsh_bin" -f -i || return 1
+  {
+    zpty -w no_args "unsetopt zle_bracketed_paste 2>/dev/null; PS1=''; autoload -Uz compinit; compinit -u -d ${(q)home}/.zcompdump; source \$HOME/.config/zsh/init.zsh 2>/dev/null"
+    zpty -w no_args 'bindkey "^I" complete-word; zstyle ":completion:*" insert-tab false'
+    zpty -w no_args 'compadd() {
+      if [[ ${@[1,(i)(-|--)]} == *-(O|A|D)\ * ]]; then builtin compadd "$@"; return; fi
+      local -a hits; builtin compadd -A hits "$@"; (( $#hits )) || return 1
+      print -rl -- "HIT:"${^hits}
+    }'
+    zpty -w no_args '_message() { print -r -- "MSG:${@[-1]}"; }'
+    zpty -w no_args 'print -r -- "SYN""C0"'
+    zpty -r -m no_args out '*SYNC0*' || { print -u2 -- 'not ok: completion pty did not start'; return 1; }
+    for ((index = 1; index <= ${#cases}; index += 2)); do
+      line=$cases[index] expected=$cases[index+1] out=''
+      zpty -n -w no_args "$line"$'\t'$'\C-u'
+      zpty -w no_args "print -r -- \"SYN\"\"C$index\""
+      zpty -r -m no_args out "*SYNC$index*" || { print -u2 -- "not ok: completion pty stalled on '$line'"; return 1; }
+      out=$(print -r -- "${out//$'\r'/}" | command grep -oE '(HIT|MSG):.*' | LC_ALL=C command sort -u)
+      assert_equals "$out" "$expected" "completion for '$line<Tab>' matches the no-argument helper contract" || return 1
+    done
+  } always {
+    zpty -d no_args 2>/dev/null
+  }
+}
+
 main() {
   test_without_compinit || return 1
   test_registration || return 1
@@ -669,6 +709,7 @@ main() {
   test_npkg_union_invalidation || return 1
   test_npkg_completion_oracle || return 1
   test_cached_cgm_names || return 1
+  test_no_argument_helper_completion || return 1
   test_source_has_no_subprocesses || return 1
 }
 

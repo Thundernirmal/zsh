@@ -27,6 +27,10 @@ if [[ -z $zsh_binary ]]; then
   exit 2
 fi
 
+if [[ -z ${ZSH_BENCHMARK_DETACHED:-} ]] && (( $+commands[setsid] )) && ( : </dev/tty ) 2>/dev/null; then
+  ZSH_BENCHMARK_DETACHED=1 exec setsid -w "$zsh_binary" "$0" "$@" </dev/null
+fi
+
 typeset benchmark_input benchmark_history
 benchmark_input=$(command mktemp "${TMPDIR:-/tmp}/zsh-startup-benchmark.XXXXXX")
 benchmark_history=$(command mktemp "${TMPDIR:-/tmp}/zsh-startup-history.XXXXXX")

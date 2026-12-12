@@ -195,8 +195,13 @@ tips() {
       shift
       ;;
     -?*)
-      print -u2 -r -- "tips: unknown option: $1"
-      _zsh_tips_usage >&2
+      if (( $+functions[_ui_usage_error] )); then
+        _ui_usage_error tips 'tips [--all | <query>]' "unknown option: $1" "$1" --all --help
+      else
+        print -u2 -r -- "tips: unknown option: $1"
+        print -u2 -r -- 'Usage: tips [--all | <query>]'
+        print -u2 -r -- "Run 'tips --help' for the full reference."
+      fi
       return 1
       ;;
   esac

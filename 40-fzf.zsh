@@ -113,7 +113,7 @@ _fzf_export_config() {
     "${context_args[@]}"
     --scheme=history
     --wrap=word
-    '--preview=echo {}'
+    '--preview=printf "%s\n" {}'
     '--preview-window=down,3,hidden,wrap-word'
     --preview-label=Command
     '--bind=ctrl-p:toggle-preview,ctrl-/:toggle-preview-wrap-word'

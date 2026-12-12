@@ -94,8 +94,8 @@ extract() {
           continue
           ;;
         -*)
-          print -u2 -r -- "extract: unknown option: $arg"
-          _extract_usage >&2
+          _ui_usage_error extract 'extract [--keep] [--destination <dir>] <file>' "unknown option: $arg" "$arg" \
+            --keep --keep-input --destination --dest --help
           return 1
           ;;
       esac
@@ -352,8 +352,8 @@ _search_pick_collect() {
   REPLY=$rows
 }
 
-# Open a picked file in ${VISUAL:-$EDITOR}, at a line for editors known to take
-# +<line>; with no editor configured, print the choice instead.
+# Open a picked file in ${VISUAL:-$EDITOR}, jumping to a line for editors with
+# known line-jump syntax; with no editor configured, print the choice instead.
 _search_pick_open() {
   emulate -L zsh
 
@@ -369,7 +369,21 @@ _search_pick_open() {
   [[ $file == -* ]] && file=./$file
   if [[ -n $line ]]; then
     case ${words[1]:t} in
-      vi|vim|nvim|view|nano|emacs|emacsclient|micro) words+=("+$line") ;;
+      vi|vim|nvim|view|nano|emacs|emacsclient|micro)
+        words+=("+$line")
+        ;;
+      code|code-insiders|codium|cursor)
+        if [[ $file != *:* ]]; then
+          command "${words[@]}" --goto "${file}:${line}"
+          return $?
+        fi
+        ;;
+      hx|helix|zed|zeditor|subl|sublime_text)
+        if [[ $file != *:* ]]; then
+          command "${words[@]}" "${file}:${line}"
+          return $?
+        fi
+        ;;
     esac
   fi
   command "${words[@]}" "$file"
@@ -457,8 +471,8 @@ ff() {
           continue
           ;;
         -*)
-          print -u2 -r -- "ff: unknown option: $arg"
-          _ff_usage >&2
+          _ui_usage_error ff 'ff [--pick] [--hidden|--no-hidden] [--no-ignore] [--follow|--no-follow] <pattern> [path]' \
+            "unknown option: $arg" "$arg" --pick --hidden --no-hidden --no-ignore --follow --no-follow --help
           return 1
           ;;
       esac
@@ -617,8 +631,8 @@ ft() {
           continue
           ;;
         -*)
-          print -u2 -r -- "ft: unknown option: $arg"
-          _ft_usage >&2
+          _ui_usage_error ft 'ft [--pick] [--hidden] [--no-ignore] [--follow] [--fixed-strings] [--ignore-case] <pattern> [path]' \
+            "unknown option: $arg" "$arg" --pick --hidden --no-ignore --follow --fixed-strings --ignore-case --help
           return 1
           ;;
       esac
@@ -755,7 +769,11 @@ peek() {
   rc=$?
   # Stops reading at line 201, so a huge file costs no more than a short one.
   if (( rc == 0 )) && [[ -f $1 && -n $(command sed -n '201{s/^/x/p;q}' -- "$1" 2>/dev/null) ]]; then
-    print -u2 -r -- 'peek: showing the first 200 lines; use cat for the whole file'
+    if (( $+aliases[bcat] || $+functions[bcat] )); then
+      print -u2 -r -- 'peek: showing the first 200 lines; use cat or bcat for the whole file'
+    else
+      print -u2 -r -- 'peek: showing the first 200 lines; use cat for the whole file'
+    fi
   fi
   return $rc
 }
@@ -978,7 +996,9 @@ dusage() {
       line=${lines[$plain_idx]}
       kib=${line%%$'\t'*}
       entry_path=${line#*$'\t'}
-      printf '%-8s %s\n' "$(_ui_human_kib "$kib")" "$(_ui_safe_text "$entry_path")"
+      _ui_human_kib_reply "$kib"; size_text=$REPLY
+      _ui_safe_text_reply "$entry_path"
+      printf '%-8s %s\n' "$size_text" "$REPLY"
     done
     if (( scan_status != 0 )); then
       print -u2 -r -- "dusage: incomplete scan in '$display_target' (du exit $scan_status); results are partial"
@@ -1030,7 +1050,8 @@ dusage() {
     line=${lines[$idx]}
     kib=${line%%$'\t'*}
     entry_path=${line#*$'\t'}
-    size_text=$(_ui_human_kib "$kib")
+    _ui_human_kib_reply "$kib"
+    size_text=$REPLY
     percent_text=''
 
     if (( total_kib > 0 && percent_width > 0 )); then
@@ -1039,8 +1060,9 @@ dusage() {
 
     label=${entry_path##*/}
     [ -n "$label" ] || label=$entry_path
-    label=$(_ui_safe_text "$label")
-    label=$(_ui_safe_truncate "$name_width" "$label")
+    _ui_safe_text_reply "$label"
+    _ui_safe_truncate_marker_reply '...' "$name_width" "$REPLY"
+    label=$REPLY
 
     _ui_panel_prefix
     # Not captured: a command substitution sees a pipe and picks the ASCII glyph.
@@ -1160,12 +1182,15 @@ bigfiles() {
     shown=$limit
     (( shown > line_count )) && shown=$line_count
 
+    local size_text
     integer plain_idx
     for (( plain_idx = 1; plain_idx <= shown; plain_idx++ )); do
       line=${lines[$plain_idx]}
       kib=${line%%$'\t'*}
       file_path=${line#*$'\t'}
-      printf '%-8s %s\n' "$(_ui_human_kib "$kib")" "$(_ui_safe_text "$file_path")"
+      _ui_human_kib_reply "$kib"; size_text=$REPLY
+      _ui_safe_text_reply "$file_path"
+      printf '%-8s %s\n' "$size_text" "$REPLY"
     done
     if (( incomplete_status != 0 )); then
       print -u2 -r -- "bigfiles: incomplete scan in '$display_target' ($incomplete_detail); results are partial"
@@ -1207,6 +1232,7 @@ bigfiles() {
   fi
   _ui_section_break
 
+  local size_text
   integer idx
   for (( idx = 1; idx <= shown; idx++ )); do
     line=${lines[$idx]}
@@ -1219,8 +1245,11 @@ bigfiles() {
       label=$file_path
     fi
 
-    label=$(_ui_safe_text "$label")
-    label=$(_ui_safe_truncate "$path_width" "$label")
+    _ui_safe_text_reply "$label"
+    _ui_safe_truncate_marker_reply '...' "$path_width" "$REPLY"
+    label=$REPLY
+    _ui_human_kib_reply "$kib"
+    size_text=$REPLY
 
     _ui_panel_prefix
     # Not captured: a command substitution sees a pipe and picks the ASCII glyph.
@@ -1231,7 +1260,7 @@ bigfiles() {
     _ui_reset
     print -nr -- ' '
     _ui_color muted
-    _ui_pad right "$size_width" "$(_ui_human_kib "$kib")"
+    _ui_pad right "$size_width" "$size_text"
     _ui_reset
     print -nr -- ' '
     _ui_bar "$bar_width" "$kib" "$total_kib" accent

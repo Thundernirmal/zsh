@@ -175,8 +175,7 @@ fbr() {
       shift
       ;;
     -?*)
-      print -u2 -r -- "fbr: unknown option: $1"
-      print -u2 -r -- 'Usage: fbr [query]'
+      _ui_usage_error fbr 'fbr [query]' "unknown option: $1" "$1" --help
       return 1
       ;;
   esac
@@ -234,10 +233,14 @@ fbr() {
     worktree_paths[$worktree_branch]=$worktree_path
   done < <(_fbr_worktree_entries "$current_worktree")
 
-  selection=$(
-    _fbr_ref_rows "$worktree_badge_color" "$worktree_badge_reset" "${(@kv)worktree_paths}" |
-      command fzf "${fzf_args[@]}"
-  ) || return 0
+  local rows
+  rows=$(_fbr_ref_rows "$worktree_badge_color" "$worktree_badge_reset" "${(@kv)worktree_paths}") || return $?
+  if [[ -z $rows ]]; then
+    print -u2 -r -- 'fbr: no branches found'
+    return 1
+  fi
+
+  selection=$(command fzf "${fzf_args[@]}" <<< "$rows") || return 0
 
   branch=$selection
 

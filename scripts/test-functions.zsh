@@ -521,10 +521,10 @@ test_control_character_paths() {
   safe=$(_ui_safe_text $'plain λ 雪')
   assert_equals "$safe" 'plain λ 雪' 'safe-text helper preserves ordinary Unicode' || return 1
   safe=$(_ui_safe_text $'123456\eABCDEFGHIJKLMNO')
-  truncated=$(_ui_safe_truncate 17 "$safe")
+  truncated=$(_ui_safe_truncate_reply 17 "$safe"; print -r -- "$REPLY")
   assert_equals "$truncated" '123456...IJKLMNO' 'safe truncation never splits a short visible escape' || return 1
   safe=$(_ui_safe_text $'1234\x7fABCDEFGHIJKLMNO')
-  truncated=$(_ui_safe_truncate 17 "$safe")
+  truncated=$(_ui_safe_truncate_reply 17 "$safe"; print -r -- "$REPLY")
   assert_equals "$truncated" '1234...IJKLMNO' 'safe truncation never splits a hexadecimal escape' || return 1
   assert_not_contains "$truncated" '\x...' 'safe truncation emits no partial hexadecimal escape' || return 1
 
@@ -652,14 +652,75 @@ test_display_width() {
   _ui_display_width "$padded"
   assert_equals "$REPLY" 6 'padded CJK rows fill the requested cells' || return 1
 
-  truncated=$(_ui_safe_truncate 6 'ab雪cd')
+  truncated=$(_ui_safe_truncate_reply 6 'ab雪cd'; print -r -- "$REPLY")
   assert_equals "$truncated" 'ab雪cd' 'fitting CJK text is left whole' || return 1
-  truncated=$(_ui_safe_truncate 5 'ab雪cd')
+  truncated=$(_ui_safe_truncate_reply 5 'ab雪cd'; print -r -- "$REPLY")
   assert_equals "$truncated" 'a...d' 'CJK truncation keeps whole cells around the marker' || return 1
   _ui_display_width "$truncated"
   assert_equals "$REPLY" 5 'truncated CJK rows fit the requested cells' || return 1
-  truncated=$(_ui_safe_truncate 3 $'e\u0301x')
+  truncated=$(_ui_safe_truncate_reply 3 $'e\u0301x'; print -r -- "$REPLY")
   assert_equals "$truncated" $'e\u0301x' 'combining sequences survive truncation' || return 1
+
+  # Q4: the in-shell reply form uses the TTY marker that captured calls cannot see.
+  _ui_safe_truncate_reply 10 'abcdefghijklmnopqrstu'
+  assert_equals "$REPLY" 'abc...rstu' '_ui_safe_truncate_reply cuts ASCII around the marker' || return 1
+  _ui_safe_truncate_marker_reply '...' 5 'ab雪cd'
+  assert_equals "$REPLY" 'a...d' '_ui_safe_truncate_marker_reply cuts CJK on whole cells' || return 1
+  (( ! $+functions[_ui_safe_truncate] && ! $+functions[_ui_safe_truncate_impl] ))
+  assert_status "$?" 0 'only the reply forms of safe truncation are defined' || return 1
+
+  # Q7: _ui_pad_reply ASCII fast path (left and right alignment).
+  _ui_pad_reply left 6 'abc'
+  assert_equals "$REPLY" 'abc   ' '_ui_pad_reply ASCII fast path left-pads' || return 1
+  _ui_pad_reply right 6 'abc'
+  assert_equals "$REPLY" '   abc' '_ui_pad_reply ASCII fast path right-pads' || return 1
+
+  # Q6: invalid UTF-8 and truncated trailing multibyte sequences.
+  _ui_display_width $'\xff'
+  assert_equals "$REPLY" 1 'single invalid UTF-8 byte measures 1 cell' || return 1
+  _ui_display_width $'a\xffb'
+  assert_equals "$REPLY" 3 'embedded invalid UTF-8 byte measures 1 cell' || return 1
+  _ui_display_width $'\xe6\xbc'
+  assert_equals "$REPLY" 1 'truncated trailing multibyte sequence measures 1 cell' || return 1
+  _ui_display_width $'漢\xe6\xbc'
+  assert_equals "$REPLY" 3 'CJK plus truncated trailing multibyte measures 3 cells' || return 1
+
+  # Q5: verify hardcoded CJK/Hangul fast-path blocks match lib/ui-width-data.zsh.
+  if (( ! ${_ZSH_UI_WIDTH_DATA_LOADED:-0} )); then
+    source "$repo_dir/lib/ui-width-data.zsh" || return 1
+  fi
+  local fast_start fast_end idx covered
+  for fast_start fast_end in $(( 0x3250 )) $(( 0xA48C )) $(( 0xAC00 )) $(( 0xD7A3 )); do
+    for (( idx = 1; idx <= ${#_ZSH_UI_ZERO_START[@]}; idx++ )); do
+      if (( _ZSH_UI_ZERO_END[idx] >= fast_start && _ZSH_UI_ZERO_START[idx] <= fast_end )); then
+        print -u2 -- "not ok: fast-path wide block $fast_start..$fast_end overlaps zero-width table"
+        return 1
+      fi
+    done
+    covered=0
+    for (( idx = 1; idx <= ${#_ZSH_UI_WIDE_START[@]}; idx++ )); do
+      if (( _ZSH_UI_WIDE_START[idx] <= fast_start && _ZSH_UI_WIDE_END[idx] >= fast_end )); then
+        covered=1
+        break
+      fi
+    done
+    assert_equals "$covered" 1 "fast-path wide block $fast_start..$fast_end is covered by ui-width-data.zsh" || return 1
+  done
+
+  # Q3: _ui_panel_prefix_reply and _ui_color_reply match _ui_panel_prefix and _ui_color in plain/NO_COLOR/ascii modes.
+  _ui_panel_prefix_reply
+  assert_equals "$REPLY" "$(_ui_panel_prefix)" '_ui_panel_prefix_reply matches _ui_panel_prefix in plain mode' || return 1
+  assert_equals "$REPLY" '' '_ui_panel_prefix_reply is empty in plain mode' || return 1
+  _ui_panel_prefix
+  assert_status "$?" 0 '_ui_panel_prefix exits 0 in plain mode' || return 1
+  _ui_color_reply accent
+  assert_equals "$REPLY" "$(_ui_color accent)" '_ui_color_reply matches _ui_color in plain mode' || return 1
+  _ui_color accent
+  assert_status "$?" 0 '_ui_color exits 0 in plain mode' || return 1
+  NO_COLOR=1 _ui_panel_prefix_reply
+  assert_equals "$REPLY" '' '_ui_panel_prefix_reply is empty under NO_COLOR' || return 1
+  NO_COLOR=1 _ui_color_reply accent
+  assert_equals "$REPLY" '' '_ui_color_reply is empty under NO_COLOR' || return 1
 }
 
 test_human_bytes() {
@@ -684,6 +745,12 @@ test_human_bytes() {
   assert_equals "$output" '888PiB' 'large byte counts never overflow into negative text' || return 1
   output=$(_ui_human_bytes 9223372036854775807)
   assert_equals "$output" '8192PiB' 'the signed 64-bit ceiling formats without wrapping' || return 1
+
+  # Q7: direct _reply variants.
+  _ui_human_bytes_reply 1536
+  assert_equals "$REPLY" '1.5KiB' '_ui_human_bytes_reply formats fractional KiB' || return 1
+  _ui_human_kib_reply 1048576
+  assert_equals "$REPLY" '1.0GiB' '_ui_human_kib_reply formats GiB' || return 1
 }
 
 test_alias_probes_are_quiet() {
@@ -744,6 +811,13 @@ printf "%s\n" "$@"' >"$bat_stub/bat"
   output=$(PATH=$sed_only peek "$fixture_dir/long.txt" 2>"$fixture_dir/peek.err") || return 1
   assert_equals "${#${(f)output}}" 200 'peek fallback stops at line 200' || return 1
   assert_contains "$(<"$fixture_dir/peek.err")" 'first 200 lines' 'peek says when a file is longer than the preview' || return 1
+  # The hint names bcat only when this shell actually defines it.
+  output=$(unalias bcat 2>/dev/null; unfunction bcat 2>/dev/null; PATH=$sed_only peek "$fixture_dir/long.txt" 2>&1 >/dev/null) || return 1
+  assert_equals "$output" 'peek: showing the first 200 lines; use cat for the whole file' 'peek hint omits bcat when it is undefined' || return 1
+  output=$(alias bcat=_zsh_bcat; PATH=$sed_only peek "$fixture_dir/long.txt" 2>&1 >/dev/null) || return 1
+  assert_equals "$output" 'peek: showing the first 200 lines; use cat or bcat for the whole file' 'peek hint mentions bcat when the alias exists' || return 1
+  output=$(unalias bcat 2>/dev/null; bcat() { :; }; PATH=$sed_only peek "$fixture_dir/long.txt" 2>&1 >/dev/null) || return 1
+  assert_equals "$output" 'peek: showing the first 200 lines; use cat or bcat for the whole file' 'peek hint mentions bcat when a function provides it' || return 1
   output=$(PATH=$sed_only peek "$fixture_dir/exact.txt" 2>"$fixture_dir/peek.err") || return 1
   assert_equals "${#${(f)output}}" 200 'peek fallback shows a file of exactly 200 lines' || return 1
   assert_equals "$(<"$fixture_dir/peek.err")" '' 'peek stays quiet when nothing was cut' || return 1
@@ -990,6 +1064,59 @@ test_fbr_worktree_navigation() {
     return 1
   }
 
+  local empty_repo="$tmp_dir/fbr-empty-repo" empty_err
+  command mkdir -p -- "$empty_repo"
+  command git -C "$empty_repo" init -q || {
+    builtin cd -- "$original_dir"
+    return 1
+  }
+  if (( $+commands[python3] )); then
+    # init.zsh always loads modules from $HOME/.config/zsh, so point a fixture
+    # home at this checkout; CI does not clone the repo to that path.
+    local pty_home="$tmp_dir/fbr-pty-home" pty_bin="$tmp_dir/fbr-pty-bin"
+    command mkdir -p -- "$pty_home/.config" "$pty_bin"
+    command ln -s -- "${repo_dir:A}" "$pty_home/.config/zsh"
+    # fbr runs `command fzf`, which bypasses shell functions, so the stub
+    # must be an executable on PATH to catch an unexpected launch.
+    print -r -- '#!/bin/sh
+echo fzf-should-not-run >&2
+exit 99' > "$pty_bin/fzf"
+    command chmod +x -- "$pty_bin/fzf"
+    empty_err=$(python3 -c '
+import errno, os, pty, select, subprocess, sys
+master, slave = pty.openpty()
+cmd = ["zsh", "-dfc",
+       "source \"$HOME/.config/zsh/init.zsh\"; _fzf_require_ready() { return 0; }; cd \"$1\" && fbr",
+       "test", sys.argv[2]]
+env = dict(os.environ, HOME=sys.argv[1], PATH=sys.argv[3] + os.pathsep + os.environ.get("PATH", ""))
+p = subprocess.Popen(cmd, stdin=slave, stdout=slave, stderr=slave, env=env)
+os.close(slave)
+out = bytearray()
+while True:
+    if not select.select([master], [], [], 0.2)[0]:
+        if p.poll() is not None:
+            break
+        continue
+    try:
+        chunk = os.read(master, 4096)
+    except OSError as e:
+        if e.errno == errno.EIO:
+            break
+        raise
+    if not chunk:
+        break
+    out.extend(chunk)
+os.close(master)
+rc = p.wait()
+text = out.decode("utf-8", "replace").strip()
+sys.stdout.write(f"rc={rc} out={text}")
+' "$pty_home" "$empty_repo" "$pty_bin")
+    assert_equals "$empty_err" 'rc=1 out=fbr: no branches found' 'fbr reports no branches found in a real PTY without launching fzf' || {
+      builtin cd -- "$original_dir"
+      return 1
+    }
+  fi
+
   builtin cd -- "$original_dir"
 }
 
@@ -1206,11 +1333,28 @@ probe() {
   IFS= read -r -d '' out < "$scratch/out"
   print -r -- "$label ${(qqqq)out} rc=$rc scratch=${(qqqq)REPLY}:${(j:,:)reply}"
 }
+probe_safe() {
+  # The frozen helper prints and leaves REPLY as scratch; the live one returns
+  # its result in REPLY. Compare the cut text, status and reply array.
+  local label=$1 rc out=''
+  shift
+  REPLY=sentinel; reply=(one two)
+  if (( $+functions[_ui_safe_truncate] )); then
+    _ui_safe_truncate "$@" >| "$scratch/out"; rc=$?
+    IFS= read -r -d '' out < "$scratch/out"
+    out=${out%$'\n'}
+  else
+    _ui_safe_truncate_reply "$@" >| "$scratch/out"; rc=$?
+    out=$REPLY
+    [[ -s $scratch/out ]] && out+=" stdout"
+  fi
+  print -r -- "$label ${(qqqq)out} rc=$rc reply=${(j:,:)reply}"
+}
 run_set() {
   local text=$1 both_pads=${2:-1} w
   for w in "${widths[@]}"; do
     probe "trunc w=$w ${(qqqq)text}" _ui_truncate_reply "$w" "$text"
-    probe "safe w=$w ${(qqqq)text}" _ui_safe_truncate "$w" "$text"
+    probe_safe "safe w=$w ${(qqqq)text}" "$w" "$text"
     probe "padl w=$w ${(qqqq)text}" _ui_pad_reply left "$w" "$text"
     (( both_pads )) && probe "padr w=$w ${(qqqq)text}" _ui_pad_reply right "$w" "$text"
   done
@@ -1265,15 +1409,14 @@ for config in no-width no-strip neither; do
   esac
   print -r -- "### fallback $config"
   for text in "${ascii_base[1,30]}" $'ab雪́cd' 'a\nb\tc' $'́abc' 'path/with\\backslash/name'; do
-    for w in 0 1 2 3 4 5 9 24; do probe "safe w=$w ${(qqqq)text}" _ui_safe_truncate "$w" "$text"; done
+    for w in 0 1 2 3 4 5 9 24; do probe_safe "safe w=$w ${(qqqq)text}" "$w" "$text"; done
   done
 done
 functions[_ui_display_width]=$saved_width
 functions[_ui_strip_leading_marks_reply]=$saved_strip
 # Unset and outer-local scratch for representative calls.
 print -r -- "### scratch states"
-for call in '_ui_truncate_reply 9 abcdefghijklmnop' '_ui_safe_truncate 9 abcdefghijklmnop' '_ui_safe_truncate 1 abcdef' \
-    '_ui_safe_truncate 4 abcdef' '_ui_pad_reply left 9 abcdefghijklmnop' '_ui_display_width abc' '_ui_safe_truncate 40 short'; do
+for call in '_ui_truncate_reply 9 abcdefghijklmnop' '_ui_pad_reply left 9 abcdefghijklmnop' '_ui_display_width abc'; do
   unset REPLY reply
   ${=call} >/dev/null; print -r -- "unset $call -> ${+REPLY}:${REPLY-}:${+reply}"
   () { local REPLY=outer; local -a reply=(o1 o2); ${=call} >/dev/null; print -r -- "local $call -> $REPLY:${(j:,:)reply}"; }
@@ -1600,7 +1743,7 @@ EOF_WIDTH_REFERENCE
     _ui_display_width "plain ascii label"
     _ui_truncate_reply 9 "plain ascii label"
     _ui_pad_reply left 9 "plain ascii label"
-    _ui_safe_truncate 9 "plain ascii label" >/dev/null
+    _ui_safe_truncate_reply 9 "plain ascii label"
     print -r -- "${_ZSH_UI_WIDTH_DATA_LOADED:-0}"' width "$repo_dir")
   assert_equals "$loaded" 0 'ASCII width and truncation leave Unicode width tables unloaded' || return 1
 }
@@ -2086,6 +2229,42 @@ exit 1' > "$fakebin/du"
   assert_equals "${#leftovers[@]}" 0 'scan error capture leaves no temporary files' || return 1
 )
 
+test_search_pick_open() {
+  local ed_bin="$tmp_dir/editor-bin" ed_log="$tmp_dir/editor.log" name
+  command mkdir -p -- "$ed_bin"
+  for name in vim code cursor hx zed subl custom-ed; do
+    print -r -- "#!/bin/sh
+printf '%s|' '$name' >> \"$ed_log\"
+printf '%s ' \"\$@\" >> \"$ed_log\"
+printf '\n' >> \"$ed_log\"" > "$ed_bin/$name"
+    command chmod +x -- "$ed_bin/$name"
+  done
+
+  : >| "$ed_log"
+  VISUAL="$ed_bin/vim" _search_pick_open 'foo.txt' '42'
+  VISUAL="$ed_bin/code" _search_pick_open 'foo.txt' '42'
+  VISUAL="$ed_bin/cursor" _search_pick_open 'foo.txt' '42'
+  VISUAL="$ed_bin/hx" _search_pick_open 'foo.txt' '42'
+  VISUAL="$ed_bin/zed" _search_pick_open 'foo.txt' '42'
+  VISUAL="$ed_bin/subl" _search_pick_open 'foo.txt' '42'
+  VISUAL="$ed_bin/custom-ed" _search_pick_open 'foo.txt' '42'
+  VISUAL="$ed_bin/code" _search_pick_open 'foo.txt' ''
+  VISUAL="$ed_bin/code" _search_pick_open 'a:b.txt' '42'
+  VISUAL="$ed_bin/hx" _search_pick_open 'a:b.txt' '42'
+
+  local -a recorded=( "${(@f)$(<"$ed_log")}" )
+  assert_equals "${recorded[1]}" 'vim|+42 foo.txt ' 'vim keeps +line syntax' || return 1
+  assert_equals "${recorded[2]}" 'code|--goto foo.txt:42 ' 'code uses --goto file:line' || return 1
+  assert_equals "${recorded[3]}" 'cursor|--goto foo.txt:42 ' 'cursor uses --goto file:line' || return 1
+  assert_equals "${recorded[4]}" 'hx|foo.txt:42 ' 'hx uses file:line' || return 1
+  assert_equals "${recorded[5]}" 'zed|foo.txt:42 ' 'zed uses file:line' || return 1
+  assert_equals "${recorded[6]}" 'subl|foo.txt:42 ' 'subl uses file:line' || return 1
+  assert_equals "${recorded[7]}" 'custom-ed|foo.txt ' 'unknown editors receive file only' || return 1
+  assert_equals "${recorded[8]}" 'code|foo.txt ' 'missing line passes file only' || return 1
+  assert_equals "${recorded[9]}" 'code|a:b.txt ' 'code skips --goto for paths containing colon' || return 1
+  assert_equals "${recorded[10]}" 'hx|a:b.txt ' 'hx skips :line for paths containing colon' || return 1
+}
+
 main() {
   source "$repo_dir/55-ui-helpers.zsh"
   source "$repo_dir/60-functions.zsh"
@@ -2121,6 +2300,7 @@ main() {
   test_fbr_worktree_navigation || return 1
   test_fbr_remote_collision || return 1
   test_fbr_canonical_refs || return 1
+  test_search_pick_open || return 1
 }
 
 main "$@"

@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import pty
 import select
+import shutil
 import subprocess
 import tempfile
 import time
@@ -98,13 +99,13 @@ for _ZSH_UI_GLYPH_TIER in unicode ascii; do
       print -r -- "captured-trunc $w ${(q)text} [$(_ui_truncate $w "$text")]"
       _ui_pad_reply left $w "$text"; print -r -- "direct-pad $w ${(q)text} [$REPLY]"
       REPLY=sentinel
-      print -rn -- "direct-safe $w ${(q)text} ["; _ui_safe_truncate $w "$text"; print -r -- "] scratch=$REPLY"
-      print -r -- "captured-safe $w ${(q)text} [$(_ui_safe_truncate $w "$text")]"
+      _ui_safe_truncate_reply $w "$text"; print -r -- "direct-safe $w ${(q)text} [$REPLY]"
+      print -r -- "captured-safe $w ${(q)text} [$(_ui_safe_truncate_reply $w "$text"; print -r -- "$REPLY")]"
     done
   done
 done
 '''
-TRUNCATION_SHA256 = "3cc3bf37f8418e5bf14dc14126a1cefbaeebf538e879435db86df5fbdb39a85a"
+TRUNCATION_SHA256 = "d0f6cdfcf7e21b84f623e007005469b129e296324009d53c8d19e64eceff2ded"
 
 
 OUTPUT_MODES = r'''
@@ -133,6 +134,59 @@ dusage "$HOME/tree" 5
 print -r -- bigfiles-start
 bigfiles "$HOME/tree" 5
 '''
+
+
+# Every table cuts long cells with the ASCII marker in every glyph tier, as
+# GUIDE.md documents. These cells formerly truncated inside command
+# substitution, so '...' is the established output; keep the tables uniform.
+TABLE_MARKERS = r"""
+source "$1/25-theme.zsh"
+source "$1/60-functions.zsh"
+_zsh_functions_load || exit 30
+for domain in files system nix upkg; do _zsh_functions_load_domain $domain || exit 31; done
+_zsh_theme_resolve_settings || exit 32
+COLUMNS=100
+long=averyveryverylongnamethatcannotfitinanytablecolumnwithoutbeingcut0123456789
+mkdir -p "$HOME/tree" "$HOME/bin" "$HOME/$long"
+print -r -- data > "$HOME/tree/$long"
+print -rl -- '#!/bin/sh' \
+  'echo "Netid State Recv-Q Send-Q Local Address:Port Peer Address:Port Process"' \
+  "echo 'tcp LISTEN 0 128 ${long}.example:8080 0.0.0.0:* users:((\"${long}\",pid=4242,fd=3))'" > "$HOME/bin/ss"
+chmod +x "$HOME/bin/ss"
+path=("$HOME/bin" "$HOME/$long" $path)
+_zsh_run_owned_query() { "$@"; }
+_npkg_nix() { print -r -- '{"elements":{"'$long'":{"active":true,"attrPath":"legacyPackages.x86_64-linux.'$long'","originalUrl":"flake:nixpkgs","storePaths":["/nix/store/00000000000000000000000000000000-x-1.0"]}}}'; }
+_npkg_eval_installable_record() { return 99; }
+for _ZSH_UI_GLYPH_TIER in unicode ascii; do
+  print -r -- "@@ $_ZSH_UI_GLYPH_TIER dusage"; dusage "$HOME/tree" 5
+  print -r -- "@@ $_ZSH_UI_GLYPH_TIER bigfiles"; bigfiles "$HOME/tree" 5
+  print -r -- "@@ $_ZSH_UI_GLYPH_TIER ports"; ports
+  print -r -- "@@ $_ZSH_UI_GLYPH_TIER path"; path
+  if command -v jq >/dev/null 2>&1; then
+    print -r -- "@@ $_ZSH_UI_GLYPH_TIER npkg-outdated"; npkg outdated
+  fi
+  print -r -- "@@ $_ZSH_UI_GLYPH_TIER upkg-search"
+  _UPKG_THEME_MODE=rich _upkg_format_search_rows "brew"$'\t'"$long"$'\t'"1.0"$'\t'"$long"
+done
+print -r -- "@@ end"
+"""
+
+
+def check_table_markers():
+    output = run(TABLE_MARKERS).decode()
+    sections = {}
+    for chunk in output.split("@@ ")[1:]:
+        title, _, body = chunk.partition("\n")
+        sections[title.strip()] = body
+    tables = ["dusage", "bigfiles", "ports", "path", "upkg-search"]
+    if shutil.which("jq"):
+        tables.append("npkg-outdated")
+    for tier in ("unicode", "ascii"):
+        for table in tables:
+            body = sections[f"{tier} {table}"]
+            assert "0123456789" in body, (tier, table, body)
+            assert "..." in body and "…" not in body, (tier, table, body)
+    print("ok: rich tables cut long cells with '...' in the unicode and ascii glyph tiers")
 
 
 def main():
@@ -184,9 +238,46 @@ _ui_is_rich_terminal || exit 19
     output = run(TRUNCATION)
     assert b"direct-trunc 10 abcdefghijklmnop [abcd\xe2\x80\xa6lmnop]" in output, output
     assert b"captured-trunc 10 abcdefghijklmnop [abc...mnop]" in output, output
-    assert b"direct-safe 4 abcdefghijklmnop [a\xe2\x80\xa6op\n] scratch=op" in output, output
+    assert b"direct-safe 4 abcdefghijklmnop [a\xe2\x80\xa6op]" in output, output
     assert hashlib.sha256(output).hexdigest() == TRUNCATION_SHA256, output.decode(errors="replace")
+    # F1 & F2: verify rich-PTY SGR + glyph parity for _ui_panel_prefix_reply /
+    # _ui_color_reply and Unicode vs ASCII truncation markers in a live PTY.
+    rich_parity = run(r'''
+source "$1/25-theme.zsh"
+source "$1/lib/functions-common.zsh"
+COLUMNS=100
+_zsh_theme_resolve_settings || exit 20
+for _ZSH_UI_GLYPH_TIER in unicode ascii; do
+  print -nr -- "PREFIX_DIRECT:${_ZSH_UI_GLYPH_TIER}:"
+  _ui_panel_prefix
+  print ''
+  _ui_panel_prefix_reply
+  print -r -- "PREFIX_REPLY:${_ZSH_UI_GLYPH_TIER}:${REPLY}"
+  print -nr -- "COLOR_DIRECT:${_ZSH_UI_GLYPH_TIER}:"
+  _ui_color accent
+  _ui_reset
+  print ''
+  _ui_color_reply accent; c=$REPLY
+  _ui_reset_reply; r=$REPLY
+  print -r -- "COLOR_REPLY:${_ZSH_UI_GLYPH_TIER}:${c}${r}"
+  _ui_safe_truncate_reply 10 abcdefghijklmnopqrstu
+  print -r -- "SAFE_TRUNC:${_ZSH_UI_GLYPH_TIER}:${REPLY}"
+done
+''')
+    for tier, expected_glyph, expected_trunc in (
+        (b"unicode", "│ ".encode(), "abcd…qrstu".encode()),
+        (b"ascii", b"| ", b"abc...rstu"),
+    ):
+        p_direct = [l.split(b":", 2)[2] for l in rich_parity.splitlines() if l.startswith(b"PREFIX_DIRECT:" + tier + b":")][0]
+        p_reply = [l.split(b":", 2)[2] for l in rich_parity.splitlines() if l.startswith(b"PREFIX_REPLY:" + tier + b":")][0]
+        assert p_direct == p_reply and expected_glyph in p_reply and b"\x1b[" in p_reply, (tier, p_direct, p_reply)
+        c_direct = [l.split(b":", 2)[2] for l in rich_parity.splitlines() if l.startswith(b"COLOR_DIRECT:" + tier + b":")][0]
+        c_reply = [l.split(b":", 2)[2] for l in rich_parity.splitlines() if l.startswith(b"COLOR_REPLY:" + tier + b":")][0]
+        assert c_direct == c_reply and b"\x1b[" in c_reply, (tier, c_direct, c_reply)
+        s_trunc = [l.split(b":", 2)[2] for l in rich_parity.splitlines() if l.startswith(b"SAFE_TRUNC:" + tier + b":")][0]
+        assert s_trunc == expected_trunc, (tier, s_trunc, expected_trunc)
     print("ok: UI PTY parity, live width, fallback, scratch state, and public height override")
+    check_table_markers()
 
 
 if __name__ == "__main__":

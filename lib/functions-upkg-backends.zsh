@@ -136,11 +136,54 @@ _upkg_run_search_dnf() {
   _upkg_finish_search_results dnf "${rows[@]}"
 }
 
+_upkg_parse_pacman_search_output() {
+  emulate -L zsh
+  setopt extendedglob
+
+  local manager=$1 output=$2
+  local line header rest repo name version desc
+  local -a rows=()
+
+  # Inline whitespace collapse and glob validation avoid per-line regex and
+  # function-call overhead on large repository search results.
+  for line in ${(f)output}; do
+    [[ -n $line ]] || continue
+
+    if [[ $line == [[:space:]]* ]]; then
+      if (( ${#rows[@]} > 0 )); then
+        desc=${line//$'\r'/}
+        desc=${desc//[$'\n'$'\t' ]##/ }
+        desc=${desc# }
+        desc=${desc% }
+        if [[ -n $desc ]]; then
+          if [[ ${rows[-1]} == *$'\t' ]]; then
+            rows[-1]+=$desc
+          else
+            rows[-1]+=" $desc"
+          fi
+        fi
+      fi
+      continue
+    fi
+
+    header=${line%% *}
+    rest=${line#"$header"}
+    rest=${rest# }
+    [[ $header == */* && -n $rest && $rest != "$line" ]] || continue
+    repo=${header%%/*}
+    name=${header#*/}
+    [[ -n $repo && -n $name && $repo != *[^[:alnum:]_.+-]* && $name != *[^[:alnum:]_@.+:-]* ]] || continue
+    version=${rest%% *}
+    rows+=("${name}"$'\t'"${version}"$'\t')
+  done
+
+  _upkg_finish_search_results "$manager" "${rows[@]}"
+}
+
 _upkg_run_search_pacman() {
   emulate -L zsh
 
-  local output diagnostic rc line header rest name version desc=''
-  local -a rows
+  local output diagnostic rc
 
   _upkg_search_progress pacman ''
   LC_ALL=C _upkg_capture_query pacman --color never -Ss -- "$@"
@@ -161,41 +204,13 @@ _upkg_run_search_pacman() {
     return 1
   fi
 
-  # Parser helpers return in REPLY; keep that scratch out of caller state.
-  () {
-    local REPLY
-    for line in ${(f)output}; do
-      [ -n "$line" ] || continue
-
-      if [[ $line == [[:space:]]* ]]; then
-        if (( ${#rows[@]} > 0 )); then
-          _upkg_search_trim_reply "$line"
-          desc=$REPLY
-          _upkg_append_search_description_reply "${rows[-1]}" "$desc"
-          rows[-1]=$REPLY
-        fi
-        continue
-      fi
-
-      header=${line%% *}
-      rest=${line#"$header"}
-      rest=${rest# }
-      [[ $header =~ '^[[:alnum:]_.+-]+/[[:alnum:]_@.+:-]+$' ]] || continue
-      [[ -n $rest && $rest != "$line" ]] || continue
-      name=${header#*/}
-      version=${rest%% *}
-      rows+=("${name}"$'\t'"${version}"$'\t')
-    done
-  }
-
-  _upkg_finish_search_results pacman "${rows[@]}"
+  _upkg_parse_pacman_search_output pacman "$output"
 }
 
 _upkg_run_search_paru() {
   emulate -L zsh
 
-  local output diagnostic rc line header rest name version desc=''
-  local -a rows
+  local output diagnostic rc
 
   _upkg_search_progress paru ''
   LC_ALL=C _upkg_capture_query paru --color never -Ss -- "$@"
@@ -216,34 +231,7 @@ _upkg_run_search_paru() {
     return 1
   fi
 
-  # Parser helpers return in REPLY; keep that scratch out of caller state.
-  () {
-    local REPLY
-    for line in ${(f)output}; do
-      [ -n "$line" ] || continue
-
-      if [[ $line == [[:space:]]* ]]; then
-        if (( ${#rows[@]} > 0 )); then
-          _upkg_search_trim_reply "$line"
-          desc=$REPLY
-          _upkg_append_search_description_reply "${rows[-1]}" "$desc"
-          rows[-1]=$REPLY
-        fi
-        continue
-      fi
-
-      header=${line%% *}
-      rest=${line#"$header"}
-      rest=${rest# }
-      [[ $header =~ '^[[:alnum:]_.+-]+/[[:alnum:]_@.+:-]+$' ]] || continue
-      [[ -n $rest && $rest != "$line" ]] || continue
-      name=${header#*/}
-      version=${rest%% *}
-      rows+=("${name}"$'\t'"${version}"$'\t')
-    done
-  }
-
-  _upkg_finish_search_results paru "${rows[@]}"
+  _upkg_parse_pacman_search_output paru "$output"
 }
 
 _upkg_run_search_brew() {
@@ -1397,12 +1385,10 @@ _upkg_run_clean_nix() {
 
 _upkg_run_npm_npx_cache_command() {
   emulate -L zsh
-  setopt multios
 
   local action=$1
   local stdout_file='' stderr_file='' stdout_output='' stderr_output=''
   local rc
-  integer stdout_fd stderr_fd
 
   typeset -g _UPKG_NPM_NPX_STDOUT=''
   typeset -g _UPKG_NPM_NPX_STDERR=''
@@ -1418,23 +1404,16 @@ _upkg_run_npm_npx_cache_command() {
     return 1
   }
 
-  exec {stdout_fd}>&1 || {
-    command rm -f -- "$stdout_file" "$stderr_file"
-    return 1
-  }
-  exec {stderr_fd}>&2 || {
-    exec {stdout_fd}>&-
-    command rm -f -- "$stdout_file" "$stderr_file"
-    return 1
-  }
-
-  # Zsh multios duplicate each native stream to its original descriptor and a
-  # private diagnostic file, preserving output while allowing capability checks.
-  command npm cache npx "$action" >&$stdout_fd >"$stdout_file" 2>&$stderr_fd 2>"$stderr_file"
+  # npm writes straight to the private files, which are complete once it exits,
+  # and the streams are replayed afterwards. A multios tee could still be
+  # copying after npm exited, leaving the capability check an empty file.
+  # Nothing reaches the terminal until npm exits, so a prompt from a wrapper
+  # such as a Corepack shim must read EOF and fail rather than wait unseen.
+  command npm cache npx "$action" </dev/null >"$stdout_file" 2>"$stderr_file"
   rc=$?
 
-  exec {stdout_fd}>&-
-  exec {stderr_fd}>&-
+  [[ -s $stdout_file ]] && command cat -- "$stdout_file"
+  [[ -s $stderr_file ]] && command cat -- "$stderr_file" >&2
 
   stdout_output=$(<"$stdout_file")
   stderr_output=$(<"$stderr_file")

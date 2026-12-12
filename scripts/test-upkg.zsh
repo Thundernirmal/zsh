@@ -1133,6 +1133,40 @@ EOF_ORACLE
   print -- 'ok: search parsers match the frozen pre-conversion oracle'
 }
 
+# ZSH-081: the npx capability check must see all of npm's output even when
+# replaying it to the caller blocks. With the caller's pipe already full, the
+# old multios tee stalled before writing its capture, so the check read an
+# empty file every time; the fixed capture completes before any replay.
+test_npm_npx_capture_complete() {
+  local npm_dir="$tmp_prefix/npx-capture" output
+
+  command mkdir -p "$npm_dir/bin" || return 1
+  print -rl -- '#!/bin/sh' \
+    'printf "%s\n" npx-key-one' \
+    'printf "%s\n" "npm cache usage: unsupported npx subcommand" >&2' \
+    'if IFS= read -r answer; then printf "%s\n" "read:$answer" >&2; fi' \
+    'exit 1' >"$npm_dir/bin/npm"
+  command chmod +x "$npm_dir/bin/npm" || return 1
+  output=$(print -r -- y | PATH="$npm_dir/bin:$original_path" zsh -f -c '
+    source "$1/55-ui-helpers.zsh" || exit 10
+    source "$1/60-functions.zsh" || exit 11
+    _zsh_functions_load || exit 12
+    _zsh_functions_load_domain upkg || exit 13
+    integer pfd rc
+    exec {pfd}> >(command sleep 2; command cat >/dev/null)
+    # Reopening through /dev/fd keeps O_NONBLOCK off the shared pipe.
+    command dd if=/dev/zero of=/dev/fd/$pfd bs=4096 count=1024 oflag=nonblock 2>/dev/null
+    _upkg_run_npm_npx_cache_command ls >&$pfd 2>&$pfd
+    rc=$?
+    exec {pfd}>&-
+    print -r -- "rc=$rc stdout=$_UPKG_NPM_NPX_STDOUT stderr=$_UPKG_NPM_NPX_STDERR"
+  ' zsh "$repo_dir")
+  assert_contains "$output" 'rc=1 ' 'npx capture keeps npm exit status while its replay is blocked' || return 1
+  assert_contains "$output" 'stdout=npx-key-one' 'npx capture holds npm stdout before the replay can drain' || return 1
+  assert_contains "$output" 'stderr=npm cache usage: unsupported npx subcommand' 'npx capture holds npm stderr before the replay can drain' || return 1
+  assert_not_contains "$output" 'read:' 'npx capture gives npm no stdin to wait on while its output is hidden' || return 1
+}
+
 main() {
   local output cmd_status route state_role npm_stdout npm_stderr stderr_output
   local parser_stdout="$tmp_prefix/upkg-parser.stdout"
@@ -2646,6 +2680,38 @@ esac
   assert_contains "${_UPKG_SEARCH_ROWS[1]}" '\e]52;c;QUJD\a\e[2Jtitle' 'search rows show control bytes as visible escapes' || return 1
   assert_contains "${_UPKG_SEARCH_ROWS[1]}" '1.0.0\e[2J' 'search rows sanitize the version field too' || return 1
   _UPKG_SEARCH_ROWS=()
+  # Q7: _upkg_search_add_rows ASCII fast path (exactly 2 tabs vs 3+ tabs).
+  _upkg_search_add_rows pacman $'ripgrep\t14.1.1-1\tfast grep'
+  assert_equals "${_UPKG_SEARCH_ROWS[1]}" $'pacman\tripgrep\t14.1.1-1\tfast grep' 'ASCII 2-tab row takes fast path intact' || return 1
+  _upkg_search_add_rows pacman $'pkg\t1.0\tdesc\textra-tab'
+  assert_equals "${_UPKG_SEARCH_ROWS[2]}" $'pacman\tpkg\t1.0\tdesc' 'ASCII 3-tab row falls back and drops extra tab fields' || return 1
+  _UPKG_SEARCH_ROWS=()
+
+  # Q7: pacman/paru header validation rejects extra slash, empty repo, empty name.
+  write_fake pacman '
+printf "%s\n" "extra/ripgrep 14.1.1-1"
+printf "%s\n" "    fast search tool"
+printf "%s\n" "extra/repo/nested 1.0-1"
+printf "%s\n" "/empty-repo 1.0-1"
+printf "%s\n" "empty-name/ 1.0-1"
+'
+  _UPKG_SEARCH_ROWS=()
+  _upkg_run_search_pacman ripgrep
+  assert_equals "${#_UPKG_SEARCH_ROWS[@]}" 1 'pacman parser accepts only valid repo/name headers' || return 1
+  assert_equals "${_UPKG_SEARCH_ROWS[1]}" $'pacman\tripgrep\t14.1.1-1\tfast search tool' 'pacman parser keeps valid row and description' || return 1
+  _UPKG_SEARCH_ROWS=()
+
+  write_fake paru '
+printf "%s\n" "aur/ripgrep-git 14.1.1-1"
+printf "%s\n" "    fast search tool"
+printf "%s\n" "aur/repo/nested 1.0-1"
+printf "%s\n" "/empty-repo 1.0-1"
+printf "%s\n" "empty-name/ 1.0-1"
+'
+  _upkg_run_search_paru ripgrep
+  assert_equals "${#_UPKG_SEARCH_ROWS[@]}" 1 'paru parser accepts only valid repo/name headers' || return 1
+  assert_equals "${_UPKG_SEARCH_ROWS[1]}" $'paru\tripgrep-git\t14.1.1-1\tfast search tool' 'paru parser keeps valid row and description' || return 1
+  _UPKG_SEARCH_ROWS=()
 
   command rm -f "$fakebin/paru" "$fakebin/pacman"
   write_fake apt '
@@ -2701,6 +2767,7 @@ esac
 
   test_upkg_timing || return 1
   test_upkg_parser_oracle || return 1
+  test_npm_npx_capture_complete || return 1
 }
 
 main "$@"

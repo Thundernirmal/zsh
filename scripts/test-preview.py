@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Test the actual exported Ctrl-T preview with a controlled backend PATH."""
 import os
+import re
 from pathlib import Path
 import shlex
 import shutil
@@ -83,6 +84,85 @@ exit 0
             assert b"--line-range=:200" in actual.stdout, "batcat should back the preview"
             (tools / "batcat").unlink()
     print("ok: exported file previews preserve bytes/errors/backends and stop at line 200 without EOF")
+    check_history_and_zoxide_previews()
+
+
+ANSI = re.compile(rb"\x1b\[[0-9;]*m")
+
+
+def exported_previews(zsh, env):
+    """Return the Ctrl-R and zi preview commands exactly as the config exports them."""
+    output = subprocess.check_output([zsh, "-dfc", r'''
+source "$1/25-theme.zsh"
+source "$1/40-fzf.zsh"
+_fzf_require_ready || exit 1
+source "$1/30-zoxide.zsh"
+_zsh_zoxide_refresh_fzf_opts || exit 1
+local arg
+for arg in ${(z)FZF_CTRL_R_OPTS}; do
+  arg=${(Q)arg}
+  [[ $arg == --preview=* ]] && print -rn -- "${arg#--preview=}" && print -n '\0'
+done
+for arg in ${(z)_ZO_FZF_OPTS}; do
+  arg=${(Q)arg}
+  [[ $arg == --preview=* ]] && print -rn -- "${arg#--preview=}" && print -n '\0'
+done
+exit 0
+''', "test", str(ROOT)], env=env)
+    previews = [part.decode() for part in output.split(b"\0") if part]
+    assert len(previews) == 2, previews
+    return previews
+
+
+def check_history_and_zoxide_previews():
+    with tempfile.TemporaryDirectory(prefix="zsh-preview-test-") as work:
+        work = Path(work)
+        tools = work / "bin"
+        tools.mkdir()
+        # Offer the tree listers too, so a preview that prefers them is caught.
+        for name in ("ls", "lsd", "tree"):
+            if shutil.which(name):
+                (tools / name).symlink_to(shutil.which(name))
+        zsh = shutil.which("zsh")
+        env = dict(os.environ, HOME=str(work), XDG_CACHE_HOME=str(work / "cache"),
+                   XDG_DATA_HOME=str(work / "data"), TERM="xterm-256color")
+        for name in list(env):
+            if name.startswith("FZF_") or name == "_ZO_FZF_OPTS":
+                del env[name]
+
+        target = work / "- zi ' dir"
+        (target / "sub").mkdir(parents=True)
+        (target / "sub" / "nested.txt").write_text("x\n")
+        (target / "visible.txt").write_text("x\n")
+        (target / ".hidden").write_text("x\n")
+        for index in range(40):
+            (target / f"entry-{index:02d}").write_text("x\n")
+
+        # fzf runs previews through $SHELL; cover both a POSIX sh and zsh.
+        shells = [[zsh, "-dfc"], [shutil.which("sh"), "-c"]]
+        history = ["-n hello", "-e foo", "--", "echo 'q' \"d\" $HOME `x` \\n", "a\nb"]
+        for no_color in ("", "1"):
+            env["NO_COLOR"] = no_color
+            ctrl_r, zi = exported_previews(zsh, env)
+            run_env = dict(env, PATH=str(tools), COLUMNS="80")
+            for shell in shells:
+                for entry in history:
+                    actual = subprocess.run(shell + [ctrl_r.replace("{}", shlex.quote(entry))],
+                                            env=run_env, capture_output=True, timeout=5)
+                    assert (actual.stdout, actual.returncode) == (entry.encode() + b"\n", 0), \
+                        f"Ctrl-R preview must print {entry!r} verbatim on one entry, got {actual.stdout!r}"
+
+                # zi previews the target's own entries on one screen: no dotfiles,
+                # no descent into children, and columns rather than one per line.
+                actual = subprocess.run(shell + [zi.replace("{2..}", shlex.quote(str(target)))],
+                                        env=run_env, capture_output=True, timeout=5)
+                plain = ANSI.sub(b"", actual.stdout)
+                assert actual.returncode == 0 and actual.stderr == b"", actual
+                assert b"sub/" in plain and b"visible.txt" in plain and b"entry-39" in plain, plain
+                assert b".hidden" not in plain and b"nested.txt" not in plain, plain
+                assert plain.count(b"\n") < 20, f"zi preview should fit one screen: {plain!r}"
+                assert (b"\x1b[" in actual.stdout) == (not no_color), actual.stdout
+    print("ok: Ctrl-R preview prints entries verbatim; zi preview lists the directory on one screen without dotfiles")
 
 
 if __name__ == "__main__":

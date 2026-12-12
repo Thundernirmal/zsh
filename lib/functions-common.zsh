@@ -65,32 +65,45 @@ _ui_safe_text() {
   print -r -- "$REPLY"
 }
 
-_ui_safe_truncate() {
+# Cut text to width cells, keeping escape tokens whole; the result is in REPLY.
+_ui_safe_truncate_reply() {
   emulate -L zsh
 
   local width=$1
   shift
 
-  local text="$*"
-  local marker='…'
+  local text="$*" non_ascii_pattern='*[^ -~]*'
+  # Fitting printable ASCII needs no measurement.
+  if (( width > 0 && ${#text} <= width )) && [[ $text != ${~non_ascii_pattern} ]]; then
+    REPLY=$text
+    return 0
+  fi
+
+  local marker=${_UI_SAFE_TRUNCATE_MARKER:-…}
   local token pair quad prefix='' suffix=''
-  local non_ascii_pattern='*[^ -~]*' ascii_char_pattern='[ -~]'
+  local ascii_char_pattern='[ -~]'
   local -a tokens
   integer index left right token_width prefix_width suffix_width text_width marker_width
-  integer have_display_width=$(( $+functions[_ui_display_width] ))
+  integer have_display_width=$(( $+functions[_ui_display_width] )) ascii_text=0
 
   (( width > 0 )) || {
-    print -r -- ''
+    REPLY=''
     return 0
   }
 
-  if _ui_ascii_mode; then
+  if [[ -z ${_UI_SAFE_TRUNCATE_MARKER:-} ]] && _ui_ascii_mode; then
     marker='...'
   fi
 
+  # Printable ASCII is one cell per character, so its width is its length.
+  [[ $text != ${~non_ascii_pattern} ]] && ascii_text=1
   if (( have_display_width )); then
-    _ui_display_width "$text"
-    text_width=$REPLY
+    if (( ascii_text )); then
+      text_width=${#text}
+    else
+      _ui_display_width "$text"
+      text_width=$REPLY
+    fi
     _ui_display_width "$marker"
     marker_width=$REPLY
   else
@@ -99,30 +112,22 @@ _ui_safe_truncate() {
   fi
 
   if (( text_width <= width )); then
-    print -r -- "$text"
+    REPLY=$text
     return 0
   fi
 
   if (( width <= marker_width )); then
-    print -r -- "${marker[1,width]}"
+    REPLY=${marker[1,width]}
     return 0
   fi
 
   left=$(( (width - marker_width) / 2 ))
   right=$(( width - marker_width - left ))
 
-  # Printable ASCII without a backslash has no escape tokens: every token is
-  # one cell, so slice directly. The token loops below leave REPLY at the last
-  # measured token width (1) before the leading-mark pass; keep that scratch.
-  if [[ $text != ${~non_ascii_pattern} && $text != *\\* ]]; then
-    prefix=${text[1,left]}
-    suffix=${text[-right,-1]}
-    (( have_display_width )) && REPLY=1
-    if (( $+functions[_ui_strip_leading_marks_reply] )); then
-      _ui_strip_leading_marks_reply "$suffix"
-      suffix=$REPLY
-    fi
-    print -r -- "${prefix}${marker}${suffix}"
+  # Printable ASCII without a backslash has no escape tokens or combining
+  # marks: every token is one cell, so slice directly.
+  if (( ascii_text )) && [[ $text != *\\* ]]; then
+    REPLY="${text[1,left]}${marker}${text[-right,-1]}"
     return 0
   fi
 
@@ -190,7 +195,16 @@ _ui_safe_truncate() {
     _ui_strip_leading_marks_reply "$suffix"
     suffix=$REPLY
   fi
-  print -r -- "${prefix}${marker}${suffix}"
+  REPLY="${prefix}${marker}${suffix}"
+}
+
+# Table cells pass '...': they formerly truncated inside command
+# substitution, saw a pipe, and always showed the ASCII marker.
+_ui_safe_truncate_marker_reply() {
+  emulate -L zsh
+  local _UI_SAFE_TRUNCATE_MARKER=$1
+  shift
+  _ui_safe_truncate_reply "$@"
 }
 
 _ui_profile_role() {
@@ -228,8 +242,14 @@ if ! (( $+functions[_ui_repeat] )); then
     print -nr -- "$out"
   }
 fi
+if ! (( $+functions[_ui_color_reply] )); then
+  _ui_color_reply() { REPLY=''; }
+fi
 if ! (( $+functions[_ui_color] )); then
   _ui_color() { :; }
+fi
+if ! (( $+functions[_ui_reset_reply] )); then
+  _ui_reset_reply() { REPLY=''; }
 fi
 if ! (( $+functions[_ui_reset] )); then
   _ui_reset() { :; }
@@ -257,6 +277,9 @@ fi
 if ! (( $+functions[_ui_section_break] )); then
   _ui_section_break() { :; }
 fi
+if ! (( $+functions[_ui_panel_prefix_reply] )); then
+  _ui_panel_prefix_reply() { REPLY=''; }
+fi
 if ! (( $+functions[_ui_panel_prefix] )); then
   _ui_panel_prefix() { :; }
 fi
@@ -272,6 +295,12 @@ if ! (( $+functions[_ui_badge] )); then
     print -nr -- "[$1]"
   }
 fi
+if ! (( $+functions[_ui_human_kib_reply] )); then
+  _ui_human_kib_reply() {
+    emulate -L zsh
+    REPLY="$1 KiB"
+  }
+fi
 if ! (( $+functions[_ui_human_kib] )); then
   _ui_human_kib() {
     emulate -L zsh
@@ -283,6 +312,20 @@ if ! (( $+functions[_ui_truncate] )); then
     emulate -L zsh
     shift
     print -r -- "$*"
+  }
+fi
+if ! (( $+functions[_ui_truncate_reply] )); then
+  _ui_truncate_reply() {
+    emulate -L zsh
+    shift
+    REPLY="$*"
+  }
+fi
+if ! (( $+functions[_ui_truncate_marker_reply] )); then
+  _ui_truncate_marker_reply() {
+    emulate -L zsh
+    shift 2
+    REPLY="$*"
   }
 fi
 if ! (( $+functions[_ui_pad] )); then
@@ -311,6 +354,16 @@ if ! (( $+functions[_ui_pad_reply] )); then
 fi
 if ! (( $+functions[_ui_bar] )); then
   _ui_bar() { :; }
+fi
+if ! (( $+functions[_ui_usage_error] )); then
+  _ui_usage_error() {
+    emulate -L zsh
+    local command_name=$1 usage=$2 message=$3
+    print -u2 -r -- "${command_name}: ${message}"
+    print -u2 -r -- "Usage: ${usage}"
+    print -u2 -r -- "Run '${command_name} --help' for the full reference."
+    return 1
+  }
 fi
 if ! (( $+functions[_ui_visible_count] )); then
   _ui_visible_count() {

@@ -218,12 +218,15 @@ test_pick_guards_and_editor() (
 for a in "$@"; do printf "<%s>" "$a"; done; printf "\n"' >"$fakebin/vim"
   command cp -- "$fakebin/vim" "$fakebin/code"
   command cp -- "$fakebin/vim" "$fakebin/nvim"
-  command chmod +x -- "$fakebin/vim" "$fakebin/code" "$fakebin/nvim"
+  command cp -- "$fakebin/code" "$fakebin/custom-ed"
+  command chmod +x -- "$fakebin/vim" "$fakebin/code" "$fakebin/nvim" "$fakebin/custom-ed"
   PATH="$fakebin:$old_path"; rehash
   output=$(VISUAL='' EDITOR=vim _search_pick_open './note one.txt' 7)
   assert_equals "$output" '<+7><./note one.txt>' 'a line-aware editor receives +line before the file' || return 1
   output=$(VISUAL='' EDITOR=code _search_pick_open ./note.txt 7)
-  assert_equals "$output" '<./note.txt>' 'an editor that cannot take +line is not given one' || return 1
+  assert_equals "$output" '<--goto><./note.txt:7>' 'code receives --goto file:line' || return 1
+  output=$(VISUAL='' EDITOR=custom-ed _search_pick_open ./note.txt 7)
+  assert_equals "$output" '<./note.txt>' 'an editor without known line-jump syntax is not given one' || return 1
   output=$(VISUAL=nvim EDITOR=code _search_pick_open -dash.txt 2)
   assert_equals "$output" '<+2><./-dash.txt>' 'VISUAL wins and a leading-dash name cannot become an option' || return 1
   output=$(VISUAL='' EDITOR="$fakebin/vim -p" _search_pick_open 'sp ace.txt' 4)
@@ -593,6 +596,60 @@ test_usage_errors() {
   print -- 'ok: the edit-distance helper rejects distant and one-letter words'
 }
 
+# Unknown options share the short upkg shape; --help stays the full reference.
+test_unknown_option_errors() {
+  local command_name output help_output rc near suggestion
+  local -a lines
+  local -A near_misses=(
+    extract --kep ff --hiden ft --folow fkill --al fbr --hepl zdoctor --netwrk tips --al
+  )
+  local -A suggestions=(
+    extract --keep ff --hidden ft --follow fkill --all fbr --help zdoctor --network tips --all
+  )
+
+  source "$repo_dir/80-tips.zsh" || return 1
+  for command_name in extract ff ft fkill fbr zdoctor tips; do
+    help_output=$($command_name --help 2>/dev/null)
+    output=$($command_name --bogus 2>/dev/null </dev/null); rc=$?
+    assert_status "$rc" 1 "$command_name --bogus returns 1" || return 1
+    assert_equals "$output" '' "$command_name --bogus prints nothing on stdout" || return 1
+    output=$($command_name --bogus 2>&1 >/dev/null </dev/null)
+    lines=( "${(@f)output}" )
+    assert_equals "${#lines}" 3 "$command_name unknown option is three lines, not the whole help" || return 1
+    assert_equals "${lines[1]}" "$command_name: unknown option: --bogus" "$command_name names the rejected option" || return 1
+    assert_equals "${lines[2]}" "${${(@f)help_output}[1]}" "$command_name repeats the first --help usage line" || return 1
+    assert_equals "${lines[3]}" "Run '$command_name --help' for the full reference." "$command_name points to --help" || return 1
+
+    near=${near_misses[$command_name]} suggestion=${suggestions[$command_name]}
+    output=$($command_name "$near" 2>&1 >/dev/null </dev/null); rc=$?
+    assert_status "$rc" 1 "$command_name $near returns 1" || return 1
+    lines=( "${(@f)output}" )
+    assert_equals "${#lines}" 4 "$command_name near miss adds one suggestion line" || return 1
+    assert_equals "${lines[2]}" "Did you mean: $suggestion?" "$command_name suggests $suggestion for $near" || return 1
+
+    output=$($command_name --help 2>&1 >/dev/null)
+    assert_equals "$output" '' "$command_name --help keeps stderr empty" || return 1
+  done
+
+  output=$(fkill -bogus 2>&1 >/dev/null </dev/null); rc=$?
+  assert_status "$rc" 1 'fkill rejects an invalid single-dash signal' || return 1
+  assert_equals "$output" $'fkill: invalid signal: -bogus\nUsage: fkill [--all] [signal]' 'fkill still reads single-dash words as signals' || return 1
+
+  # Standalone 60-functions and 80-tips sourcing without 55-ui-helpers keeps short usage errors.
+  output=$(zsh -dfc '
+    source "$1/60-functions.zsh"
+    for cmd in extract ff ft fkill fbr zdoctor upkg; do
+      err=$($cmd --bogus 2>&1 >/dev/null </dev/null); rc=$?
+      [[ $rc == 1 && $err == "$cmd: unknown option: --bogus"* && $err != *"command not found"* ]] || exit 1
+    done
+    source "$1/80-tips.zsh"
+    unset -f _ui_usage_error
+    err=$(tips --bogus 2>&1 >/dev/null </dev/null); rc=$?
+    [[ $rc == 1 && $err == "tips: unknown option: --bogus"* && $err != *"command not found"* ]] || exit 1
+  ' zsh "$repo_dir" 2>&1); rc=$?
+  assert_status "$rc" 0 'unknown option errors degrade cleanly without 55-ui-helpers.zsh' || return 1
+}
+
 main() {
   source "$repo_dir/55-ui-helpers.zsh"
   source "$repo_dir/60-functions.zsh"
@@ -603,6 +660,7 @@ main() {
 
   test_help || return 1
   test_usage_errors || return 1
+  test_unknown_option_errors || return 1
   test_error_prefixes_and_status || return 1
   test_ff_streams_and_backends || return 1
   test_pick_guards_and_editor || return 1

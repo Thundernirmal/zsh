@@ -823,7 +823,7 @@ NIX_FIXTURE
         setopt localtraps NO_MONITOR
         local unrelated_pid rc process_state proc_text child_pid
         local -a child_pids fields leftovers
-        integer alive=0 running=0
+        integer alive=0 running=0 settle_ticks=0
         command sleep 30 &
         unrelated_pid=$!
         trap 'builtin kill -TERM "$unrelated_pid" 2>/dev/null; wait "$unrelated_pid" 2>/dev/null' EXIT
@@ -840,10 +840,18 @@ NIX_FIXTURE
         rc=$?
         builtin kill -0 "$unrelated_pid" 2>/dev/null && alive=1
         child_pids=( ${=$(<"$AUDIT_OWNED_PIDS")} )
-        for child_pid in "${child_pids[@]}"; do
-          [[ -r /proc/$child_pid/stat ]] || continue
-          proc_text=$(</proc/$child_pid/stat); fields=( ${=${proc_text##*\) }} )
-          [[ ${fields[1]-} == Z ]] || (( running++ ))
+        # The wrapper returns once SIGKILL reaches the group, and the kernel can
+        # still be tearing a killed child down; a real survivor outlasts 1 s.
+        while true; do
+          running=0
+          for child_pid in "${child_pids[@]}"; do
+            [[ -r /proc/$child_pid/stat ]] || continue
+            { proc_text=$(</proc/$child_pid/stat); } 2>/dev/null || continue
+            fields=( ${=${proc_text##*\) }} )
+            [[ ${fields[1]-} == Z ]] || (( running++ ))
+          done
+          (( running && settle_ticks++ < 100 )) || break
+          zselect -t 1
         done
         leftovers=( "$case_dir"/zsh-query-owner.*(N) "$case_dir"/upkg-query.*(N) "$case_dir"/npkg-profile.*(N) "$case_dir"/npkg-outdated.*(N) )
         print -r -- "rc=$rc unrelated=$alive running=$running leftovers=${#leftovers}" > "$case_dir/result"

@@ -252,25 +252,18 @@
             attr={}
             printf "${_c_attr}Attr:${_c0} %s\n" "$attr"
             printf "${_c_attr}Install ref:${_c0} nixpkgs#%s\n\n" "$attr"
+            # The fallback is "{ }" because fzf substitutes the attr for an empty brace pair.
             meta_json=$(command nix --extra-experimental-features "nix-command flakes" \
-              eval --json --apply "p: { v = p.version or \"\"; d = p.meta.description or \"\"; h = p.meta.homepage or \"\"; }" "nixpkgs#$attr" 2>/dev/null || echo "{}")
+              eval --json --apply "p: { v = p.version or \"\"; d = p.meta.description or \"\"; h = p.meta.homepage or \"\"; }" "nixpkgs#$attr" 2>/dev/null || echo "{ }")
 
-            desc=$(printf "%s\n" "$meta_json" | command jq -r ".d | select(. != \"\") // empty")
-            ver=$(printf "%s\n" "$meta_json" | command jq -r ".v | select(. != \"\") // empty")
-            hp=$(printf "%s\n" "$meta_json" | command jq -r ".h | select(. != \"\") // empty")
-
-            if [ -n "$desc" ]; then
-              printf "${_c_muted}Description:${_c0}\n%s\n\n" "$desc"
-            else
+            if [ -z "$meta_json" ] || ! printf "%s\n" "$meta_json" | command jq -r \
+              --arg cm "$_c_muted" --arg cs "$_c_success" --arg ci "$_c_info" --arg c0 "$_c0" \
+              "
+                (if (.d // \"\") != \"\" then \"\(\$cm)Description:\(\$c0)\n\(.d)\n\" else \"\(\$cm)(no description available)\(\$c0)\n\" end),
+                (if (.v // \"\") != \"\" then \"\(\$cs)Version:\(\$c0) \(.v)\" else empty end),
+                ((.h | if type == \"array\" then map(select(type == \"string\" and length > 0)) | join(\", \") elif type == \"string\" then . else \"\" end) as \$hp | if \$hp != \"\" then \"\(\$ci)Homepage:\(\$c0) \(\$hp)\" else empty end)
+              " 2>/dev/null; then
               printf "${_c_muted}(no description available)${_c0}\n\n"
-            fi
-
-            if [ -n "$ver" ]; then
-              printf "${_c_success}Version:${_c0} %s\n" "$ver"
-            fi
-
-            if [ -n "$hp" ]; then
-              printf "${_c_info}Homepage:${_c0} %s\n" "$hp"
             fi
           ' \
         < "$cache_file"
@@ -1015,6 +1008,7 @@
     _ui_reset
     print ''
 
+    local name_cell inst_cell avail_cell
     for idx in "${display_rows[@]}"; do
       package_state=${statuses[$idx]}
       case $package_state in
@@ -1023,20 +1017,27 @@
         *) marker=unknown; role=danger ;;
       esac
 
+      _ui_safe_truncate_marker_reply '...' "$name_width" "${names[$idx]}"
+      _ui_pad_reply left "$name_width" "$REPLY"; name_cell=$REPLY
+      _ui_safe_truncate_marker_reply '...' "$version_width" "${installed_versions[$idx]}"
+      _ui_pad_reply left "$version_width" "$REPLY"; inst_cell=$REPLY
+      _ui_safe_truncate_marker_reply '...' "$version_width" "${available_versions[$idx]}"
+      _ui_pad_reply left "$version_width" "$REPLY"; avail_cell=$REPLY
+
       _ui_panel_prefix
       _ui_badge "$marker" "$role"
       _ui_repeat "$(( status_width - ${#marker} - 2 ))" ' '
       print -nr -- ' '
       _ui_color text
-      _ui_pad left "$name_width" "$(_ui_safe_truncate "$name_width" "${names[$idx]}")"
+      print -nr -- "$name_cell"
       _ui_reset
       print -nr -- ' '
       _ui_color muted
-      _ui_pad left "$version_width" "$(_ui_safe_truncate "$version_width" "${installed_versions[$idx]}")"
+      print -nr -- "$inst_cell"
       _ui_reset
       print -nr -- ' '
       _ui_color info
-      _ui_pad left "$version_width" "$(_ui_safe_truncate "$version_width" "${available_versions[$idx]}")"
+      print -nr -- "$avail_cell"
       _ui_reset
       print ''
     done
