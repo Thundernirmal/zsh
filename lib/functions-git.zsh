@@ -234,7 +234,7 @@ fbr() {
   done < <(_fbr_worktree_entries "$current_worktree")
 
   local rows
-  rows=$(_fbr_ref_rows "$worktree_badge_color" "$worktree_badge_reset" "${(@kv)worktree_paths}")
+  rows=$(_fbr_ref_rows "$worktree_badge_color" "$worktree_badge_reset" "${(@kv)worktree_paths}") || return $?
   if [[ -z $rows ]]; then
     print -u2 -r -- 'fbr: no branches found'
     return 1

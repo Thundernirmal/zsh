@@ -711,8 +711,12 @@ test_display_width() {
   _ui_panel_prefix_reply
   assert_equals "$REPLY" "$(_ui_panel_prefix)" '_ui_panel_prefix_reply matches _ui_panel_prefix in plain mode' || return 1
   assert_equals "$REPLY" '' '_ui_panel_prefix_reply is empty in plain mode' || return 1
+  _ui_panel_prefix
+  assert_status "$?" 0 '_ui_panel_prefix exits 0 in plain mode' || return 1
   _ui_color_reply accent
   assert_equals "$REPLY" "$(_ui_color accent)" '_ui_color_reply matches _ui_color in plain mode' || return 1
+  _ui_color accent
+  assert_status "$?" 0 '_ui_color exits 0 in plain mode' || return 1
   NO_COLOR=1 _ui_panel_prefix_reply
   assert_equals "$REPLY" '' '_ui_panel_prefix_reply is empty under NO_COLOR' || return 1
   NO_COLOR=1 _ui_color_reply accent

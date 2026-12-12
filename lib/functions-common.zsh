@@ -242,8 +242,14 @@ if ! (( $+functions[_ui_repeat] )); then
     print -nr -- "$out"
   }
 fi
+if ! (( $+functions[_ui_color_reply] )); then
+  _ui_color_reply() { REPLY=''; }
+fi
 if ! (( $+functions[_ui_color] )); then
   _ui_color() { :; }
+fi
+if ! (( $+functions[_ui_reset_reply] )); then
+  _ui_reset_reply() { REPLY=''; }
 fi
 if ! (( $+functions[_ui_reset] )); then
   _ui_reset() { :; }
@@ -270,6 +276,9 @@ if ! (( $+functions[_ui_title_line] )); then
 fi
 if ! (( $+functions[_ui_section_break] )); then
   _ui_section_break() { :; }
+fi
+if ! (( $+functions[_ui_panel_prefix_reply] )); then
+  _ui_panel_prefix_reply() { REPLY=''; }
 fi
 if ! (( $+functions[_ui_panel_prefix] )); then
   _ui_panel_prefix() { :; }
@@ -345,6 +354,16 @@ if ! (( $+functions[_ui_pad_reply] )); then
 fi
 if ! (( $+functions[_ui_bar] )); then
   _ui_bar() { :; }
+fi
+if ! (( $+functions[_ui_usage_error] )); then
+  _ui_usage_error() {
+    emulate -L zsh
+    local command_name=$1 usage=$2 message=$3
+    print -u2 -r -- "${command_name}: ${message}"
+    print -u2 -r -- "Usage: ${usage}"
+    print -u2 -r -- "Run '${command_name} --help' for the full reference."
+    return 1
+  }
 fi
 if ! (( $+functions[_ui_visible_count] )); then
   _ui_visible_count() {

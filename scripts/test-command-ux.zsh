@@ -634,6 +634,20 @@ test_unknown_option_errors() {
   output=$(fkill -bogus 2>&1 >/dev/null </dev/null); rc=$?
   assert_status "$rc" 1 'fkill rejects an invalid single-dash signal' || return 1
   assert_equals "$output" $'fkill: invalid signal: -bogus\nUsage: fkill [--all] [signal]' 'fkill still reads single-dash words as signals' || return 1
+
+  # Standalone 60-functions and 80-tips sourcing without 55-ui-helpers keeps short usage errors.
+  output=$(zsh -dfc '
+    source "$1/60-functions.zsh"
+    for cmd in extract ff ft fkill fbr zdoctor upkg; do
+      err=$($cmd --bogus 2>&1 >/dev/null </dev/null); rc=$?
+      [[ $rc == 1 && $err == "$cmd: unknown option: --bogus"* && $err != *"command not found"* ]] || exit 1
+    done
+    source "$1/80-tips.zsh"
+    unset -f _ui_usage_error
+    err=$(tips --bogus 2>&1 >/dev/null </dev/null); rc=$?
+    [[ $rc == 1 && $err == "tips: unknown option: --bogus"* && $err != *"command not found"* ]] || exit 1
+  ' zsh "$repo_dir" 2>&1); rc=$?
+  assert_status "$rc" 0 'unknown option errors degrade cleanly without 55-ui-helpers.zsh' || return 1
 }
 
 main() {

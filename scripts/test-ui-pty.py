@@ -264,7 +264,6 @@ for _ZSH_UI_GLYPH_TIER in unicode ascii; do
   print -r -- "SAFE_TRUNC:${_ZSH_UI_GLYPH_TIER}:${REPLY}"
 done
 ''')
-    lines = dict(line.split(b":", 1) for line in rich_parity.splitlines() if b":" in line)
     for tier, expected_glyph, expected_trunc in (
         (b"unicode", "│ ".encode(), "abcd…qrstu".encode()),
         (b"ascii", b"| ", b"abc...rstu"),

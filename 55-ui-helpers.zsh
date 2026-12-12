@@ -96,7 +96,7 @@ _ui_color() {
 
   local REPLY
   _ui_color_reply "$@"
-  [[ -n $REPLY ]] && print -nr -- "$REPLY"
+  [[ -z $REPLY ]] || print -nr -- "$REPLY"
 }
 
 _ui_reset_reply() {
@@ -723,7 +723,7 @@ _ui_panel_prefix() {
 
   local REPLY
   _ui_panel_prefix_reply
-  [[ -n $REPLY ]] && print -nr -- "$REPLY"
+  [[ -z $REPLY ]] || print -nr -- "$REPLY"
 }
 
 _ui_panel_kv() {

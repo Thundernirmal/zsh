@@ -256,12 +256,12 @@
             meta_json=$(command nix --extra-experimental-features "nix-command flakes" \
               eval --json --apply "p: { v = p.version or \"\"; d = p.meta.description or \"\"; h = p.meta.homepage or \"\"; }" "nixpkgs#$attr" 2>/dev/null || echo "{ }")
 
-            if ! printf "%s\n" "$meta_json" | command jq -r \
+            if [ -z "$meta_json" ] || ! printf "%s\n" "$meta_json" | command jq -r \
               --arg cm "$_c_muted" --arg cs "$_c_success" --arg ci "$_c_info" --arg c0 "$_c0" \
               "
                 (if (.d // \"\") != \"\" then \"\(\$cm)Description:\(\$c0)\n\(.d)\n\" else \"\(\$cm)(no description available)\(\$c0)\n\" end),
                 (if (.v // \"\") != \"\" then \"\(\$cs)Version:\(\$c0) \(.v)\" else empty end),
-                (if (.h // \"\") != \"\" then \"\(\$ci)Homepage:\(\$c0) \(if (.h | type) == \"array\" then (.h | join(\", \")) else .h end)\" else empty end)
+                ((.h | if type == \"array\" then map(select(type == \"string\" and length > 0)) | join(\", \") elif type == \"string\" then . else \"\" end) as \$hp | if \$hp != \"\" then \"\(\$ci)Homepage:\(\$c0) \(\$hp)\" else empty end)
               " 2>/dev/null; then
               printf "${_c_muted}(no description available)${_c0}\n\n"
             fi

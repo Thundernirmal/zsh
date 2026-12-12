@@ -290,8 +290,10 @@ typeset -a preview_cases=(
   'full' '{"v":"1.0","d":"A tool","h":"https://x"}' $'<m>Description:<0>\nA tool\n\n<s>Version:<0> 1.0\n<i>Homepage:<0> https://x'
   'empty fields' '{"v":"","d":"","h":""}' "$none"
   'empty object' '{}' "$none"
+  'empty stdout' '' "$none"
   'nix failure' '' "$none"
   'invalid json' 'not-json' "$none"
+  'empty array homepage' '{"h":[]}' "$none"
   'array homepage' '{"h":["https://a","https://b"]}' "$none"$'\n<i>Homepage:<0> https://a, https://b'
   'literal metacharacters' '{"d":"cost $cm \\(x) `id` \"q\""}' $'<m>Description:<0>\ncost $cm \\(x) `id` "q"\n'
 )
