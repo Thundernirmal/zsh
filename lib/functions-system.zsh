@@ -865,7 +865,8 @@ zdoctor() {
       fi
     done
     fzf_minimum=${_FZF_MIN_VERSION:-0.68.0}
-    if command -v fzf >/dev/null 2>&1; then
+    # A PATH search: an fzf alias or function must not stand in for the binary.
+    if builtin whence -p fzf >/dev/null 2>&1; then
       fzf_version=$(command fzf --version 2>/dev/null) || fzf_version=''
       fzf_version=${${fzf_version%% *}:-}
       if [[ $fzf_version == <->.<-> || $fzf_version == <->.<->.<-> ]]; then

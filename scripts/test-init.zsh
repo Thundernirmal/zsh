@@ -815,10 +815,16 @@ fzf() { command fzf "$@"; }
 _FZF_VERSION_STATE_BY_PATH=() _FZF_VERSION_FOUND_BY_PATH=()
 _fzf_require_ready; function_rc=$?
 function_path=$_FZF_CHECKED_PATH
+unfunction fzf
+alias zsh="zsh -x"
+_FZF_INTEGRATION_STATE_BY_PATH=()
+command rm -rf -- "$XDG_CACHE_HOME"
+_fzf_initialize_zsh; zsh_alias_rc=$?
+unalias zsh
 alias fzf="fzf --height 40%"
 PATH="$FZF_TEST_EMPTY_BIN"
 _fzf_validate; missing_rc=$?
-print -r -- "alias=$alias_rc,$alias_cached function=$function_rc missing=$missing_rc,$_FZF_FOUND"
+print -r -- "alias=$alias_rc,$alias_cached function=$function_rc zsh_alias=$zsh_alias_rc missing=$missing_rc,$_FZF_FOUND"
 print -r -- "alias_path=$alias_path"
 print -r -- "function_path=$function_path"' > "$script_file"
 
@@ -832,7 +838,7 @@ print -r -- "function_path=$function_path"' > "$script_file"
   output=$(file_contents "$stdout_file")
 
   assert_status "$cmd_status" 0 'fzf wrapper-name fixture completes' || return 1
-  assert_contains "$output" 'alias=0,0 function=0 missing=1,missing' 'an fzf alias or function keeps pickers ready; a missing binary still reports missing' || return 1
+  assert_contains "$output" 'alias=0,0 function=0 zsh_alias=0 missing=1,missing' 'an fzf or zsh alias or function keeps pickers ready; a missing binary still reports missing' || return 1
   assert_contains "$output" "alias_path=$ready_bin/fzf" 'an fzf alias resolves to the executable' || return 1
   assert_contains "$output" "function_path=$ready_bin/fzf" 'an fzf function resolves to the executable' || return 1
 

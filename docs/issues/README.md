@@ -6,8 +6,8 @@ This directory tracks unresolved findings and their repair requirements. Reports
 
 | ID | Report | Priority | Phase | Status |
 | --- | --- | --- | --- | --- |
-| ZSH-084 | [the test runner fails when run from a terminal](ZSH-084-tty-dependent-test-failure.md) | P1 | 1 | Fixed |
-| ZSH-085 | [an alias or function named fzf blocks every picker](ZSH-085-fzf-alias-blocks-pickers.md) | P1 | 1 | Fixed |
+| ZSH-084 | [the test runner fails when run from a terminal](ZSH-084-tty-dependent-test-failure.md) | P1 | 1 | Reviewed |
+| ZSH-085 | [an alias or function named fzf blocks every picker](ZSH-085-fzf-alias-blocks-pickers.md) | P1 | 1 | Reviewed |
 | ZSH-086 | [the zi preview lays out ls for the terminal width](ZSH-086-zi-preview-width.md) | P2 | 2 | Open |
 | ZSH-087 | [fbr fixed-width columns overflow the list and hide commit subjects](ZSH-087-fbr-column-overflow.md) | P2 | 2 | Open |
 | ZSH-088 | [zhelp names of eight or more characters misalign the columns](ZSH-088-zhelp-column-alignment.md) | P2 | 2 | Open |

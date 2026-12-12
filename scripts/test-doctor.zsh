@@ -208,6 +208,27 @@ exit 0' >"$fakebin/fzf"
   rehash
 }
 
+# An fzf alias or function must not pass for the binary (ZSH-085).
+test_fzf_wrapper_is_not_the_binary() {
+  local fixture_home="$tmp_dir/doctor-home" fakebin="$tmp_dir/doctor-nofzf"
+  local old_path=$PATH output
+
+  command mkdir -p -- "$fixture_home/.config"
+  command ln -sfn -- "$repo_dir" "$fixture_home/.config/zsh"
+  make_fakebin "$fakebin"
+  command rm -f -- "$fakebin/fzf"
+
+  output=$(
+    alias fzf='fzf --height 40%'
+    PATH=$fakebin
+    HOME="$fixture_home" zdoctor 2>&1
+  )
+  PATH=$old_path
+  rehash
+  assert_contains "$output" 'required tool missing: fzf' 'zdoctor reports fzf missing even when an fzf alias exists' || return 1
+  assert_not_contains "$output" 'fzf version is unparseable' 'zdoctor never runs an fzf alias as the binary' || return 1
+}
+
 test_glyph_reporting() {
   local fixture_home="$tmp_dir/doctor-home" fakebin="$tmp_dir/doctor-fakebin"
   local old_path=$PATH output rc
@@ -354,6 +375,7 @@ main() {
   test_bad_install_location || return 1
   test_explicit_probes || return 1
   test_old_fzf_is_a_failure || return 1
+  test_fzf_wrapper_is_not_the_binary || return 1
   test_glyph_reporting || return 1
   test_fzf_integration_diagnostics || return 1
 }

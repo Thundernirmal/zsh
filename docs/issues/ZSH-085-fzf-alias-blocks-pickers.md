@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Open (Verified) |
+| Status | Reviewed |
 | Priority | P1: a common user customization disables every fzf workflow with a misleading diagnostic |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -69,3 +69,7 @@ zsh manual, `whence -p` and `command -v`.
 
 - 2026-12-12: report verified in review; queued for its phase (see the index).
 - 2026-12-12 (phase 1): fixed. `40-fzf.zsh` resolves fzf (lines 211, 265, 557) and the validation zsh (line 624) with `builtin whence -p`, a PATH search that ignores aliases and functions. New `test_fzf_wrapper_names` in `scripts/test-init.zsh` covers an alias, a function, and a missing binary behind an alias. Before the fix it reports `alias=1,1 function=1 missing=1,version check failed`; after, `alias=0,0 function=0 missing=1,missing`. GUIDE.md *Zoxide and fzf* notes that wrappers are ignored during resolution.
+- 2026-12-12 (phase 1 review): a subagent reviewed `3384101` in live shells with an alias, a function, and a missing binary, and found the issue fixed with no regressions. `whence -p` and `command -v` agree on stale hashes, explicit `hash` entries, relative PATH entries, and missing binaries; only aliases and functions now differ, as intended. Follow-ups in the phase 1 review commit:
+  - zdoctor (`lib/functions-system.zsh`) no longer counts an fzf alias as the binary. Before, it reported `fzf version is unparseable` instead of `required tool missing: fzf`. Covered by `test_fzf_wrapper_is_not_the_binary` in `scripts/test-doctor.zsh`.
+  - `test_fzf_wrapper_names` now also covers a `zsh` alias during integration validation (line 624). Without the fix it fails.
+  - GUIDE.md now says a wrapper's flags do not reach the pickers, and points to `ZSH_FZF_EXTRA_OPTS`.
