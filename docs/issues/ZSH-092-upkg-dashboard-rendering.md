@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Fixed |
+| Status | Reviewed |
 | Priority | P2: inconsistent rich output; results are correct |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -74,3 +74,6 @@ GUIDE.md *Nix profile manager: npkg*.
   - Verified live: `upkg --only nix` and `upkg --parallel --only nix,npm` both show the rich table and `[1 update]`.
   - New tests in `scripts/test-upkg.zsh` check that the rich bridge renders the table without `-------` or the standalone title, that the plain bridge keeps `-------`, and the `[1 update]` badge. They fail without the fix.
   - GUIDE.md documents the embedded table.
+- 2026-12-12 (phase 4 review): a subagent review of dd2b9cb and a7c2cf9 found the issue fixed with no medium or high regressions. The full suite passed with 2,848 ok in a real Rex terminal and piped. Visual checks ran in a clean shell loading the review worktree.
+  - Confirmed: rich tables in sequential and `--parallel` runs, the plain piped table, standalone `npkg outdated` unchanged, plural badges for 0, 1, 2, 10, and 11, and `_UI_FORCE_RICH` neither exported nor left set after the call.
+  - Follow-up: embedded, npkg drops its unprefixed `Checking N package(s) for changes...` line, which repeated the `Checked` row under the section heading.

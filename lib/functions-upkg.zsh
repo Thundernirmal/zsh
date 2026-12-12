@@ -1014,7 +1014,9 @@ _upkg_search_end_cell_reply() {
 
   local width=$1 text=$2 head
   _ui_truncate_end_reply "$width" "$text" '...'
-  if [[ -n ${3:-} && $REPLY != "$text" && $REPLY == *?' '?*'...' ]]; then
+  head=${REPLY%...}
+  # A cut that already ends a word keeps that word.
+  if [[ -n ${3:-} && $REPLY != "$text" && $REPLY == *?' '?*'...' && ${text[${#head}+1]} != ' ' ]]; then
     head=${${REPLY%...}% *}
     _ui_display_width "$head"
     (( REPLY * 2 >= width )) && REPLY="${head}..." || _ui_truncate_end_reply "$width" "$text" '...'

@@ -2228,6 +2228,7 @@ test_ff_skips_git_directory() (
   : > "$fixture/.git/needle-object"
   : > "$fixture/src/needle.txt"
   : > "$fixture/.needle-hidden"
+  : > "$fixture/src/.git"
   command ln -sf -- "${commands[find]}" "$find_only/find"
   builtin cd -- "$fixture" || return 1
 
@@ -2237,6 +2238,8 @@ test_ff_skips_git_directory() (
   assert_contains "$output" './.needle-hidden' 'ff find fallback still finds hidden files outside .git' || return 1
   output=$(PATH=$find_only ff --no-ignore needle 2>/dev/null)
   assert_contains "$output" './.git/needle-object' 'ff --no-ignore includes .git with find' || return 1
+  output=$(PATH=$find_only ff git src)
+  assert_contains "$output" 'src/.git' 'ff find fallback still lists a .git file, as in a worktree' || return 1
   output=$(PATH=$find_only ff needle .git)
   assert_contains "$output" '.git/needle-object' 'ff searches inside .git when it is the requested path' || return 1
 
@@ -2244,6 +2247,8 @@ test_ff_skips_git_directory() (
     output=$(ff needle)
     assert_not_contains "$output" '.git/' 'ff with fd skips .git by default' || return 1
     assert_contains "$output" '.needle-hidden' 'ff with fd still finds hidden files outside .git' || return 1
+    output=$(ff git src)
+    assert_contains "$output" 'src/.git' 'ff with fd still lists a .git file, as in a worktree' || return 1
     output=$(ff --no-ignore needle)
     assert_contains "$output" '.git/needle-object' 'ff --no-ignore includes .git with fd' || return 1
   fi

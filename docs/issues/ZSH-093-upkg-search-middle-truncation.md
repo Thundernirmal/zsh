@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Fixed |
+| Status | Reviewed |
 | Priority | P2: readability of search results |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -83,3 +83,7 @@ GUIDE.md *Package manager: upkg*, search paragraph.
   - GUIDE.md documents the truncation rules.
   - `scripts/test-upkg-pty.py` pins the rich rows to a frozen captured-helper formatter, byte for byte. That reference now follows the new widths and end-cut rules. The new helper drops trailing newlines as `_upkg_search_cell_reply` does, so a version that ends in a newline renders as before.
   - Full suite in a real Rex terminal: exit 0, 2,848 ok, no failures.
+- 2026-12-12 (phase 4 review): a subagent review of dd2b9cb and a7c2cf9 found the issue fixed with no medium or high regressions. The full suite passed with 2,848 ok in a real Rex terminal and piped. Visual checks ran in a clean shell loading the review worktree.
+  - Confirmed: at 113 columns, whole date versions and end cuts on word boundaries; at 80 columns, end cuts within the 16-cell version column; untruncated piped output; fbr's two-argument `_ui_truncate_end_reply` call unaffected.
+  - Follow-up: a cut that already ends a word now keeps that word (`aaaaaa bb...`, not `aaaaaa...`); a new assertion covers it.
+  - Accepted: the PTY oracle reuses the end-cut helper for versions and descriptions, so the independent behaviour checks are the assertions in `scripts/test-upkg.zsh`.

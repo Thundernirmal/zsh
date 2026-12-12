@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Fixed |
+| Status | Reviewed |
 | Priority | P2: noisy results; no data risk |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -76,3 +76,7 @@ fd manual, `--hidden` and `--exclude`.
   - Verified in this repository: `ff fzf` lists `./40-fzf.zsh` first, with no `.git` path, using both fd and a find-only PATH. `ff --no-ignore fzf` includes the two `.git/logs` paths again.
   - New `test_ff_skips_git_directory` in `scripts/test-functions.zsh` covers both backends: the default, hidden files outside `.git`, `--no-ignore`, and `.git` as the search path. It fails without the fix.
   - `ff --help`, GUIDE.md (the `ff` paragraph and Gotcha 5), and the `ff --no-ignore` tip are updated. The combined tip was over 80 characters, so the `ft` part is now its own tip.
+- 2026-12-12 (phase 4 review): a subagent review of dd2b9cb and a7c2cf9 found the issue fixed with no medium or high regressions. The full suite passed with 2,848 ok in a real Rex terminal and piped. Visual checks ran in a clean shell loading the review worktree.
+  - Confirmed: fd and find-only backends, `--no-ignore`, `.git` as the search path, leading-dash paths, `--no-hidden`, and `ff --pick` with no `.git` rows.
+  - Follow-up: fd now uses `--exclude .git/`, so like find it skips only `.git` directories and still lists a `.git` file (worktrees, submodules); tests cover both backends. The find note for `--no-ignore` now says it stops skipping `.git` directories.
+  - Accepted: a find-fallback search root containing glob characters is matched as a pattern by `-path`, as the existing hidden-root branch already did.

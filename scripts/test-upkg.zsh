@@ -1685,9 +1685,12 @@ esac
   )
   assert_contains "$search_rows_out" '0-unstable-2026-10-05' 'a date-style Nix version fits whole at 113 columns' || return 1
   assert_contains "$search_rows_out" '2024.08.24-unstable...' 'an overlong version keeps its start' || return 1
-  assert_contains "$search_rows_out" 'Quickly search through all text...' 'a description is cut at its end on a word boundary' || return 1
+  assert_contains "$search_rows_out" 'Quickly search through all text files...' 'a description is cut at its end on a word boundary' || return 1
   assert_not_contains "$search_rows_out" '...t files' 'a description is never cut in the middle' || return 1
   assert_contains "$search_rows_out" '...averylongname' 'package names keep their distinguishing suffix' || return 1
+  local REPLY
+  _upkg_search_end_cell_reply 12 'aaaaaa bb ccccc' words
+  assert_equals "$REPLY" 'aaaaaa bb...' 'a cut that already ends a word keeps that word' || return 1
 
   output=$(run_upkg_rich plan --only=brew)
   cmd_status=$?

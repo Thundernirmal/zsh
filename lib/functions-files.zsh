@@ -512,7 +512,8 @@ ff() {
     (( follow )) && fd_args+=(--follow)
     fd_args+=(--glob --ignore-case)
     # --hidden would otherwise walk Git's internals (ZSH-091).
-    (( no_ignore )) || fd_args+=(--exclude .git)
+    # The trailing slash limits it to directories, as the find fallback does.
+    (( no_ignore )) || fd_args+=(--exclude .git/)
     # fd drops its colour when piped, so ask for it when we own a terminal.
     (( ! pick )) && [[ -t 1 && -z ${NO_COLOR:-} ]] && fd_args+=(--color=always)
     fd_args+=(-- "*$pattern*" "$search_root")
@@ -526,7 +527,7 @@ ff() {
     find_args=()
     (( follow )) && find_args+=(-L)
     find_args+=("$search_root")
-    (( no_ignore )) && print -u2 -r -- 'ff: find fallback has no ignore-file filtering; --no-ignore only adds .git directories'
+    (( no_ignore )) && print -u2 -r -- 'ff: find fallback has no ignore-file filtering; --no-ignore only stops skipping .git directories'
     if (( hidden )) && (( no_ignore )); then
       find_args+=(-iname "*$pattern*")
     elif (( hidden )); then

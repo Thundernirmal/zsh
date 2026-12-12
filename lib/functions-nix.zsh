@@ -778,7 +778,8 @@
       return 0
     fi
 
-    echo "Checking $pkg_count package(s) for changes..."
+    # upkg's Nix section shows its own progress and a Checked row instead.
+    [[ -n ${_NPKG_OUTDATED_EMBEDDED:-} ]] || echo "Checking $pkg_count package(s) for changes..."
 
     tmp_dir=$(command mktemp -d "${TMPDIR:-/tmp}/npkg-outdated.XXXXXX") || {
       print -u2 -r -- 'npkg: failed to create temporary storage for outdated'
