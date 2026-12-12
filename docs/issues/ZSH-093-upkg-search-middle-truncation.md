@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Open (Verified) |
+| Status | Fixed |
 | Priority | P2: readability of search results |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -72,3 +72,14 @@ GUIDE.md *Package manager: upkg*, search paragraph.
 ## Work log
 
 - 2026-12-12: report verified in review; queued for its phase (see the index).
+- 2026-12-12 (phase 4): fixed in `lib/functions-upkg.zsh`.
+  - Package names keep middle truncation, which preserves their distinguishing suffix.
+  - Versions and descriptions use the new `_upkg_search_end_cell_reply`. It is built on `_ui_truncate_end_reply`, which now accepts an explicit marker so the table keeps its `...` contract in both glyph tiers. Descriptions back up to a word boundary when that keeps at least half the cell.
+  - Version columns are 24, 22, and 16 cells at 130, 100, and 80 columns (were 18, 16, and 14); name columns are 36, 28, and 22.
+  - `0-unstable-2026-10-05` fits whole from 100 columns, and an overlong version keeps its start (`2024.08.24-unstable...`).
+  - Plain output is unchanged: space-padded and untruncated.
+  - Verified live: `upkg search ripgrep --only nix` at 113 columns.
+  - New assertions in `scripts/test-upkg.zsh` cover the two reported rows and name suffix preservation; they fail without the fix. `scripts/test-ui-pty.py` (CJK and `...` marker checks) passes.
+  - GUIDE.md documents the truncation rules.
+  - `scripts/test-upkg-pty.py` pins the rich rows to a frozen captured-helper formatter, byte for byte. That reference now follows the new widths and end-cut rules. The new helper drops trailing newlines as `_upkg_search_cell_reply` does, so a version that ends in a newline renders as before.
+  - Full suite in a real Rex terminal: exit 0, 2,848 ok, no failures.

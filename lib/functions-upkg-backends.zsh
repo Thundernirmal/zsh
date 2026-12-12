@@ -840,7 +840,16 @@ _upkg_run_outdated_nix() {
   # Invoke in this process: result globals survive, streams stay independent.
   {
     _upkg_search_progress nix '' Checking
-    npkg outdated >"$capture_dir/stdout" 2>"$capture_dir/stderr"
+    if [[ -n ${_UPKG_THEME_MODE:-} ]]; then
+      # upkg chose rich output before any capture, so npkg renders its rich
+      # table here too, sequentially and in a --parallel worker (ZSH-092).
+      () {
+        local _UI_FORCE_RICH=1 _NPKG_OUTDATED_EMBEDDED=1
+        npkg outdated
+      } >"$capture_dir/stdout" 2>"$capture_dir/stderr"
+    else
+      npkg outdated >"$capture_dir/stdout" 2>"$capture_dir/stderr"
+    fi
     rc=$?
     _upkg_search_progress_clear
     output=$(<"$capture_dir/stdout")

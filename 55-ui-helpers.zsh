@@ -55,7 +55,10 @@ _ui_is_rich_terminal() {
 
   local REPLY
 
-  [[ -t 1 ]] || return 1
+  # A caller that already chose rich output for the terminal and captures a
+  # helper's stdout (upkg's Nix section) sets a local _UI_FORCE_RICH=1, which
+  # stands in only for the TTY check.
+  [[ -t 1 || -n ${_UI_FORCE_RICH:-} ]] || return 1
   [[ -n ${TERM:-} ]] || return 1
   [[ ${TERM} != dumb ]] || return 1
   [[ -z ${NO_COLOR:-} ]] || return 1
@@ -470,9 +473,9 @@ _ui_truncate() {
   print -r -- "$REPLY"
 }
 
-# Usage: _ui_truncate_end_reply <width> <text>
-# Keeps the start of TEXT within WIDTH cells and ends a cut with the marker
-# ('…', or '...' in ASCII mode). Prose reads from the start, unlike paths, so
+# Usage: _ui_truncate_end_reply <width> <text> [marker]
+# Keeps the start of TEXT within WIDTH cells and ends a cut with MARKER (an
+# ASCII string), or by default '…' ('...' in ASCII mode). Prose reads from the start, unlike paths, so
 # the cut never lands in the middle. Fitting text is returned unchanged;
 # trailing spaces before the marker are dropped.
 _ui_truncate_end_reply() {
@@ -482,6 +485,7 @@ _ui_truncate_end_reply() {
   local width=$1 text=$2 marker='…' char prefix=''
   local non_ascii_pattern='*[^ -~]*'
   integer marker_width=1 limit prefix_width=0 index code char_width
+  integer fixed_marker=$(( $# > 2 ))
 
   (( width > 0 )) || {
     REPLY=''
@@ -493,7 +497,10 @@ _ui_truncate_end_reply() {
     return 0
   fi
 
-  if _ui_ascii_mode; then
+  if (( fixed_marker )); then
+    marker=$3
+    marker_width=${#marker}
+  elif _ui_ascii_mode; then
     marker='...'
     marker_width=3
   fi

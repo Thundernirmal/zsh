@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Open (Verified) |
+| Status | Fixed |
 | Priority | P2: noisy results; no data risk |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -72,3 +72,7 @@ fd manual, `--hidden` and `--exclude`.
 ## Work log
 
 - 2026-12-12: report verified in review; queued for its phase (see the index).
+- 2026-12-12 (phase 4): fixed in `lib/functions-files.zsh`. With fd/fdfind, `ff` passes `--exclude .git` unless `--no-ignore` is given. The find fallback with hidden entries prunes `-name .git -type d` except the requested root, so `ff HEAD .git` still searches inside it. `--no-ignore` brings `.git` back on both backends, and its find-fallback note now says so. Hidden files outside `.git` are still found. Relative-path rules and leading-dash protection are unchanged.
+  - Verified in this repository: `ff fzf` lists `./40-fzf.zsh` first, with no `.git` path, using both fd and a find-only PATH. `ff --no-ignore fzf` includes the two `.git/logs` paths again.
+  - New `test_ff_skips_git_directory` in `scripts/test-functions.zsh` covers both backends: the default, hidden files outside `.git`, `--no-ignore`, and `.git` as the search path. It fails without the fix.
+  - `ff --help`, GUIDE.md (the `ff` paragraph and Gotcha 5), and the `ff --no-ignore` tip are updated. The combined tip was over 80 characters, so the `ft` part is now its own tip.

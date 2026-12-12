@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Open (Verified) |
+| Status | Fixed |
 | Priority | P2: completion noise; the commands reject or skip such managers later |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -65,3 +65,9 @@ Extend `scripts/test-completions.zsh` with PATH-stubbed managers, then run `zsh 
 ## Work log
 
 - 2026-12-12: report verified in review; queued for its phase (see the index).
+- 2026-12-12 (phase 4): fixed. The new `_zsh_upkg_detect_reply` in `lib/upkg-registry.zsh` is the single presence-only detector, returning `id:active` or `id:alternate` in upkg's order using only `command -v`. `_upkg_detect_managers` builds its arrays from it.
+  - Completion (`_zsh_upkg_managers` in `66-compdefs.zsh`) offers only detected managers, described as `active` or `available via --only`. When nothing is detected it shows `no supported package managers detected`.
+  - Completion still loads neither the upkg domain nor the clock and runs no manager executable; the existing drift test passes.
+  - Verified live: `upkg --only <Tab>` on this host offers `flatpak npm nix dnf -- active`.
+  - `scripts/test-completions.zsh` now uses a fake PATH with paru, pacman, dnf, and npm, and an empty PATH; it fails without the fix.
+  - GUIDE.md *Completion* is updated.

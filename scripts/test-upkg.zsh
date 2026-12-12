@@ -1672,6 +1672,23 @@ esac
   assert_status "$cmd_status" 0 'search succeeds in forced rich mode' || return 1
   assert_contains "$output" 'Package Search  ripgrep' 'search reaches the rich search dashboard' || return 1
 
+  # ZSH-093: versions and descriptions lose their end, never their middle.
+  local search_rows_out
+  search_rows_out=$(
+    functions[_ui_plain_mode]='return 1'
+    functions[_ui_term_width_reply]='REPLY=113'
+    _UPKG_THEME_MODE=1
+    _upkg_format_search_rows \
+      $'nix\tbat-extras.batgrep\t2024.08.24-unstable-2025-02-22\tQuickly search through all text files using ripgrep' \
+      $'nix\tyaziPlugins.yafg\t0-unstable-2026-10-05\tFuzzy find and grep plugin for Yazi using ripgrep and fzf search' \
+      $'nix\tlegacyPackages.x86_64-linux.python3Packages.averylongname\t1.0\tshort'
+  )
+  assert_contains "$search_rows_out" '0-unstable-2026-10-05' 'a date-style Nix version fits whole at 113 columns' || return 1
+  assert_contains "$search_rows_out" '2024.08.24-unstable...' 'an overlong version keeps its start' || return 1
+  assert_contains "$search_rows_out" 'Quickly search through all text...' 'a description is cut at its end on a word boundary' || return 1
+  assert_not_contains "$search_rows_out" '...t files' 'a description is never cut in the middle' || return 1
+  assert_contains "$search_rows_out" '...averylongname' 'package names keep their distinguishing suffix' || return 1
+
   output=$(run_upkg_rich plan --only=brew)
   cmd_status=$?
   assert_status "$cmd_status" 0 'plan succeeds in forced rich mode' || return 1
@@ -2460,6 +2477,35 @@ esac
     cmd_status=$?
     assert_status "$cmd_status" 0 'upkg plan accepts a complete changed Nix report' || return 1
     assert_contains "$output" 'nix: updates available' 'upkg plan preserves changed Nix state' || return 1
+    # ZSH-092: a rich upkg keeps npkg's rich table although it captures stdout.
+    output=$(
+      unset NO_COLOR
+      TERM=xterm-256color LC_ALL=C.UTF-8 COLUMNS=120
+      source "$repo_dir/55-ui-helpers.zsh"
+      functions[_upkg_print_section]=':'
+      functions[_upkg_search_progress]=':'
+      functions[_upkg_search_progress_clear]=':'
+      _UPKG_THEME_MODE=1
+      _upkg_run_outdated_nix
+    )
+    assert_contains "$output" 'change available' 'rich upkg shows the Nix status badges' || return 1
+    assert_contains "$output" 'Checked' 'rich upkg labels the embedded Nix table' || return 1
+    assert_not_contains "$output" '-------' 'rich upkg does not fall back to the plain Nix table' || return 1
+    assert_not_contains "$output" 'Nix Package Drift' 'the embedded Nix table drops its standalone title' || return 1
+    output=$(
+      unset NO_COLOR
+      TERM=xterm-256color LC_ALL=C.UTF-8 COLUMNS=120
+      source "$repo_dir/55-ui-helpers.zsh"
+      functions[_upkg_print_section]=':'
+      functions[_upkg_search_progress]=':'
+      functions[_upkg_search_progress_clear]=':'
+      _UPKG_THEME_MODE=''
+      _upkg_run_outdated_nix
+    )
+    assert_contains "$output" '-------' 'plain upkg keeps the plain Nix table' || return 1
+    output=$(run_upkg_rich_with_managers 'nix' outdated --only=nix)
+    assert_contains "$output" '[1 update]' 'the summary badge uses the singular for one update' || return 1
+    assert_not_contains "$output" '1 updates' 'the summary badge never reads 1 updates' || return 1
 
     set_npkg_fixture \
       '{"elements":{"current":{"active":true,"originalUrl":"nixpkgs","url":"github:NixOS/nixpkgs/locked-current","attrPath":"packages.test.current","storePaths":["/nix/store/current"],"outputs":null},"changed":{"active":true,"originalUrl":"nixpkgs","url":"github:NixOS/nixpkgs/locked-changed","attrPath":"packages.test.changed","storePaths":["/nix/store/changed-old"],"outputs":null},"broken":{"active":true,"originalUrl":"nixpkgs","url":"github:NixOS/nixpkgs/locked-broken","attrPath":"packages.test.broken","storePaths":["/nix/store/broken"],"outputs":null}}}' \

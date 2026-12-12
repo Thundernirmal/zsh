@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Open (Verified) |
+| Status | Fixed |
 | Priority | P2: inconsistent rich output; results are correct |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -65,3 +65,12 @@ GUIDE.md *Nix profile manager: npkg*.
 ## Work log
 
 - 2026-12-12: report verified in review; queued for its phase (see the index).
+- 2026-12-12 (phase 4): fixed.
+  - `_ui_is_rich_terminal` accepts a dynamically scoped `_UI_FORCE_RICH` in place of the TTY check only; TERM, NO_COLOR, UTF-8, and width checks still apply.
+  - When upkg itself is rich (`_UPKG_THEME_MODE`), `_upkg_run_outdated_nix` runs `npkg outdated` in an anonymous function with local `_UI_FORCE_RICH=1 _NPKG_OUTDATED_EMBEDDED=1`. Its stdout and stderr captures and result globals are unchanged.
+  - Embedded, npkg replaces its standalone title and `Command` row with a `Checked: N package(s)` row under upkg's Nix section heading.
+  - The summary badges pluralize: `1 update`/`N updates` and `1 match`/`N matches`.
+  - Plain and piped upkg keep the plain table. `change available` semantics are unchanged.
+  - Verified live: `upkg --only nix` and `upkg --parallel --only nix,npm` both show the rich table and `[1 update]`.
+  - New tests in `scripts/test-upkg.zsh` check that the rich bridge renders the table without `-------` or the standalone title, that the plain bridge keeps `-------`, and the `[1 update]` badge. They fail without the fix.
+  - GUIDE.md documents the embedded table.

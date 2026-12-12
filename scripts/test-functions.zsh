@@ -2221,6 +2221,34 @@ FIXTURE' > "$fakebin/ss"
   assert_equals "$output" $'/first\n/second\n\n/first' 'plain path is unchanged' || return 1
 )
 
+# ZSH-091: ff skips .git directories by default on every backend.
+test_ff_skips_git_directory() (
+  local fixture="$tmp_dir/ff-git" find_only="$tmp_dir/ff-git-find-only" output
+  command mkdir -p -- "$fixture/.git/refs/needle-ref" "$fixture/src" "$find_only" || return 1
+  : > "$fixture/.git/needle-object"
+  : > "$fixture/src/needle.txt"
+  : > "$fixture/.needle-hidden"
+  command ln -sf -- "${commands[find]}" "$find_only/find"
+  builtin cd -- "$fixture" || return 1
+
+  output=$(PATH=$find_only ff needle)
+  assert_not_contains "$output" '.git/' 'ff find fallback skips .git by default' || return 1
+  assert_contains "$output" './src/needle.txt' 'ff find fallback still finds ordinary matches' || return 1
+  assert_contains "$output" './.needle-hidden' 'ff find fallback still finds hidden files outside .git' || return 1
+  output=$(PATH=$find_only ff --no-ignore needle 2>/dev/null)
+  assert_contains "$output" './.git/needle-object' 'ff --no-ignore includes .git with find' || return 1
+  output=$(PATH=$find_only ff needle .git)
+  assert_contains "$output" '.git/needle-object' 'ff searches inside .git when it is the requested path' || return 1
+
+  if command -v fd >/dev/null 2>&1 || command -v fdfind >/dev/null 2>&1; then
+    output=$(ff needle)
+    assert_not_contains "$output" '.git/' 'ff with fd skips .git by default' || return 1
+    assert_contains "$output" '.needle-hidden' 'ff with fd still finds hidden files outside .git' || return 1
+    output=$(ff --no-ignore needle)
+    assert_contains "$output" '.git/needle-object' 'ff --no-ignore includes .git with fd' || return 1
+  fi
+)
+
 test_ff_keeps_paths_as_typed() (
   local fixture="$tmp_dir/ff-fixture" find_only="$tmp_dir/ff-find-only" output
 
@@ -2466,6 +2494,7 @@ main() {
   test_ports_order_and_filter || return 1
   test_ports_and_path_duplicates || return 1
   test_ff_keeps_paths_as_typed || return 1
+  test_ff_skips_git_directory || return 1
   test_bigfiles_ranks_outside_the_shell || return 1
   test_usage_bars_and_relative_paths || return 1
   test_dusage_ignores_a_global_scan_limit || return 1

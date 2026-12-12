@@ -145,7 +145,10 @@ render c-locale
 """
 
 # Frozen pre-conversion formatter: every rich cell used a captured helper.
+# ZSH-093 moved versions and descriptions to end truncation and widened the
+# version column; the reference follows those rules through captured helpers.
 LEGACY_SEARCH_FORMAT = r"""_upkg_search_trim() { local REPLY; _upkg_search_trim_reply "$1"; print -r -- "$REPLY"; }
+_upkg_search_end_cut() { local REPLY; _upkg_search_end_cell_reply "$@"; print -r -- "$REPLY"; }
 _upkg_format_search_rows() {
   emulate -L zsh
 
@@ -194,15 +197,15 @@ _upkg_format_search_rows() {
     if (( width >= 130 )); then
       manager_width=10
       name_width=36
-      version_width=18
+      version_width=24
     elif (( width >= 100 )); then
       manager_width=9
-      name_width=30
-      version_width=16
+      name_width=28
+      version_width=22
     elif (( width >= 80 )); then
       manager_width=8
-      name_width=24
-      version_width=14
+      name_width=22
+      version_width=16
     else
       manager_width=7
       name_width=18
@@ -230,12 +233,12 @@ _upkg_format_search_rows() {
       _ui_reset
       print -nr -- ' '
       _ui_color info
-      _ui_pad left "$version_width" "$(_ui_truncate "$version_width" "$version")"
+      _ui_pad left "$version_width" "$(_upkg_search_end_cut "$version_width" "$version")"
       _ui_reset
       if [ -n "$description" ]; then
         print -nr -- ' '
         _ui_color muted
-        print -nr -- "$(_ui_truncate "$desc_width" "$description")"
+        print -nr -- "$(_upkg_search_end_cut "$desc_width" "$description" words)"
         _ui_reset
       fi
       print ''

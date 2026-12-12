@@ -303,7 +303,7 @@ _ff_usage() {
   print 'Usage: ff [--pick] [--hidden|--no-hidden] [--no-ignore] [--follow|--no-follow] <pattern> [path]'
   print 'Find names case-insensitively; hidden entries and symlink following are enabled by default.'
   print -r -- 'Returns 1 when nothing matched. --pick chooses a match in fzf and opens it in $VISUAL or $EDITOR.'
-  print -r -- '--no-ignore includes entries ignored by fd; find fallback has no ignore-file filtering.'
+  print -r -- '.git directories are skipped; --no-ignore includes them and, with fd, ignored entries too.'
 }
 
 # Shared by ff --pick and ft --pick. Both need a ready fzf and a terminal.
@@ -511,6 +511,8 @@ ff() {
     (( no_ignore )) && fd_args+=(--no-ignore)
     (( follow )) && fd_args+=(--follow)
     fd_args+=(--glob --ignore-case)
+    # --hidden would otherwise walk Git's internals (ZSH-091).
+    (( no_ignore )) || fd_args+=(--exclude .git)
     # fd drops its colour when piped, so ask for it when we own a terminal.
     (( ! pick )) && [[ -t 1 && -z ${NO_COLOR:-} ]] && fd_args+=(--color=always)
     fd_args+=(-- "*$pattern*" "$search_root")
@@ -524,9 +526,13 @@ ff() {
     find_args=()
     (( follow )) && find_args+=(-L)
     find_args+=("$search_root")
-    (( no_ignore )) && print -u2 -r -- 'ff: find fallback has no ignore-file filtering; --no-ignore is already in effect'
-    if (( hidden )); then
+    (( no_ignore )) && print -u2 -r -- 'ff: find fallback has no ignore-file filtering; --no-ignore only adds .git directories'
+    if (( hidden )) && (( no_ignore )); then
       find_args+=(-iname "*$pattern*")
+    elif (( hidden )); then
+      # Skip Git's internals as the fd path does (ZSH-091), but never the
+      # requested root itself.
+      find_args+=( \( -name .git -type d ! -path "$search_root" -prune \) -o \( -iname "*$pattern*" -print \) )
     else
       # The fallback has no hidden-file switch, so explicitly prune hidden
       # directories and exclude hidden files while retaining the requested root.
