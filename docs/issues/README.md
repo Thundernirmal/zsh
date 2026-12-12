@@ -23,8 +23,8 @@ This directory tracks unresolved findings and their repair requirements. Reports
 | ZSH-098 | [ports and path repeat identical entries without grouping or marking](ZSH-098-ports-path-duplicates.md) | P2 | 3 | Approved |
 | ZSH-099 | [nested shells pile up copies of the managed fzf options](ZSH-099-nested-shells-accumulate-fzf-options.md) | P2 | 3 | Approved |
 | ZSH-100 | [fbr repeats branch and subject after Ctrl-P](ZSH-100-fbr-preview-toggle.md) | P2 | 2 | Fixed |
-| ZSH-101 | [scripts/test-theme.zsh fails in a real configured terminal](ZSH-101-test-theme-terminal-and-marker-isolation.md) | P1 | 5 | Fixed |
-| ZSH-102 | [rich ports evaluates process names in Zsh arithmetic context](ZSH-102-ports-arithmetic-subscript-injection.md) | P1 | 5 | Fixed |
+| ZSH-101 | [scripts/test-theme.zsh fails in a real configured terminal](ZSH-101-test-theme-terminal-and-marker-isolation.md) | P1 | 5 | Reviewed |
+| ZSH-102 | [rich ports evaluates process names in Zsh arithmetic context](ZSH-102-ports-arithmetic-subscript-injection.md) | P1 | 5 | Reviewed |
 
 ZSH-084 through ZSH-098 come from the 2026-12-12 real-terminal review of `df878a6`. That review also checked, and did not file, three behaviors that are documented as intended: Nix `change available` rows with identical display versions (GUIDE.md *Nix profile manager: npkg*), DNF search rows without descriptions (GUIDE.md *Package manager: upkg*), and GNU-only userland flags (README *Requirements*). Completed findings are retained in Git history.
 

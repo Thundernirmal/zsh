@@ -2220,7 +2220,8 @@ udp   UNCONN 0      0      127.0.0.1:9999     0.0.0.0:*         users:(("foo]bar
 udp   UNCONN 0      0      127.0.0.1:9999     0.0.0.0:*         users:(("foo]bar",pid=3,fd=3))
 udp   UNCONN 0      0      127.0.0.1:9998     0.0.0.0:*         users:(("a[1+1]",pid=4,fd=3))
 udp   UNCONN 0      0      127.0.0.1:9998     0.0.0.0:*         users:(("a[1+1]",pid=4,fd=3))
-FIXTURE' > "$hostile_bin/ss"
+FIXTURE
+printf '"'"'udp   UNCONN 0      0      127.0.0.1:9997     0.0.0.0:*         users:(("x",pid=\033]0;PWN\007)",pid=5,fd=3))\n'"'"'' > "$hostile_bin/ss"
   command chmod +x -- "$hostile_bin/ss"
   output=$(PATH="$hostile_bin:$PATH" ports 2>"$tmp_dir/ports-errors")
   errors=$(<"$tmp_dir/ports-errors")
@@ -2228,7 +2229,9 @@ FIXTURE' > "$hostile_bin/ss"
   [[ ! -e $marker_file ]]
   assert_status "$?" 0 'rich ports never runs code from a process name' || return 1
   assert_equals "$errors" '' 'rich ports reports no math errors for bracketed process names' || return 1
-  assert_contains "$output" 'Sockets: 6 (4 distinct; repeats shown as ' 'rich ports counts hostile rows like any other' || return 1
+  assert_contains "$output" 'Sockets: 7 (5 distinct; repeats shown as ' 'rich ports counts hostile rows like any other' || return 1
+  [[ $output != *$'\e]'* && $output != *$'\a'* ]]
+  assert_status "$?" 0 'rich ports prints no raw terminal escape from a steered pid field' || return 1
   out_lines=( "${(@f)output}" )
   matches=( "${(@M)out_lines:#*foo\]bar*}" )
   [[ ${#matches} == 1 && ${matches[1]} == *(×|x)2 ]]

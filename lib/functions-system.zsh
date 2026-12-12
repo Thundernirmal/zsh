@@ -543,8 +543,14 @@ ports() {
     process=${line%%${row_delim}*}
     pid=${line#*${row_delim}}
     [[ $process == - ]] && missing_owner=1
-    _ui_safe_text_reply "$process"
-    process=$REPLY
+    # Every field comes from ss text a process name can steer, so each is
+    # made safe before it reaches the terminal (ZSH-102 review).
+    _ui_safe_text_reply "$process"; process=$REPLY
+    _ui_safe_text_reply "$pid"; pid=$REPLY
+    _ui_safe_text_reply "$address"; address=$REPLY
+    _ui_safe_text_reply "$port"; port=$REPLY
+    _ui_safe_text_reply "$netid"; netid=$REPLY
+    _ui_safe_text_reply "$state"; state=$REPLY
     case $state in
       LISTEN|UNCONN) c_state=$c_success ;;
       *) c_state=$c_warning ;;

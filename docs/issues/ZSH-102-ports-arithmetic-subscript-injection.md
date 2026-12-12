@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Fixed |
+| Status | Reviewed |
 | Priority | P1: command injection from listening process names and runtime errors / broken deduplication on bracket characters |
 | Audit date | 2026-12-12 |
 | Audited baseline | `83f79f4` on `docs/terminal-review-issues` (PR #54) |
@@ -92,3 +92,7 @@ Add hostile-process-name cases (`$(...)`, backticks, unbalanced `[` and `]`) to 
   - Reproduced first in a new Rex session (`pr54-regressions`) with a fake `ss`: `PWNED_FROM_PORTS` and `BACKTICK_RAN` printed, and `ports:173: bad math expression` appeared twice. After the fix, nothing runs, stderr is empty, and the `foo]bar` rows collapse to `×2`.
   - `test_ports_and_path_duplicates` now includes process names with `$(touch …)`, backticks, an unbalanced `]`, and `a[1+1]`. It checks that the marker file is never created, stderr is empty, `Sockets: 6 (4 distinct …)` is reported, and both bracketed names collapse with `×2`; it fails without the fix. A separate fake `ss` keeps the plain-output assertions intact.
   - `zsh scripts/run-tests.zsh` exits 0 with 2,856 ok in the configured 113-column terminal.
+- 2026-12-12 (phase 5 review): a subagent review of 593c2bf in its own new Rex session found the issue fixed with no regressions. Full suite exit 0 in the configured shell at 113 and 80 columns with stdout on the terminal, and piped.
+  - Confirmed: 30 hostile names on duplicated rows (`$(…)`, backticks, `${(e)x}`, `$((1/0))`, `a[$(…)]`, `e[(e)$(…)]`, brackets, quotes, `%F{red}`, `1+1`, `x=5`, a 300-character name, emoji, ESC, and tab) executed nothing, printed no stderr, and each collapsed to `×2`. The parent code run through the same harness executed four payloads. The `ports` filter, `path`, and the truncation helpers are safe, and no other arithmetic subscript in the repository takes external data.
+  - Follow-up: the reviewer showed that an older gap let a 14-byte process name steer the awk parser and put a raw OSC escape into the unsanitized pid field. Rich `ports` now passes every displayed field (netid, state, address, port, process, pid) through `_ui_safe_text_reply`. A new assertion with a `pid=\033]0;PWN\007` name checks that no raw escape reaches the output; it fails without the change.
+  - Accepted (pre-existing): a process literally named `-`, or a name containing `"` that falls back to the raw `users:((…))` text, can show the root hint or `pid=-` even when the owner is known.

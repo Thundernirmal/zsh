@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Fixed |
+| Status | Reviewed |
 | Priority | P1: the required verification runner `zsh scripts/run-tests.zsh` fails locally in a normal configured terminal and stops every later suite |
 | Audit date | 2026-12-12 |
 | Audited baseline | `83f79f4` on `docs/terminal-review-issues` (PR #54) |
@@ -108,3 +108,5 @@ Run `zsh scripts/test-theme.zsh` and `zsh scripts/run-tests.zsh` directly inside
   - `test_picker_width_fitting` runs its width cases under `local -h COLUMNS`, a hidden-special local that zsh does not refresh from `TIOCGWINSZ`. `COLUMNS=0` therefore still exercises the 80-column fallback (`71`) with a terminal attached; verified in a real terminal at 113 columns, where the special `COLUMNS=0` reads back as 113.
   - Reproduced both cases first in a new Rex session (`pr54-regressions`), in a configured shell with all eight markers exported: `actual: 51 …` at 113 columns and `mark=old-mark,1` at 80 columns.
   - After the fix, `zsh scripts/test-theme.zsh` passes at 113 and 80 columns in that configured shell and piped. `zsh scripts/run-tests.zsh` exits 0 with 2,856 ok at 113 columns, both with stdout on the terminal and through `tee`.
+- 2026-12-12 (phase 5 review): a subagent review of 593c2bf in its own new Rex session found the issue fixed with no regressions. Full suite exit 0 in the configured shell at 113 and 80 columns with stdout on the terminal, and piped.
+  - Confirmed: the hidden local is `scalar-local-hide` and the width helper sees `0` through dynamic scope; `test-theme` passes at 64, 80, 113, and 200 columns with markers exported and in a clean 113-column PTY; no other suite depends on the caller's markers or width. Accepted: the unset-`COLUMNS` case is not asserted separately; it takes the same code path as `0`.
