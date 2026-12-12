@@ -196,6 +196,56 @@ _zsh_theme_glyph() {
   esac
 }
 
+# Managed fzf variables are exported, so nested shells inherit them (ZSH-099).
+# Each export records where the user's own part sits, so a child recovers only
+# that part instead of re-capturing the whole managed value as user options.
+# The marker _ZSH_FZF_MARK_<NAME> holds "<total> <start> <length> <head>",
+# a unit separator, and <tail>: the value's length, the user part's offset and
+# length, and its first and last 16 characters as a guard against overwrites.
+
+# Usage: _zsh_theme_fzf_export_layered <name> <managed> <user> [suffix...]
+# Exports NAME as MANAGED, then USER, then each non-empty SUFFIX, separated
+# by spaces, and records the marker.
+_zsh_theme_fzf_export_layered() {
+  emulate -L zsh
+
+  local name=$1 value=$2 user=$3 suffix
+  integer start
+  shift 3
+  [[ -n $user ]] && value+=' '
+  start=${#value}
+  value+=$user
+  for suffix in "$@"; do
+    [[ -n $suffix ]] && value+=" $suffix"
+  done
+  typeset -gx -- "$name=$value"
+  typeset -gx -- "_ZSH_FZF_MARK_${name}=${#value} ${start} ${#user} ${value[1,16]}"$'\x1f'"${value[-16,-1]}"
+}
+
+# Usage: _zsh_theme_fzf_user_opts_reply <name>
+# REPLY is the user's part of NAME. A value this configuration exported, and
+# that still matches its marker, yields the recorded user part plus anything
+# appended since; any other value is taken whole, as before.
+_zsh_theme_fzf_user_opts_reply() {
+  emulate -L zsh
+
+  local value=${(P)1-} marker_name="_ZSH_FZF_MARK_$1" marker head tail
+  integer total start length
+
+  REPLY=$value
+  marker=${(P)marker_name-}
+  [[ $marker == <->' '<->' '<->' '*$'\x1f'* ]] || return 0
+  total=${marker%% *}; marker=${marker#* }
+  start=${marker%% *}; marker=${marker#* }
+  length=${marker%% *}; marker=${marker#* }
+  head=${marker%%$'\x1f'*}
+  tail=${marker#*$'\x1f'}
+  (( ${#value} >= total && total > 0 )) || return 0
+  [[ ${value[1,${#head}]} == "$head" && ${value[total-${#tail}+1,total]} == "$tail" ]] || return 0
+  REPLY=${value[start+1,start+length]}${value[total+1,-1]}
+  REPLY=${REPLY#"${REPLY%%[^ ]*}"}
+}
+
 _zsh_theme_join_shell_args() {
   emulate -L zsh
 

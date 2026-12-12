@@ -411,6 +411,33 @@ print -r -- "$custom_lines[1]|$custom_lines[2]|$custom_lines[16]|$custom_lines[1
   assert_equals "${${(f)output}[10]}" "typeset -gA ZSH_UI_CUSTOM_COLORS=(|  base 101010|  danger 101010|)|typeset -g ZSH_UI_THEME=custom|typeset -g ZSH_FZF_THEME=''" 'ztheme export serializes a validated custom palette in stable role order' || return 1
 }
 
+# ZSH-096: rich ztheme output aligns the show header and styles list/current.
+test_ztheme_rich_rendering() {
+  local output
+  output=$(run_theme_case '' '
+source '"${repo_dir}"'/55-ui-helpers.zsh
+source '"${repo_dir}"'/60-functions.zsh
+setopt extendedglob
+functions[_ui_plain_mode]="return 1"
+functions[_ui_is_rich_terminal]="return 0"
+shown=$(ztheme show nord) || exit 50
+shown=${shown//$'"'"'\e'"'"'\[[0-9;]##m/}
+header=${${(f)shown}[2]}
+row=${${(f)shown}[3]}
+print -r -- "role:${header[(i)Role]}:${row[(i)base]} value:${header[(i)Value]}:${row[(i)\#]}"
+listed=$(ztheme list) || exit 51
+listed=${listed//$'"'"'\e'"'"'\[[0-9;]##m/}
+print -r -- "${(j:|:)${(f)listed}}"
+current=$(ztheme current) || exit 52
+current=${current//$'"'"'\e'"'"'\[[0-9;]##m/}
+print -r -- "${(j:|:)${(f)current}}"')
+  assert_equals "${${(f)output}[1]}" 'role:3:3 value:15:15' 'rich ztheme show places Role and Value over their columns' || return 1
+  [[ ${${(f)output}[2]} == *'Themes  5 built-in|│ catppuccin-mocha|'*'|│ terminal [ui fzf default]' ]]
+  assert_status "$?" 0 'rich ztheme list uses the shared title and panel gutter' || { print -u2 -r -- "${${(f)output}[2]}"; return 1; }
+  [[ ${${(f)output}[3]} == *'Theme  current session|│ UI theme: '*'|│ external fzf options: '* ]]
+  assert_status "$?" 0 'rich ztheme current uses the shared title and panel rows' || { print -u2 -r -- "${${(f)output}[3]}"; return 1; }
+}
+
 test_custom_theme_atomicity() {
   local output
   output=$(run_theme_case '' '
@@ -555,6 +582,7 @@ main() {
   test_picker_presentation || return 1
   test_picker_width_fitting || return 1
   test_ztheme_command || return 1
+  test_ztheme_rich_rendering || return 1
   test_custom_theme_atomicity || return 1
   test_lazy_loading || return 1
   test_idempotence_and_safety || return 1

@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Open (Verified) |
+| Status | Fixed |
 | Priority | P2: broken layout in help output at common widths |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -63,3 +63,7 @@ Add `scripts/test-ui-pty.py` or `test-functions.zsh` cases for a long value at 6
 ## Work log
 
 - 2026-12-12: report verified in review; queued for its phase (see the index).
+- 2026-12-12 (phase 3): fixed. New `_ui_wrap_reply` (`55-ui-helpers.zsh`) breaks text at spaces by terminal cells, splitting a word wider than a line. In rich mode, `_ui_panel_kv` wraps a value only when it is wider than the room after the gutter and label. Continuation lines carry the gutter and start under the value, or two cells in when the label leaves under 20 cells. Short values take the old path byte for byte; plain output never wraps. `_ui_panel_kv` now keeps `REPLY` and `reply` local, as the old prefix helper did.
+  - Verified live: `upkg --help` at 80 and 64 columns keeps every continuation under its value with the `│` gutter.
+  - Tests in `scripts/test-functions.zsh` cover wrapping (spaces, a narrower first line, split words, CJK, collapsed runs), a long rich value within 40 columns with gutter continuations, byte-identical short values, and unwrapped plain values. The narrow scan-error test now rejoins the wrapped error.
+  - GUIDE.md *Terminal output modes* describes panel wrapping.

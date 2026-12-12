@@ -479,16 +479,34 @@ ports() {
     return 0
   }
 
+  # Identical rows, such as SO_REUSEPORT listeners, render once with a count
+  # (ZSH-098). First-seen order keeps the TCP-first, port-sorted layout.
+  local -A row_counts
+  local -a unique_rows
+  local count_text='' times='×'
+  integer count_width=0
+  for line in "${rows[@]}"; do
+    (( ${+row_counts[$line]} )) || unique_rows+=( "$line" )
+    (( row_counts[$line]++ ))
+  done
+  _ui_ascii_mode && times='x'
+
   _ui_term_width_reply
   width=$REPLY
 
   local available=$(( width - 42 ))
+  (( ${#unique_rows} < ${#rows} )) && count_width=5
+  (( available -= count_width ))
   (( available < 20 )) && available=20
   addr_width=$(( available * 3 / 5 ))
   proc_width=$(( available - addr_width ))
 
   _ui_title_line 'Listening Ports' 'ss -tulnp' accent '󰒋' '*'
-  _ui_panel_kv 'Sockets' "${#rows[@]}" muted text
+  if (( ${#unique_rows} < ${#rows} )); then
+    _ui_panel_kv 'Sockets' "${#rows[@]} (${#unique_rows} distinct; repeats shown as ${times}N)" muted text
+  else
+    _ui_panel_kv 'Sockets' "${#rows[@]}" muted text
+  fi
   if [[ -n $filter ]]; then
     _ui_safe_text_reply "$filter"
     _ui_panel_kv 'Filter' "$REPLY" muted text
@@ -507,8 +525,10 @@ ports() {
   _ui_color_reply muted; c_muted=$REPLY
 
   integer idx
-  for (( idx = 1; idx <= ${#rows[@]}; idx++ )); do
-    line=${rows[$idx]}
+  for (( idx = 1; idx <= ${#unique_rows[@]}; idx++ )); do
+    line=${unique_rows[$idx]}
+    count_text=''
+    (( row_counts[$line] > 1 )) && count_text=" ${c_accent}${times}${row_counts[$line]}${c_reset}"
     netid=${line%%${row_delim}*}
     line=${line#*${row_delim}}
     state=${line%%${row_delim}*}
@@ -534,7 +554,7 @@ ports() {
     _ui_pad_reply left "$proc_width" "$REPLY"; proc_cell=$REPLY
     _ui_truncate_marker_reply '...' 18 "pid=$pid"; pid_text=$REPLY
 
-    print -r -- "${prefix}${c_info}[${c_reset}${netid}${c_info}]${c_reset} ${c_state}[${c_reset}${state}${c_state}]${c_reset} ${c_text}${addr_cell}${c_reset}:${c_accent}${port_cell}${c_reset} ${c_muted}${proc_cell}${c_reset} ${c_muted}${pid_text}${c_reset}"
+    print -r -- "${prefix}${c_info}[${c_reset}${netid}${c_info}]${c_reset} ${c_state}[${c_reset}${state}${c_state}]${c_reset} ${c_text}${addr_cell}${c_reset}:${c_accent}${port_cell}${c_reset} ${c_muted}${proc_cell}${c_reset} ${c_muted}${pid_text}${c_reset}${count_text}"
   done
 
   if (( missing_owner )); then
@@ -724,16 +744,33 @@ path() {
   _ui_color_reply muted; c_muted=$REPLY
   _ui_color_reply text; c_text=$REPLY
 
+  # Later repeats of an entry are dimmed and point at the first (ZSH-098);
+  # the shell only ever uses the first.
+  local -A first_index
+  local note entry_color
   integer idx
   for (( idx = 1; idx <= shown; idx++ )); do
     entry=${entries[$idx]}
+    note=''
+    entry_color=$c_text
+    if (( ${+first_index[x$entry]} )); then
+      note="(duplicate of #${first_index[x$entry]})"
+      entry_color=$c_muted
+    else
+      first_index[x$entry]=$idx
+    fi
     [ -n "$entry" ] || entry='.'
     _ui_safe_text_reply "$entry"
     display_entry=$REPLY
-    _ui_safe_truncate_marker_reply '...' "$path_width" "$display_entry"
-    display_entry=$REPLY
+    if [[ -n $note ]]; then
+      _ui_safe_truncate_marker_reply '...' "$(( path_width - ${#note} - 1 ))" "$display_entry"
+      display_entry="$REPLY ${note}"
+    else
+      _ui_safe_truncate_marker_reply '...' "$path_width" "$display_entry"
+      display_entry=$REPLY
+    fi
     printf -v idx_cell '%*s' "$index_width" "$idx"
-    print -r -- "${prefix}${c_muted}${idx_cell}${c_reset} ${c_text}${display_entry}${c_reset}"
+    print -r -- "${prefix}${c_muted}${idx_cell}${c_reset} ${entry_color}${display_entry}${c_reset}"
   done
 
 }
@@ -802,23 +839,26 @@ zdoctor() {
   done
 
   if ! _ui_plain_mode; then
-    _ui_title_line 'Doctor' 'shared zsh config' accent '*' '*'
+    _ui_title_line 'Doctor' 'shared zsh config' accent $'\U000F04D9' '*'
     _ui_section_break
   fi
 
   _zdoctor_report() {
-    # Local reporting helper; removed before zdoctor returns.
+    # Local reporting helper; removed before zdoctor returns. Plain output is
+    # "<word>: <text>"; rich output adds the panel gutter, a status colour on
+    # the word, and wrapping (ZSH-095).
     local level=$1 text=$2
     case $level in
-      ok) print -r -- "ok: $text" ;;
+      ok) _ui_panel_kv ok "$text" success text ;;
       warn)
-        print -r -- "warning: $text"
+        _ui_panel_kv warning "$text" warning text
         (( warnings++ ))
         ;;
       fail)
-        print -r -- "fail: $text"
+        _ui_panel_kv fail "$text" danger text
         (( failures++ ))
         ;;
+      note) _ui_panel_kv note "$text" muted muted ;;
     esac
   }
 
@@ -922,7 +962,7 @@ zdoctor() {
         _zdoctor_report ok "fzf integration state: ready (found: ${_FZF_FOUND:-not checked})"
         ;;
       unchecked)
-        print -r -- 'note: fzf integration state: unchecked (not initialized in this shell; check a normal interactive shell)'
+        _zdoctor_report note 'fzf integration state: unchecked (not initialized in this shell; check a normal interactive shell)'
         ;;
       *)
         _zdoctor_report warn "fzf integration state: ${_FZF_STATE} (unrecognized state; restart the shell)"
@@ -954,10 +994,10 @@ zdoctor() {
     if (( ${+galiases[G]} )); then
       _zdoctor_report ok 'global aliases are enabled (ZSH_GLOBAL_ALIASES=1)'
     else
-      print -r -- 'note: global aliases are disabled; export ZSH_GLOBAL_ALIASES=1 before startup to enable them'
+      _zdoctor_report note 'global aliases are disabled; export ZSH_GLOBAL_ALIASES=1 before startup to enable them'
     fi
     _zdoctor_output_mode
-    print -r -- "note: output mode: $REPLY"
+    _zdoctor_report note "output mode: $REPLY"
 
     if (( check_network )); then
       if ! command -v curl >/dev/null 2>&1; then
@@ -977,7 +1017,7 @@ zdoctor() {
         fi
       fi
     else
-      print -r -- 'note: network endpoints not probed (pass --network to check myip and weather)'
+      _zdoctor_report note 'network endpoints not probed (pass --network to check myip and weather)'
     fi
 
     if (( check_secrets )); then
@@ -994,7 +1034,7 @@ zdoctor() {
         _zdoctor_report fail 'Secret Service is unreachable; no credential values were requested'
       fi
     else
-      print -r -- 'note: Secret Service not contacted (pass --secrets to check secret-tool)'
+      _zdoctor_report note 'Secret Service not contacted (pass --secrets to check secret-tool)'
     fi
 
     if (( failures > 0 )); then

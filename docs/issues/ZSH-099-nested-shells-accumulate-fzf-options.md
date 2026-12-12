@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Open |
+| Status | Fixed |
 | Priority | P2: stale presentation overrides current settings and fixes in every nested shell, and the environment grows on each nesting; pickers still open |
 | Audit date | 2026-12-12 |
 | Audited baseline | `d8e0e10` on `docs/terminal-review-issues` (the behavior predates this branch) |
@@ -68,3 +68,14 @@ Add the nested-shell regression above and run `zsh scripts/run-tests.zsh`. Check
 
 - ZSH-086 (its fix was hidden by this defect in nested shells).
 - fzf(1): later options override earlier ones.
+
+## Work log
+
+- 2026-12-12: found while verifying ZSH-086 in phase 2; queued for phase 3.
+- 2026-12-12 (phase 3): fixed.
+  - New helpers in `25-theme.zsh`: `_zsh_theme_fzf_export_layered` builds and exports a managed variable, then records an exported `_ZSH_FZF_MARK_<NAME>` marker. The marker holds the total length, the user part's offset and length, and 16-character head and tail guards. `_zsh_theme_fzf_user_opts_reply` recovers the user part from an inherited value that still matches its marker, plus anything appended since; any other value is taken whole, as before.
+  - `40-fzf.zsh` captures the seven `FZF_*_OPTS` through the helper and exports all of them through the layered exporter. The rollback list includes the markers.
+  - `30-zoxide.zsh` captures `_ZO_FZF_OPTS` the same way. Before 40-fzf has captured, it reads the user part of `FZF_DEFAULT_OPTS` through the helper rather than the raw value, which was a second way copies piled up.
+  - Verified live in fresh Rex tabs: lengths stay 822, 769, and 1,295 across repeated `exec zsh`. An option appended in a parent shell reaches the child once (+9) and stays once on further nesting.
+  - New `test_fzf_nested_shell_options` in `scripts/test-init.zsh` runs three nested shells with user options. It checks equal lengths, each user option appearing once after the managed layer, and a parent-appended option arriving once. Without the fix the nested lengths double (837 to 1,660).
+  - GUIDE.md *Zoxide and fzf* describes the marker.

@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Open (Verified) |
+| Status | Fixed |
 | Priority | P2: misleading visual cue; numbers are correct |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -67,3 +67,11 @@ GUIDE.md *Function reference*, disk scanners.
 ## Work log
 
 - 2026-12-12: report verified in review; queued for its phase (see the index).
+- 2026-12-12 (phase 3): fixed.
+  - dusage reports a non-zero entry under 1% as `<1%`, matching the bar's one-cell minimum.
+  - bigfiles scales bars to the largest listed file and says so in a `Bars` panel row.
+  - Rich bigfiles shows paths relative to the target as typed: `bigfiles .` gives `sub/file`, `bigfiles lib` gives `lib/file`. Paths outside the canonical target stay absolute.
+  - Unchanged: the scan still uses `${target:A}`, which keeps leading-dash protection for find; plain bigfiles keeps absolute paths for scripts.
+  - Verified live: `dusage . 6`, `bigfiles . 5`, and `bigfiles lib 3` at 113 columns, with bars of 16, 3, 2, 2, and 1 cells.
+  - New `test_usage_bars_and_relative_paths` in `scripts/test-functions.zsh` covers each of these with real files; it fails without the fix.
+  - GUIDE.md describes the bars and paths.

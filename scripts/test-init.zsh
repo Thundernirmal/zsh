@@ -845,6 +845,50 @@ print -r -- "function_path=$function_path"' > "$script_file"
   command rm -rf -- "$case_dir"
 }
 
+# ZSH-099: exported managed options must not pile up in nested shells.
+test_fzf_nested_shell_options() {
+  local case_dir ready_bin script_file stdout_file stderr_file output cmd_status
+  local -a lines
+
+  case_dir=$(mktemp -d "$tmp_home/fzf-nested.XXXXXX") || return 1
+  ready_bin="$case_dir/ready-bin"
+  prepare_fzf_fakebin "$ready_bin" 0.70.0 0 ok 1 || return 1
+  script_file="$case_dir/nested.zsh"
+  stdout_file="$case_dir/stdout"
+  stderr_file="$case_dir/stderr"
+
+  print -r -- 'source "$HOME/.config/zsh/init.zsh"
+_fzf_require_ready >/dev/null 2>&1 || print -r -- "not ready"
+local -a default_words zoxide_words
+default_words=( ${(z)FZF_DEFAULT_OPTS} )
+zoxide_words=( ${(z)_ZO_FZF_OPTS} )
+print -r -- "${#FZF_DEFAULT_OPTS} ${#FZF_CTRL_T_OPTS} ${#FZF_COMPLETION_DIR_OPTS} ${#_ZO_FZF_OPTS} user=${#${(@M)default_words:#--user-default}},${#${(@M)zoxide_words:#--user-default}} zoxide=${#${(@M)zoxide_words:#--user-zoxide}} appended=${#${(@M)default_words:#--appended}} last=${default_words[-1]}"
+if (( ${NESTED_DEPTH:-0} < 2 )); then
+  (( NESTED_DEPTH == 1 )) && export FZF_DEFAULT_OPTS="$FZF_DEFAULT_OPTS --appended"
+  NESTED_DEPTH=$(( ${NESTED_DEPTH:-0} + 1 )) "$NESTED_ZSH" -dfc "source ${(q)0}"
+fi' > "$script_file"
+
+  HOME="$tmp_home" \
+    XDG_CACHE_HOME="$case_dir/cache" \
+    PATH="$ready_bin" \
+    NESTED_ZSH="$zsh_bin" \
+    FZF_DEFAULT_OPTS=--user-default \
+    _ZO_FZF_OPTS=--user-zoxide \
+    "$zsh_bin" -dfc 'source "$1"' zsh "$script_file" >"$stdout_file" 2>"$stderr_file"
+  cmd_status=$?
+  output=$(file_contents "$stdout_file")
+  lines=( "${(@f)output}" )
+
+  assert_status "$cmd_status" 0 'nested-shell fzf fixture completes' || return 1
+  assert_equals "${#lines}" 3 'nested-shell fixture reports three shell levels' || { print -u2 -r -- "$output"; return 1; }
+  assert_equals "${lines[2]%% user=*}" "${lines[1]%% user=*}" 'a nested shell exports managed fzf options of the same length' || return 1
+  assert_contains "${lines[1]}" 'user=1,1 zoxide=1 appended=0 last=--user-default' 'the first shell layers user options once after managed options' || return 1
+  assert_contains "${lines[2]}" 'user=1,1 zoxide=1 appended=0 last=--user-default' 'a nested shell keeps each user option once' || return 1
+  assert_contains "${lines[3]}" 'user=1,1 zoxide=1 appended=1 last=--appended' 'an option appended in a parent shell reaches the child once, after the user layer' || return 1
+
+  command rm -rf -- "$case_dir"
+}
+
 test_fzf_generated_guards() {
   local case_dir ready_bin blocked_bin script_file stdout_file stderr_file log_file widget_log
   local output diagnostics cmd_status
@@ -1418,6 +1462,7 @@ main() {
   test_fzf_phantom_widget_activation || return 1
   test_fzf_path_cache || return 1
   test_fzf_wrapper_names || return 1
+  test_fzf_nested_shell_options || return 1
   test_fzf_generated_guards || return 1
   test_fzf_theme_option_refresh || return 1
   test_fzf_dependency_checker || return 1

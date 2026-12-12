@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Open (Verified) |
+| Status | Fixed |
 | Priority | P2: readability; no incorrect data |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -65,3 +65,7 @@ GUIDE.md *Function reference*, `ports` and `path`.
 ## Work log
 
 - 2026-12-12: report verified in review; queued for its phase (see the index).
+- 2026-12-12 (phase 3): fixed. Rich `ports` collapses identical parsed rows in first-seen order with a `×N` count (`xN` in ASCII), reserving width for the count. `Sockets` reports the total and the distinct rows when they differ, for example `98 (64 distinct; repeats shown as ×N)`. Rich `path` dims a later repeat and marks it `(duplicate of #N)`, comparing raw entries so empty components still show as `.`. Plain output of both is unchanged, and PATH is never modified.
+  - Verified live: `ports` collapsed 98 sockets into 64 rows; `path` marked repeated entries.
+  - New `test_ports_and_path_duplicates` in `scripts/test-functions.zsh`; it fails without the fix.
+  - GUIDE.md describes both.

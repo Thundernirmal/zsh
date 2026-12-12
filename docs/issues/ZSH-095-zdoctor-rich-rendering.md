@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Open (Verified) |
+| Status | Fixed |
 | Priority | P2: visual inconsistency; diagnostics are correct |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -66,3 +66,7 @@ Update `scripts/test-doctor.zsh` rich-mode assertions, then run `zsh scripts/run
 ## Work log
 
 - 2026-12-12: report verified in review; queued for its phase (see the index).
+- 2026-12-12 (phase 3): fixed. The zdoctor title uses the Nerd stethoscope (U+F04D9), with a `✚` Unicode fallback in `_ui_unicode_icon` and `*` in ASCII mode. `_zdoctor_report` prints through `_ui_panel_kv`, so rich rows get the gutter, a status-coloured word (success, warning, danger, muted), and wrapping. Plain rows stay `<word>: <text>`. A new `note` level replaces the five direct `note:` prints.
+  - Verified live at 100 columns: every row has the gutter, with green `ok` and muted `note`.
+  - New `test_rich_rendering` in `scripts/test-doctor.zsh` checks the Nerd title, the gutter on every row, coloured words, and unchanged plain rows; it fails without the fix. Existing zdoctor tests pass unchanged.
+  - GUIDE.md describes the row format in both modes.

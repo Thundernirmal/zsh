@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Open (Verified) |
+| Status | Fixed |
 | Priority | P2: visual defect |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -73,3 +73,7 @@ GUIDE.md *Terminal output modes*.
 ## Work log
 
 - 2026-12-12: report verified in review; queued for its phase (see the index).
+- 2026-12-12 (phase 3): fixed. Rich `ztheme show` offsets its `Role  Value` header by the two-cell swatch. Rich `ztheme list` and `ztheme current` use the shared title (palette icon U+F03D8, `◐` Unicode fallback) and panel rows. Plain output of all three is unchanged, and `export` is untouched.
+  - Verified live at 100 columns.
+  - New `test_ztheme_rich_rendering` in `scripts/test-theme.zsh` checks the header columns against the data rows and the styled list and current; it fails without the fix. The plain-output assertions pass unchanged.
+  - GUIDE.md *Theme discovery and session switching* describes rich output.

@@ -123,23 +123,39 @@ _ztheme_role_sgr() {
   _zsh_theme_sgr_for_theme "$theme" "$role" "$layer" "$depth"
 }
 
+# Rich output uses the shared title and panel (ZSH-096); plain output, which
+# scripts may read, keeps its header and bare rows.
+_ztheme_is_rich() {
+  (( $+functions[_ui_plain_mode] )) && ! _ui_plain_mode
+}
+
 _ztheme_list() {
   emulate -L zsh
-  local name annotations
-  print 'Theme'
+  local name annotations prefix='' c_muted='' c_reset=''
+  if _ztheme_is_rich; then
+    _ui_title_line 'Themes' "${#_ZSH_UI_THEME_NAMES} built-in" accent $'\U000F03D8' '*'
+    _ui_panel_prefix_reply
+    prefix=$REPLY
+    _ui_color_reply muted
+    c_muted=$REPLY
+    _ui_reset_reply
+    c_reset=$REPLY
+  else
+    print 'Theme'
+  fi
   for name in "${_ZSH_UI_THEME_NAMES[@]}"; do
     annotations=''
     [[ $name == ${_ZSH_UI_ACTIVE_THEME:-} ]] && annotations+='ui '
     [[ $name == ${_ZSH_FZF_ACTIVE_THEME:-} ]] && annotations+='fzf '
     [[ $name == terminal ]] && annotations+='default '
     annotations=${annotations% }
-    print -r -- "${name}${annotations:+ [$annotations]}"
+    print -r -- "${prefix}${name}${annotations:+ ${c_muted}[$annotations]${c_reset}}"
   done
   if [[ ${_ZSH_UI_ACTIVE_THEME:-} == custom || ${_ZSH_FZF_ACTIVE_THEME:-} == custom ]]; then
     annotations=''
     [[ ${_ZSH_UI_ACTIVE_THEME:-} == custom ]] && annotations+='ui '
     [[ ${_ZSH_FZF_ACTIVE_THEME:-} == custom ]] && annotations+='fzf '
-    print -r -- "custom [${annotations% }]"
+    print -r -- "${prefix}custom ${c_muted}[${annotations% }]${c_reset}"
   fi
 }
 
@@ -164,6 +180,16 @@ _ztheme_current() {
     _zsh_theme_glyph gutter "$glyph" && gutter_sample=$REPLY
     [[ -n $pointer_sample$marker_sample$gutter_sample ]] && sample=" [$pointer_sample $marker_sample $gutter_sample]"
   fi
+  if _ztheme_is_rich; then
+    _ui_title_line 'Theme' 'current session' accent $'\U000F03D8' '*'
+    _ui_panel_kv 'UI theme' "${_ZSH_UI_ACTIVE_THEME:-terminal}"
+    _ui_panel_kv 'fzf theme' "${_ZSH_FZF_ACTIVE_THEME:-${_ZSH_UI_ACTIVE_THEME:-terminal}}${fzf_note}"
+    _ui_panel_kv 'fzf layout' "${ZSH_FZF_LAYOUT:-compact}"
+    _ui_panel_kv 'glyphs' "$glyph (requested: ${ZSH_UI_GLYPHS:-auto})$sample"
+    _ui_panel_kv 'color depth' "$depth"
+    _ui_panel_kv 'external fzf options' "$external"
+    return 0
+  fi
   print -r -- "UI theme: ${_ZSH_UI_ACTIVE_THEME:-terminal}"
   print -r -- "fzf theme: ${_ZSH_FZF_ACTIVE_THEME:-${_ZSH_UI_ACTIVE_THEME:-terminal}}${fzf_note}"
   print -r -- "fzf layout: ${ZSH_FZF_LAYOUT:-compact}"
@@ -179,7 +205,12 @@ _ztheme_show() {
   (( $+functions[_ui_is_rich_terminal] )) && _ui_is_rich_terminal && rich=1
 
   print -r -- "Theme: $theme"
-  print 'Role        Value'
+  # Rich rows start with a two-cell swatch; offset the header to match.
+  if (( rich )); then
+    print '  Role        Value'
+  else
+    print 'Role        Value'
+  fi
   for role in "${_ZSH_UI_THEME_ROLES[@]}"; do
     _ztheme_role_value "$theme" "$role" || return 1
     value=$REPLY

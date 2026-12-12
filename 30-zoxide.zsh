@@ -1,6 +1,13 @@
 # Shared zoxide integration.
+# A value inherited from a parent shell that ran this configuration
+# contributes only its user part (ZSH-099).
 if (( ! ${+_ZSH_ZOXIDE_FZF_OPTS_CAPTURED} )); then
-  typeset -g _ZSH_ZOXIDE_INHERITED_FZF_OPTS=${_ZO_FZF_OPTS-}
+  if (( $+functions[_zsh_theme_fzf_user_opts_reply] )); then
+    _zsh_theme_fzf_user_opts_reply _ZO_FZF_OPTS
+    typeset -g _ZSH_ZOXIDE_INHERITED_FZF_OPTS=$REPLY
+  else
+    typeset -g _ZSH_ZOXIDE_INHERITED_FZF_OPTS=${_ZO_FZF_OPTS-}
+  fi
   typeset -gi _ZSH_ZOXIDE_FZF_OPTS_CAPTURED=1
 fi
 typeset -g _ZSH_ZOXIDE_FZF_CONFIG_SIGNATURE=${_ZSH_ZOXIDE_FZF_CONFIG_SIGNATURE:-}
@@ -9,11 +16,18 @@ _zsh_zoxide_refresh_fzf_opts() {
   emulate -L zsh
 
   local managed context inherited=${_ZSH_ZOXIDE_INHERITED_FZF_OPTS:-} signature
-  local global_inherited=${_FZF_INHERITED_DEFAULT_OPTS-${FZF_DEFAULT_OPTS-}}
+  local global_inherited
   local preview_command preview_window
   local -a context_args args
 
   (( $+functions[_zsh_theme_fzf_chrome_opts] )) || return 0
+  # Before 40-fzf captures the user's global options, read them the same way.
+  if (( ${+_FZF_INHERITED_DEFAULT_OPTS} )); then
+    global_inherited=$_FZF_INHERITED_DEFAULT_OPTS
+  else
+    _zsh_theme_fzf_user_opts_reply FZF_DEFAULT_OPTS
+    global_inherited=$REPLY
+  fi
   _zsh_theme_fzf_preview_window || return 1
   preview_window=$REPLY
   signature="${COLUMNS:-}:${_ZSH_FZF_ACTIVE_THEME:-}:${_ZSH_UI_COLOR_DEPTH:-}:${_ZSH_UI_GLYPH_TIER:-}:${ZSH_FZF_LAYOUT:-}:${(j:,:)_ZSH_THEME_CUSTOM_COLORS}:${preview_window}:${global_inherited}:${ZSH_FZF_EXTRA_OPTS:-}:${inherited}:${NO_COLOR:-}"
@@ -44,11 +58,10 @@ _zsh_zoxide_refresh_fzf_opts() {
 
   # Layering matches the shared widgets: managed presentation, then the
   # inherited global options, ZSH_FZF_EXTRA_OPTS, and inherited zoxide options.
-  typeset -gx _ZO_FZF_OPTS="$managed $context"
-  [[ -n $global_inherited ]] && _ZO_FZF_OPTS+=" $global_inherited"
-  [[ -n ${ZSH_FZF_EXTRA_OPTS:-} ]] && _ZO_FZF_OPTS+=" ${ZSH_FZF_EXTRA_OPTS}"
-  [[ -n $inherited ]] && _ZO_FZF_OPTS+=" $inherited"
-  [[ -n ${NO_COLOR:-} ]] && _ZO_FZF_OPTS+=" $_ZSH_FZF_NO_COLOR_OPTS"
+  managed+=" $context"
+  [[ -n $global_inherited ]] && managed+=" $global_inherited"
+  [[ -n ${ZSH_FZF_EXTRA_OPTS:-} ]] && managed+=" ${ZSH_FZF_EXTRA_OPTS}"
+  _zsh_theme_fzf_export_layered _ZO_FZF_OPTS "$managed" "$inherited" "${NO_COLOR:+$_ZSH_FZF_NO_COLOR_OPTS}"
   typeset -g _ZSH_ZOXIDE_FZF_CONFIG_SIGNATURE=$signature
 }
 

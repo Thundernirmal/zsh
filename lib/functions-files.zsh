@@ -1056,6 +1056,8 @@ dusage() {
 
     if (( total_kib > 0 && percent_width > 0 )); then
       percent_text="$(( kib * 100 / total_kib ))%"
+      # The bar shows at least one cell for any non-zero entry (ZSH-097).
+      [[ $percent_text == 0% ]] && (( kib > 0 )) && percent_text='<1%'
     fi
 
     label=${entry_path##*/}
@@ -1121,8 +1123,8 @@ bigfiles() {
   local target=${1:-.}
   local limit=${2:-20}
   local line kib file_path label shown more total_kib=0 bar_width path_width footer_text width size_width REPLY
-  local signal_status=0 display_target incomplete_status=0
-  local line_count=0 incomplete_detail=''
+  local signal_status=0 display_target incomplete_status=0 typed_target relative
+  local line_count=0 incomplete_detail='' max_kib=0
   local -a records lines
 
   # Signal traps escape every nested renderer loop, then return the recorded status.
@@ -1137,6 +1139,9 @@ bigfiles() {
     print -u2 -r -- "bigfiles: '$display_target' does not exist"
     return 1
   fi
+  # The scan uses the canonical path, which also keeps a leading dash away
+  # from find; rich rows display paths relative to the target as typed.
+  typed_target=$target
   target=${target:A}
 
   case $limit in
@@ -1222,9 +1227,14 @@ bigfiles() {
   path_width=$(( width - size_width - bar_width - 7 ))
   (( path_width < 10 )) && path_width=10
 
+  # Bars compare the listed files with the largest one; scaled to the scan
+  # total they would all show the same single cell (ZSH-097).
+  max_kib=${lines[1]%%$'\t'*}
+
   _ui_title_line 'Big Files' "$display_target" accent '󰉋' '*'
   _ui_panel_kv 'Files found' "$line_count" muted text
   _ui_panel_kv 'Total' "$(_ui_human_kib "$total_kib")" muted text
+  _ui_panel_kv 'Bars' 'relative to the largest file' muted muted
   if (( incomplete_status != 0 )); then
     _ui_panel_kv 'Warning' "Incomplete scan ($incomplete_detail); results are partial" warning text
     # Not truncated: the middle of the path is usually what explains the error.
@@ -1243,6 +1253,20 @@ bigfiles() {
       label=${file_path##*/}
     else
       label=$file_path
+      relative=''
+      if [[ $file_path == "$target" ]]; then
+        label=$typed_target
+      elif [[ $target == / ]]; then
+        relative=${file_path#/}
+      elif [[ $file_path == "$target/"* ]]; then
+        relative=${file_path#"$target/"}
+      fi
+      if [[ -n $relative ]]; then
+        case $typed_target in
+          .|./) label=$relative ;;
+          *) label="${typed_target%/}/$relative" ;;
+        esac
+      fi
     fi
 
     _ui_safe_text_reply "$label"
@@ -1263,7 +1287,7 @@ bigfiles() {
     _ui_pad right "$size_width" "$size_text"
     _ui_reset
     print -nr -- ' '
-    _ui_bar "$bar_width" "$kib" "$total_kib" accent
+    _ui_bar "$bar_width" "$kib" "$max_kib" accent
     print ''
   done
 
