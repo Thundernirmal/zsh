@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Fixed |
+| Status | Reviewed |
 | Priority | P2: broken layout in help output at common widths |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -67,3 +67,7 @@ Add `scripts/test-ui-pty.py` or `test-functions.zsh` cases for a long value at 6
   - Verified live: `upkg --help` at 80 and 64 columns keeps every continuation under its value with the `│` gutter.
   - Tests in `scripts/test-functions.zsh` cover wrapping (spaces, a narrower first line, split words, CJK, collapsed runs), a long rich value within 40 columns with gutter continuations, byte-identical short values, and unwrapped plain values. The narrow scan-error test now rejoins the wrapped error.
   - GUIDE.md *Terminal output modes* describes panel wrapping.
+- 2026-12-12 (phase 3 review): a subagent review of 3255f25 found the issue fixed with no blocking regressions. The full suite passed with 2,827 ok in a real Rex terminal and piped. Visual checks ran in fresh Rex windows with a clean environment, against the parent commit's output.
+  - Confirmed: at 80 and 64 columns, no `upkg --help` line exceeds the terminal and continuations keep the gutter. Short values are byte-identical to the parent in the rich, ASCII, and NO_COLOR tiers.
+  - Follow-up: `_ui_panel_kv` skips measuring when twice the label and value length fits 56 cells, since rich mode guarantees 60 columns and no character is wider than two cells. This restores the parent's cost for short rows and avoids a `tput` fork per call when `COLUMNS` is unset.
+  - Accepted: a long CJK value with no spaces costs about 12 ms per call; a word splits on the first line when a very long label leaves under 20 cells; a wide character in a one-cell room adds empty lines; SGR or tab characters inside a value are not measured (no caller passes them).

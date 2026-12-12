@@ -450,18 +450,18 @@ ztheme show custom >/dev/null || exit 41
 ztheme export custom >/dev/null || exit 42
 print -r -- "inspection=$_ZSH_THEME_CUSTOM_COLORS[accent] proposal=$ZSH_UI_CUSTOM_COLORS[accent]"
 _FZF_STATE=ready
-export FZF_DEFAULT_OPTS=original
+export FZF_DEFAULT_OPTS=original _ZSH_FZF_MARK_FZF_DEFAULT_OPTS=old-mark
 typeset -gA _FZF_CONFIG_SIGNATURE_BY_PATH=(sentinel old)
 _fzf_export_config() {
-  export FZF_DEFAULT_OPTS=partial
-  export FZF_CTRL_T_OPTS=partial
+  export FZF_DEFAULT_OPTS=partial _ZSH_FZF_MARK_FZF_DEFAULT_OPTS=new-mark
+  export FZF_CTRL_T_OPTS=partial _ZSH_FZF_MARK_FZF_CTRL_T_OPTS=new-mark
   _FZF_CONFIG_SIGNATURE_BY_PATH[sentinel]=new
   _FZF_CONFIG_SIGNATURE_BY_PATH[added]=new
   return 1
 }
 ztheme use custom >/dev/null 2>&1
 rc=$?
-print -r -- "failure=$rc active=$_ZSH_THEME_CUSTOM_COLORS[accent] opts=$FZF_DEFAULT_OPTS ctrl-t=${+FZF_CTRL_T_OPTS} signature=$_FZF_CONFIG_SIGNATURE_BY_PATH[sentinel] count=${#_FZF_CONFIG_SIGNATURE_BY_PATH} ui=$_ZSH_UI_ACTIVE_THEME"
+print -r -- "failure=$rc active=$_ZSH_THEME_CUSTOM_COLORS[accent] opts=$FZF_DEFAULT_OPTS mark=$_ZSH_FZF_MARK_FZF_DEFAULT_OPTS,${+_ZSH_FZF_MARK_FZF_CTRL_T_OPTS} ctrl-t=${+FZF_CTRL_T_OPTS} signature=$_FZF_CONFIG_SIGNATURE_BY_PATH[sentinel] count=${#_FZF_CONFIG_SIGNATURE_BY_PATH} ui=$_ZSH_UI_ACTIVE_THEME"
 export FZF_CTRL_T_OPTS=inherited
 ztheme use custom >/dev/null 2>&1
 rc=$?
@@ -471,7 +471,7 @@ ztheme use custom >/dev/null || exit 43
 print -r -- "success=$_ZSH_THEME_CUSTOM_COLORS[accent] opts=$FZF_DEFAULT_OPTS"')
   assert_status "$?" 0 'custom theme transaction fixture completes' || return 1
   assert_equals "${${(f)output}[1]}" 'inspection=111111 proposal=222222' 'show and export preserve committed custom palette' || return 1
-  assert_equals "${${(f)output}[2]}" 'failure=1 active=111111 opts=original ctrl-t=0 signature=old count=1 ui=custom' 'failed custom switch restores palette, options, presence, and signatures' || return 1
+  assert_equals "${${(f)output}[2]}" 'failure=1 active=111111 opts=original mark=old-mark,0 ctrl-t=0 signature=old count=1 ui=custom' 'failed custom switch restores palette, options, markers, presence, and signatures' || return 1
   assert_equals "${${(f)output}[3]}" 'inherited-status=1 ctrl-t=inherited' 'failed refresh preserves initially present options' || return 1
   assert_equals "${${(f)output}[4]}" 'success=222222 opts=success' 'successful custom switch commits proposed colors and options' || return 1
 }

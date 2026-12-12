@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Fixed |
+| Status | Reviewed |
 | Priority | P2: visual inconsistency; diagnostics are correct |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -70,3 +70,5 @@ Update `scripts/test-doctor.zsh` rich-mode assertions, then run `zsh scripts/run
   - Verified live at 100 columns: every row has the gutter, with green `ok` and muted `note`.
   - New `test_rich_rendering` in `scripts/test-doctor.zsh` checks the Nerd title, the gutter on every row, coloured words, and unchanged plain rows; it fails without the fix. Existing zdoctor tests pass unchanged.
   - GUIDE.md describes the row format in both modes.
+- 2026-12-12 (phase 3 review): a subagent review of 3255f25 found the issue fixed with no blocking regressions. The full suite passed with 2,827 ok in a real Rex terminal and piped. Visual checks ran in fresh Rex windows with a clean environment, against the parent commit's output.
+  - Confirmed: icons in all three tiers, status colours, unchanged plain output, and exit status 1 on failure.

@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Fixed |
+| Status | Reviewed |
 | Priority | P2: readability; no incorrect data |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -69,3 +69,5 @@ GUIDE.md *Function reference*, `ports` and `path`.
   - Verified live: `ports` collapsed 98 sockets into 64 rows; `path` marked repeated entries.
   - New `test_ports_and_path_duplicates` in `scripts/test-functions.zsh`; it fails without the fix.
   - GUIDE.md describes both.
+- 2026-12-12 (phase 3 review): a subagent review of 3255f25 found the issue fixed with no blocking regressions. The full suite passed with 2,827 ok in a real Rex terminal and piped. Visual checks ran in fresh Rex windows with a clean environment, against the parent commit's output.
+  - Confirmed: 99 sockets collapse to 65 rows; plain `ports` has the same line count as `ss -tulnp`. Duplicate notes fit at 80 and 60 columns. Accepted: an empty PATH entry and a literal `.`, or `/usr/bin` and `/usr/bin/`, count as different entries.

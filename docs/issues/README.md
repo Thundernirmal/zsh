@@ -12,16 +12,16 @@ This directory tracks unresolved findings and their repair requirements. Reports
 | ZSH-087 | [fbr fixed-width columns overflow the list and hide commit subjects](ZSH-087-fbr-column-overflow.md) | P2 | 2 | Reviewed |
 | ZSH-088 | [zhelp names of eight or more characters misalign the columns](ZSH-088-zhelp-column-alignment.md) | P2 | 2 | Reviewed |
 | ZSH-089 | [picker footer hints are cut off in split and narrow layouts](ZSH-089-picker-footer-truncation.md) | P2 | 2 | Reviewed |
-| ZSH-090 | [rich panel rows do not wrap long values](ZSH-090-panel-rows-do-not-wrap.md) | P2 | 3 | Fixed |
+| ZSH-090 | [rich panel rows do not wrap long values](ZSH-090-panel-rows-do-not-wrap.md) | P2 | 3 | Reviewed |
 | ZSH-091 | [ff lists files inside .git by default](ZSH-091-ff-searches-git-directory.md) | P2 | 4 | Open |
 | ZSH-092 | [the upkg dashboard shows Nix as a plain ASCII table and says "1 updates"](ZSH-092-upkg-dashboard-rendering.md) | P2 | 4 | Open |
 | ZSH-093 | [upkg search cuts descriptions and versions in the middle](ZSH-093-upkg-search-middle-truncation.md) | P2 | 4 | Open |
 | ZSH-094 | [upkg --only and --skip completion offers managers that are not installed](ZSH-094-upkg-manager-completion.md) | P2 | 4 | Open |
-| ZSH-095 | [zdoctor's rich output uses an ASCII icon and unstyled rows](ZSH-095-zdoctor-rich-rendering.md) | P2 | 3 | Fixed |
-| ZSH-096 | [ztheme show misaligns its header, and list and current ignore rich mode](ZSH-096-ztheme-table-rendering.md) | P2 | 3 | Fixed |
-| ZSH-097 | [dusage and bigfiles bars misstate small values, and bigfiles shows absolute paths](ZSH-097-usage-bars-misleading.md) | P2 | 3 | Fixed |
-| ZSH-098 | [ports and path repeat identical entries without grouping or marking](ZSH-098-ports-path-duplicates.md) | P2 | 3 | Fixed |
-| ZSH-099 | [nested shells pile up copies of the managed fzf options](ZSH-099-nested-shells-accumulate-fzf-options.md) | P2 | 3 | Fixed |
+| ZSH-095 | [zdoctor's rich output uses an ASCII icon and unstyled rows](ZSH-095-zdoctor-rich-rendering.md) | P2 | 3 | Reviewed |
+| ZSH-096 | [ztheme show misaligns its header, and list and current ignore rich mode](ZSH-096-ztheme-table-rendering.md) | P2 | 3 | Reviewed |
+| ZSH-097 | [dusage and bigfiles bars misstate small values, and bigfiles shows absolute paths](ZSH-097-usage-bars-misleading.md) | P2 | 3 | Reviewed |
+| ZSH-098 | [ports and path repeat identical entries without grouping or marking](ZSH-098-ports-path-duplicates.md) | P2 | 3 | Reviewed |
+| ZSH-099 | [nested shells pile up copies of the managed fzf options](ZSH-099-nested-shells-accumulate-fzf-options.md) | P2 | 3 | Reviewed |
 
 ZSH-084 through ZSH-098 come from the 2026-12-12 real-terminal review of `df878a6`. That review also checked, and did not file, three behaviors that are documented as intended: Nix `change available` rows with identical display versions (GUIDE.md *Nix profile manager: npkg*), DNF search rows without descriptions (GUIDE.md *Package manager: upkg*), and GNU-only userland flags (README *Requirements*). Completed findings are retained in Git history.
 

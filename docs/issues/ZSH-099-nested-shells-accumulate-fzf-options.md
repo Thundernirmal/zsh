@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Fixed |
+| Status | Reviewed |
 | Priority | P2: stale presentation overrides current settings and fixes in every nested shell, and the environment grows on each nesting; pickers still open |
 | Audit date | 2026-12-12 |
 | Audited baseline | `d8e0e10` on `docs/terminal-review-issues` (the behavior predates this branch) |
@@ -79,3 +79,8 @@ Add the nested-shell regression above and run `zsh scripts/run-tests.zsh`. Check
   - Verified live in fresh Rex tabs: lengths stay 822, 769, and 1,295 across repeated `exec zsh`. An option appended in a parent shell reaches the child once (+9) and stays once on further nesting.
   - New `test_fzf_nested_shell_options` in `scripts/test-init.zsh` runs three nested shells with user options. It checks equal lengths, each user option appearing once after the managed layer, and a parent-appended option arriving once. Without the fix the nested lengths double (837 to 1,660).
   - GUIDE.md *Zoxide and fzf* describes the marker.
+- 2026-12-12 (phase 3 review): a subagent review of 3255f25 found the issue fixed with no blocking regressions. The full suite passed with 2,827 ok in a real Rex terminal and piped. Visual checks ran in fresh Rex windows with a clean environment, against the parent commit's output.
+  - Confirmed: lengths stay constant across `exec zsh` and nested `zsh`. User, appended, and overwritten options each appear once. `ZSH_FZF_EXTRA_OPTS` changes replace rather than stack, `NO_COLOR` adds its options once, re-sourcing changes nothing, and pickers render in nested shells.
+  - Follow-up: `ztheme`'s rollback list (`state_names`) now saves and restores the eight `_ZSH_FZF_MARK_*` markers, so a failed refresh cannot leave a value with a mismatched marker. `test_custom_theme_atomicity` covers this and fails without the fix.
+  - Follow-up: GUIDE.md notes that a `~/.zshrc` line appending to the inherited value still adds one copy per nesting level; set such options idempotently or via `ZSH_FZF_EXTRA_OPTS`.
+  - Accepted: a corrupt oversized marker number prints a zsh truncation warning, and a locale change between parent and child takes the whole value once.

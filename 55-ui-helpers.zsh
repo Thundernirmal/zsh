@@ -877,6 +877,15 @@ _ui_panel_kv() {
 
   # A value wider than the room after the gutter and label wraps at spaces;
   # continuation lines keep the gutter and start under the value (ZSH-090).
+  # Rich mode guarantees 60 columns and no character is wider than two cells,
+  # so a short row skips measuring.
+  if (( 2 * (${#label} + ${#value}) <= 56 )); then
+    _ui_color "$value_role"
+    print -nr -- "$value"
+    _ui_reset
+    print ''
+    return 0
+  fi
   _ui_term_width_reply
   columns=$REPLY
   _ui_display_width "$label"

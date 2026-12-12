@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Fixed |
+| Status | Reviewed |
 | Priority | P2: misleading visual cue; numbers are correct |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -75,3 +75,5 @@ GUIDE.md *Function reference*, disk scanners.
   - Verified live: `dusage . 6`, `bigfiles . 5`, and `bigfiles lib 3` at 113 columns, with bars of 16, 3, 2, 2, and 1 cells.
   - New `test_usage_bars_and_relative_paths` in `scripts/test-functions.zsh` covers each of these with real files; it fails without the fix.
   - GUIDE.md describes the bars and paths.
+- 2026-12-12 (phase 3 review): a subagent review of 3255f25 found the issue fixed with no blocking regressions. The full suite passed with 2,827 ok in a real Rex terminal and piped. Visual checks ran in fresh Rex windows with a clean environment, against the parent commit's output.
+  - Confirmed: `<1%`, scaled bars, relative and absolute paths, and leading-dash targets (`-dash`, `./-dash`). Accepted: a typed `lib//` gives a `lib//file` label, and the `Bars` row shows for a single file.
