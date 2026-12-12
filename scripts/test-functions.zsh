@@ -708,6 +708,11 @@ test_display_width() {
   done
 
   # Q3: _ui_panel_prefix_reply and _ui_color_reply match _ui_panel_prefix and _ui_color in plain/NO_COLOR/ascii modes.
+  # Both output modes are stubbed explicitly: the reply forms run in this shell,
+  # where stdout may be a terminal, while $(...) always sees a pipe (ZSH-084).
+  local saved_plain=${functions[_ui_plain_mode]} saved_rich=${functions[_ui_is_rich_terminal]} rich_reply
+  functions[_ui_plain_mode]='return 0'
+  functions[_ui_is_rich_terminal]='return 1'
   _ui_panel_prefix_reply
   assert_equals "$REPLY" "$(_ui_panel_prefix)" '_ui_panel_prefix_reply matches _ui_panel_prefix in plain mode' || return 1
   assert_equals "$REPLY" '' '_ui_panel_prefix_reply is empty in plain mode' || return 1
@@ -715,8 +720,25 @@ test_display_width() {
   assert_status "$?" 0 '_ui_panel_prefix exits 0 in plain mode' || return 1
   _ui_color_reply accent
   assert_equals "$REPLY" "$(_ui_color accent)" '_ui_color_reply matches _ui_color in plain mode' || return 1
+  assert_equals "$REPLY" '' '_ui_color_reply is empty in plain mode' || return 1
   _ui_color accent
   assert_status "$?" 0 '_ui_color exits 0 in plain mode' || return 1
+
+  functions[_ui_plain_mode]='return 1'
+  functions[_ui_is_rich_terminal]='return 0'
+  _ui_panel_prefix_reply
+  rich_reply=$REPLY
+  assert_equals "$rich_reply" "$(_ui_panel_prefix)" '_ui_panel_prefix_reply matches _ui_panel_prefix in rich mode' || return 1
+  [[ $rich_reply == *'│ '* || $rich_reply == *'| '* ]]; assert_status "$?" 0 '_ui_panel_prefix_reply draws the gutter in rich mode' || return 1
+  _ui_color_reply accent
+  rich_reply=$REPLY
+  assert_equals "$rich_reply" "$(_ui_color accent)" '_ui_color_reply matches _ui_color in rich mode' || return 1
+  if (( $+functions[_zsh_theme_sgr] )); then
+    assert_contains "$rich_reply" $'\e[' '_ui_color_reply emits SGR in rich mode' || return 1
+  fi
+  functions[_ui_plain_mode]=$saved_plain
+  functions[_ui_is_rich_terminal]=$saved_rich
+
   NO_COLOR=1 _ui_panel_prefix_reply
   assert_equals "$REPLY" '' '_ui_panel_prefix_reply is empty under NO_COLOR' || return 1
   NO_COLOR=1 _ui_color_reply accent

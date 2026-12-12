@@ -208,7 +208,7 @@ _fzf_validate() {
   if [[ -n $requested_path ]]; then
     fzf_path=$requested_path
   else
-    fzf_path=$(command -v fzf 2>/dev/null) || {
+    fzf_path=$(builtin whence -p fzf 2>/dev/null) || {
       _fzf_set_state '<missing>' blocked missing
       return 1
     }
@@ -262,7 +262,7 @@ _fzf_is_ready_cached() {
   emulate -L zsh
 
   local fzf_path
-  fzf_path=$(command -v fzf 2>/dev/null) || return 1
+  fzf_path=$(builtin whence -p fzf 2>/dev/null) || return 1
   [[ -n $fzf_path ]] || return 1
   fzf_path=${fzf_path:A}
   [[ ${_FZF_VERSION_STATE_BY_PATH[$fzf_path]-} == ready ]] || return 1
@@ -554,7 +554,7 @@ _fzf_initialize_zsh() {
   integer rc persistent=0
 
   if [[ -z $fzf_path || $fzf_path == '<missing>' ]]; then
-    fzf_path=$(command -v fzf 2>/dev/null) || {
+    fzf_path=$(builtin whence -p fzf 2>/dev/null) || {
       _fzf_set_state '<missing>' blocked missing
       return 1
     }
@@ -621,7 +621,7 @@ _fzf_initialize_zsh() {
   } > "$temp_file" || reason='integration setup failed'
 
   if [[ -z $reason ]]; then
-    zsh_path=$(command -v zsh 2>/dev/null) || zsh_path=''
+    zsh_path=$(builtin whence -p zsh 2>/dev/null) || zsh_path=''
     if [[ -z $zsh_path ]] || ! command "$zsh_path" -fn "$temp_file" >/dev/null 2>&1; then
       reason='invalid integration output'
     fi

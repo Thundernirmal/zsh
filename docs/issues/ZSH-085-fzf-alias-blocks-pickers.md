@@ -68,3 +68,4 @@ zsh manual, `whence -p` and `command -v`.
 ## Work log
 
 - 2026-12-12: report verified in review; queued for its phase (see the index).
+- 2026-12-12 (phase 1): fixed. `40-fzf.zsh` resolves fzf (lines 211, 265, 557) and the validation zsh (line 624) with `builtin whence -p`, a PATH search that ignores aliases and functions. New `test_fzf_wrapper_names` in `scripts/test-init.zsh` covers an alias, a function, and a missing binary behind an alias. Before the fix it reports `alias=1,1 function=1 missing=1,version check failed`; after, `alias=0,0 function=0 missing=1,missing`. GUIDE.md *Zoxide and fzf* notes that wrappers are ignored during resolution.

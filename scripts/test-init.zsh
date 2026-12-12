@@ -792,6 +792,53 @@ print -r -- "states=$ready_one,$ready_two,$blocked_one,$blocked_two,$ready_again
   command rm -rf -- "$case_dir"
 }
 
+# ZSH-085: an alias or function named fzf must not replace the executable path.
+test_fzf_wrapper_names() {
+  local case_dir ready_bin empty_bin script_file stdout_file stderr_file output cmd_status
+
+  case_dir=$(mktemp -d "$tmp_home/fzf-wrapper.XXXXXX") || return 1
+  ready_bin="$case_dir/ready-bin"
+  empty_bin="$case_dir/empty-bin"
+  prepare_fzf_fakebin "$ready_bin" 0.68.0 0 ok 1 || return 1
+  command mkdir -p -- "$empty_bin" || return 1
+  script_file="$case_dir/wrapper.zsh"
+  stdout_file="$case_dir/stdout"
+  stderr_file="$case_dir/stderr"
+
+  print -r -- 'source "$HOME/.config/zsh/init.zsh"
+alias fzf="fzf --height 40%"
+_fzf_validate; alias_rc=$?
+alias_path=$_FZF_CHECKED_PATH
+_fzf_is_ready_cached; alias_cached=$?
+unalias fzf
+fzf() { command fzf "$@"; }
+_FZF_VERSION_STATE_BY_PATH=() _FZF_VERSION_FOUND_BY_PATH=()
+_fzf_require_ready; function_rc=$?
+function_path=$_FZF_CHECKED_PATH
+alias fzf="fzf --height 40%"
+PATH="$FZF_TEST_EMPTY_BIN"
+_fzf_validate; missing_rc=$?
+print -r -- "alias=$alias_rc,$alias_cached function=$function_rc missing=$missing_rc,$_FZF_FOUND"
+print -r -- "alias_path=$alias_path"
+print -r -- "function_path=$function_path"' > "$script_file"
+
+  HOME="$tmp_home" \
+    XDG_CACHE_HOME="$case_dir/cache" \
+    PATH="$ready_bin" \
+    FZF_TEST_EMPTY_BIN="$empty_bin" \
+    FZF_TEST_LOG="$case_dir/fzf.log" \
+    "$zsh_bin" -dfc 'source "$1"' zsh "$script_file" >"$stdout_file" 2>"$stderr_file"
+  cmd_status=$?
+  output=$(file_contents "$stdout_file")
+
+  assert_status "$cmd_status" 0 'fzf wrapper-name fixture completes' || return 1
+  assert_contains "$output" 'alias=0,0 function=0 missing=1,missing' 'an fzf alias or function keeps pickers ready; a missing binary still reports missing' || return 1
+  assert_contains "$output" "alias_path=$ready_bin/fzf" 'an fzf alias resolves to the executable' || return 1
+  assert_contains "$output" "function_path=$ready_bin/fzf" 'an fzf function resolves to the executable' || return 1
+
+  command rm -rf -- "$case_dir"
+}
+
 test_fzf_generated_guards() {
   local case_dir ready_bin blocked_bin script_file stdout_file stderr_file log_file widget_log
   local output diagnostics cmd_status
@@ -1364,6 +1411,7 @@ main() {
   test_fzf_partial_integration_rollback || return 1
   test_fzf_phantom_widget_activation || return 1
   test_fzf_path_cache || return 1
+  test_fzf_wrapper_names || return 1
   test_fzf_generated_guards || return 1
   test_fzf_theme_option_refresh || return 1
   test_fzf_dependency_checker || return 1

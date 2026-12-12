@@ -69,3 +69,4 @@ Run `zsh scripts/test-functions.zsh` in a real terminal and piped, then run `zsh
 ## Work log
 
 - 2026-12-12: report verified in review; queued for its phase (see the index).
+- 2026-12-12 (phase 1): fixed. The Q3 block in `scripts/test-functions.zsh` now stubs `_ui_plain_mode` and `_ui_is_rich_terminal` explicitly for a plain pass and a rich pass, compares each reply form with its printing form under the same mode, and restores the previous stubs. New rich-mode assertions check that the panel gutter and SGR are emitted. Verified: `zsh scripts/test-functions.zsh` exits 0 in a real Rex terminal and when piped (362 checks); the full runner passes in a real terminal (2769 checks).
