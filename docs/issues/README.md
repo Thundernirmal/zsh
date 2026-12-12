@@ -1,18 +1,15 @@
 # Open issue reports
 
-This directory tracks unresolved findings and their repair requirements. Reports contain evidence, reproduction steps, expected behavior, and acceptance criteria. Completed or declined findings remain in Git history; [GUIDE.md](../../GUIDE.md) describes current behavior.
+This directory tracks unresolved findings and their repair requirements. Completed or declined reports are removed once verified and remain in Git history; [`GUIDE.md`](../../GUIDE.md) documents current behavior.
 
 ## Issue index
 
-| ID | Report | Priority |
-| --- | --- | --- |
+No reports are open.
 
-No reports are open. Completed findings are retained in Git history.
+## Filing and closing reports
 
-## Report structure and verification
-
-Use [TEMPLATE.md](TEMPLATE.md) for the metadata and ten-section structure. Review comments clarify disputed evidence and supersede conflicting proposed acceptance criteria.
-
-Follow [AGENTS.md](../../AGENTS.md) for required verification and documentation ownership. Reproductions must isolate optional tools and use synthetic credentials and package fixtures instead of real upgrades or cleanup.
-
-The requested repair workflow is: fix one coherent issue, commit it, obtain subagent review, address findings, and then proceed to the next issue. Remove each resolved report and index entry once verified; preserve the explanation in its commit. IDs are stable and must not be renumbered or reused; ZSH-049 through ZSH-080 were used by the fix/e2e-review commits, ZSH-081 through ZSH-083 were resolved by the E2E audit follow-up commits, and ZSH-084 through ZSH-102 were resolved by PR #54 (the 2026-12-12 terminal review and its follow-ups), so the next new report starts at ZSH-103.
+- Use [`TEMPLATE.md`](TEMPLATE.md) for new reports.
+- Follow [`AGENTS.md`](../../AGENTS.md) for documentation ownership and required verification (`zsh scripts/run-tests.zsh`).
+- Isolate optional tools and use synthetic credentials or package fixtures in reproductions—never live credentials or destructive package operations.
+- Remove each resolved report and its index entry once verified, keeping the explanation in the commit message.
+- Issue IDs are stable and never reused. The next new report starts at `ZSH-103`.

@@ -1,24 +1,26 @@
 # Shared Zsh Config
 
+> **[zsh.nirmalkatariya.com](https://zsh.nirmalkatariya.com/)** — Interactive documentation, searchable command catalogue, and tips browser.
+
 A portable, versioned Zsh layer for GNU/Linux. It adds predictable interactive defaults, fast navigation and search, fuzzy pickers, package helpers, completion, and searchable command help while leaving machine-specific setup in `~/.zshrc`.
 
-[`init.zsh`](./init.zsh) is the entrypoint and the executable source of truth. The complete command reference and every important caveat live in [`GUIDE.md`](./GUIDE.md).
+[`init.zsh`](./init.zsh) is the entrypoint and executable source of truth. Full command behavior, options, and caveats live in [`GUIDE.md`](./GUIDE.md) and on [the documentation site](https://zsh.nirmalkatariya.com/).
 
 ## Quick start
 
-This repository must live at `~/.config/zsh` because `init.zsh` loads its modules from that fixed location. Clone it into an empty target directory:
+Clone the repository to `~/.config/zsh` (`init.zsh` loads modules from that fixed path):
 
 ```sh
 git clone https://github.com/Thundernirmal/zsh.git "$HOME/.config/zsh"
 ```
 
-Source it near the end of `~/.zshrc`. With Oh My Zsh, source it after `oh-my-zsh.sh` so the shared aliases take precedence (Oh My Zsh already runs `compinit`). Without a framework, run `compinit` first:
+Source it near the end of `~/.zshrc`. With Oh My Zsh, source it after `oh-my-zsh.sh` so shared aliases take precedence (Oh My Zsh already runs `compinit`). Without a framework, run `compinit` first:
 
 ```zsh
 # Optional: choose a built-in palette before loading the shared layer.
 typeset -g ZSH_UI_THEME=nord
 
-# Standalone setup without Oh My Zsh (skip when the framework runs compinit).
+# Standalone setup without Oh My Zsh (skip when your framework runs compinit).
 autoload -Uz compinit && compinit -i
 
 if [ -r "$HOME/.config/zsh/init.zsh" ]; then
@@ -26,9 +28,7 @@ if [ -r "$HOME/.config/zsh/init.zsh" ]; then
 fi
 ```
 
-Without `compinit`, shells start normally but command-specific Tab completion stays disabled. Zoxide startup also supports `NO_UNSET` when shell hook arrays have not been created. Unreadable modules are skipped the same quiet way, so one bad file does not prevent startup.
-
-Reload the shell, check the installation, and discover the commands:
+Reload the shell, check dependencies, and explore the commands:
 
 ```zsh
 exec zsh
@@ -39,44 +39,45 @@ tips
 ztheme list
 ```
 
-`zdoctor` reports installation, tool, and integration problems without touching the network or Secret Service unless asked (`--network`, `--secrets`). `zhelp` searches every command and queues an editable example; it never runs the example. General helpers support `--help`; the [function reference](./GUIDE.md#function-reference) covers their options and safety rules.
+`zdoctor` checks your install, tools, and integrations locally without touching the network or Secret Service unless you pass `--network` or `--secrets`. `zhelp` searches commands and queues an editable example without running it. Most helpers accept `--help`.
 
-Fuzzy pickers share one themed, responsive frame, with file previews limited to the first 200 lines. Use Ctrl+P to toggle a preview and Ctrl+/ to toggle wrapping. Glyphs default to Nerd Font icons in UTF-8 locales; set `NO_NERD_FONT=1` or `ZSH_UI_GLYPHS=unicode` otherwise (see [terminal output modes](./GUIDE.md#terminal-output-modes) and [finder sizing](./GUIDE.md#finder-layout-and-option-precedence)).
+Fuzzy pickers share a themed, responsive frame with Ctrl+P to toggle previews and Ctrl+/ to toggle wrapping. Glyphs default to Nerd Font icons in UTF-8 locales; set `NO_NERD_FONT=1` or `ZSH_UI_GLYPHS=unicode` if you do not use a Nerd Font (see [Terminal output modes](./GUIDE.md#terminal-output-modes)).
 
 ## What it provides
 
-- Shared history, directory-stack navigation, explicit dotfile globbing, and lightweight completion tuning, including offline cached Nix candidates.
+- Shared history, directory-stack navigation, explicit dotfile globbing, and lightweight Tab completion.
 - Guarded `zoxide` and `fzf` integration with validated caches and Ctrl+R, Ctrl+T, Alt+C, and `zi` pickers.
-- File, content search, Git, network, disk-usage, and process helpers with pipe-friendly output. `ff` skips `.git` directories by default. `ff --pick` and `ft --pick` open a chosen [search result](./GUIDE.md#ff-and-ft) in your editor, with `ft` jumping to the matching line in common terminal and GUI editors. Native `mkdir`, `cp`, `mv`, and `rm` behavior is left unchanged.
-- `upkg` for update inventories, upgrades, search, and cleanup across detected package managers, with per-manager and total [elapsed time](./GUIDE.md#elapsed-time) including native prompt waits, plus optional `npkg` for fresh, bounded-parallel Nix profile checks and package operations.
-- Optional `cgm` credential storage through Linux Secret Service.
-- Shared themes for dashboards and every fzf entry point through `ztheme`, with plain-text fallbacks.
-- On-demand `tips` that only mention tools you have installed; `tips <query>` and `tips --all` [search or list them](./GUIDE.md#tips).
+- Pipe-friendly file, search, Git, network, disk-usage, and process helpers, including interactive [`ff --pick` and `ft --pick`](./GUIDE.md#ff-and-ft). Native `cat`, `mkdir`, `cp`, `mv`, and `rm` behavior is left unchanged.
+- [`upkg`](./GUIDE.md#package-manager-upkg) for update inventories, search, upgrades, and cleanup across detected package managers, plus optional [`npkg`](./GUIDE.md#nix-profile-manager-npkg) for Nix profiles.
+- Optional [`cgm`](./GUIDE.md#credential-manager-cgm) credential storage backed by Linux Secret Service.
+- Shared dashboard and fzf palettes via `ztheme`, with automatic plain-text fallbacks.
+- On-demand [`tips`](./GUIDE.md#tips) filtered to the tools installed on your machine (`tips`, `tips --all`, `tips <query>`).
 
-Upgrade and cleanup previews never install or remove packages, but they can contact the network and write caches. See [the package workflow reference](./GUIDE.md#package-manager-upkg) and [search behavior](./GUIDE.md#search-behavior).
+Package previews never install or remove packages, though native queries may contact the network or update caches.
 
 ## Requirements
 
-The dependency checker treats these as required for the intended setup:
+Required for the full setup:
 
 - `zsh`, `git`, `curl`, and `ss`
 - `lsd` and `zoxide`
 - stable `fzf` 0.68.0 or newer
 
-Captured package queries require readable Linux `/proc` process identities and `setsid` from util-linux; optional per-task child lists are not required. Optional integrations use `bat` or `batcat` (for the highlighted `bcat` viewer and previews; `cat` itself is never redefined), `tree`, `fd` or `fdfind`, `rg`, `jq`, `secret-tool`, and Nix. Optional `checkupdates` (`pacman-contrib`, requiring `fakeroot`) enables fresh Pacman inventories using a separate database. When Nix is installed, `nix-collect-garbage` enables the cleanup path. Missing optional tools either disable a feature or select a documented fallback.
+Optional integrations use `bat`/`batcat` (for `bcat` and previews), `tree`, `fd`/`fdfind`, `rg`, `setsid` (util-linux, for captured package queries), `jq`, `secret-tool`, `gdbus`, `checkupdates` + `fakeroot` (for fresh Pacman inventories), and `nix` + `nix-collect-garbage`. Missing optional tools disable their feature or select a documented fallback.
 
-If the packaged fzf is older than 0.68.0, upgrade it through a current package source or follow the upstream installation link printed by `scripts/check-deps.sh`.
+If your distro ships an fzf older than 0.68.0, upgrade it via a current package source or the upstream link printed by `scripts/check-deps.sh`.
 
-The configuration targets GNU/Linux only; macOS and BSD are not supported.
+GNU/Linux only; macOS and BSD are not supported.
 
 ## Configuration boundary
 
-This repository does not manage Oh My Zsh, Starship, PATH setup, `compinit`, or host-specific configuration. Keep those in `~/.zshrc` and source this shared layer afterward. Unreadable modules are skipped so one missing optional file does not prevent shell startup; run `zdoctor` when a feature is silently missing.
+This repository does not manage Oh My Zsh, Starship, `PATH`, `compinit`, or host-specific settings—keep those in `~/.zshrc`. Unreadable modules are skipped silently so one bad file cannot break shell startup; run `zdoctor` if a feature is missing.
 
 ## Documentation
 
-- [`GUIDE.md`](./GUIDE.md) — setup, full command reference, dependencies, workflows, and gotchas
-- [`docs/issues/README.md`](./docs/issues/README.md) — unresolved issue tracker and consistent report template
-- [`AGENTS.md`](./AGENTS.md) — repository maintenance rules and required verification
+- [zsh.nirmalkatariya.com](https://zsh.nirmalkatariya.com/) — searchable web docs, command reference, and tips browser
+- [`GUIDE.md`](./GUIDE.md) — full in-repo reference, setup details, dependencies, workflows, and gotchas
+- [`AGENTS.md`](./AGENTS.md) — maintenance rules, website compatibility, and verification
+- [`docs/issues/README.md`](./docs/issues/README.md) — open issue tracker and report template
 
-For changes, follow the documentation ownership rules and run `zsh scripts/run-tests.zsh`; the maintenance contract and native picker test coverage are in [`GUIDE.md`](./GUIDE.md#maintenance-and-verification).
+Run `zsh scripts/run-tests.zsh` after changes; see [Maintenance and verification](./GUIDE.md#maintenance-and-verification).
