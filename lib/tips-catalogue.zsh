@@ -70,7 +70,7 @@ if [[ ${_FZF_STATE:-blocked} == ready ]] && [[ -o interactive ]] && [[ -z ${ZSH_
     "Run fkill TERM to stop selected processes; use fkill 9 only to force"
     "Run fkill --all to include processes from all users"
     "Run fbr to pick a branch and check it out or enter its worktree"
-    "Run fbr <query> to start the branch picker with that filter"
+    "Run fbr <query> to filter branches and press Ctrl-P to toggle the log preview"
     "Run ff --pick <pattern> to choose a match and open it in your editor"
     "Run ft --pick <pattern> to open a matching line at its line number"
     "Use [WT] in fbr to spot branches checked out in another worktree"

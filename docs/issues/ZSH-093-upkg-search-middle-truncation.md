@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Reviewed |
+| Status | Approved |
 | Priority | P2: readability of search results |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -87,3 +87,4 @@ GUIDE.md *Package manager: upkg*, search paragraph.
   - Confirmed: at 113 columns, whole date versions and end cuts on word boundaries; at 80 columns, end cuts within the 16-cell version column; untruncated piped output; fbr's two-argument `_ui_truncate_end_reply` call unaffected.
   - Follow-up: a cut that already ends a word now keeps that word (`aaaaaa bb...`, not `aaaaaa...`); a new assertion covers it.
   - Accepted: the PTY oracle reuses the end-cut helper for versions and descriptions, so the independent behaviour checks are the assertions in `scripts/test-upkg.zsh`.
+- 2026-12-12 (PR #54): **Approved.** The search fixtures preserve version and description prefixes when space runs out.

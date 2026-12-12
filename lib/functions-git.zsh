@@ -171,6 +171,13 @@ _fbr_ref_rows() {
   # takes them all. Cut text stays searchable through each row's search field.
   _zsh_theme_fzf_list_width_reply 1 || REPLY=60
   row_width=$REPLY
+  # Ctrl-P hides the preview without rebuilding the rows. Keep field 2
+  # beyond the expanded list while fitting the subject to the split pane.
+  local search_gap=''
+  _zsh_theme_fzf_list_width_reply 0 || REPLY=$row_width
+  if (( REPLY > row_width )); then
+    printf -v search_gap '%*s' "$(( REPLY - row_width ))" ''
+  fi
   (( relative_width > 24 )) && relative_width=24
   available=$(( row_width - relative_width - 2 ))
   branch_width=$(( available / 2 ))
@@ -182,7 +189,7 @@ _fbr_ref_rows() {
   for (( index = 1; index <= ${#refs}; index++ )); do
     ref=${refs[index]}
     _fbr_format_entry "${branches[index]}" "${relatives[index]}" "${subjects[index]}" "${worktree_paths[$ref]-}" \
-      "$badge_color" "$badge_reset" "$branch_width" "$relative_width" "$ref" "$row_width" || return $?
+      "$badge_color" "$badge_reset" "$branch_width" "$relative_width" "$ref" "$row_width" "$search_gap" || return $?
     print -r -- "$REPLY"
   done
 }

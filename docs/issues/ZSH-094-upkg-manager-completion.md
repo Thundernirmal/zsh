@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Reviewed |
+| Status | Approved |
 | Priority | P2: completion noise; the commands reject or skip such managers later |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -73,3 +73,4 @@ Extend `scripts/test-completions.zsh` with PATH-stubbed managers, then run `zsh 
   - GUIDE.md *Completion* is updated.
 - 2026-12-12 (phase 4 review): a subagent review of dd2b9cb and a7c2cf9 found the issue fixed with no medium or high regressions. The full suite passed with 2,848 ok in a real Rex terminal and piped. Visual checks ran in a clean shell loading the review worktree.
   - Confirmed: only detected managers are offered for `--only`, `--skip=`, and `--only dnf,`, with alternates marked; stubs prove nothing executes. `_upkg_detect_managers` matches the previous implementation in 10 PATH combinations.
+- 2026-12-12 (PR #54): **Approved.** Completion uses detected managers and does not run their executables.

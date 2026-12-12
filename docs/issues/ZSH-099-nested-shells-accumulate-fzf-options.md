@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Reviewed |
+| Status | Approved |
 | Priority | P2: stale presentation overrides current settings and fixes in every nested shell, and the environment grows on each nesting; pickers still open |
 | Audit date | 2026-12-12 |
 | Audited baseline | `d8e0e10` on `docs/terminal-review-issues` (the behavior predates this branch) |
@@ -84,3 +84,4 @@ Add the nested-shell regression above and run `zsh scripts/run-tests.zsh`. Check
   - Follow-up: `ztheme`'s rollback list (`state_names`) now saves and restores the eight `_ZSH_FZF_MARK_*` markers, so a failed refresh cannot leave a value with a mismatched marker. `test_custom_theme_atomicity` covers this and fails without the fix.
   - Follow-up: GUIDE.md notes that a `~/.zshrc` line appending to the inherited value still adds one copy per nesting level; set such options idempotently or via `ZSH_FZF_EXTRA_OPTS`.
   - Accepted: a corrupt oversized marker number prints a zsh truncation warning, and a locale change between parent and child takes the whole value once.
+- 2026-12-12 (PR #54): **Approved.** Nested shell tests cover stable option lengths, user flags and appended options.

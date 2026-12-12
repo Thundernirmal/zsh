@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Reviewed |
+| Status | Approved |
 | Priority | P1: the required verification command fails locally and stops every later suite |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -71,3 +71,4 @@ Run `zsh scripts/test-functions.zsh` in a real terminal and piped, then run `zsh
 - 2026-12-12: report verified in review; queued for its phase (see the index).
 - 2026-12-12 (phase 1): fixed. The Q3 block in `scripts/test-functions.zsh` now stubs `_ui_plain_mode` and `_ui_is_rich_terminal` explicitly for a plain pass and a rich pass, compares each reply form with its printing form under the same mode, and restores the previous stubs. New rich-mode assertions check that the panel gutter and SGR are emitted. Verified: `zsh scripts/test-functions.zsh` exits 0 in a real Rex terminal and when piped (362 checks); the full runner passes in a real terminal (2769 checks).
 - 2026-12-12 (phase 1 review): a subagent reviewed commit `3384101` from a detached worktree and found the issue fixed with no regressions. The suite passes in a real Rex terminal (exit 0, 2769 checks) and when piped. The old test still fails in that terminal. A deliberately broken `_ui_color` is caught by the rich pass. Remaining limit, older than this fix: `$(...)` strips trailing newlines, so the comparison cannot tell `print -r` from `print -nr`.
+- 2026-12-12 (PR #54): **Approved.** The runner exercises both output modes and compares the rich variants under the same conditions.

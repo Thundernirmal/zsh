@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Reviewed |
+| Status | Approved |
 | Priority | P2: noisy results; no data risk |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -80,3 +80,4 @@ fd manual, `--hidden` and `--exclude`.
   - Confirmed: fd and find-only backends, `--no-ignore`, `.git` as the search path, leading-dash paths, `--no-hidden`, and `ff --pick` with no `.git` rows.
   - Follow-up: fd now uses `--exclude .git/`, so like find it skips only `.git` directories and still lists a `.git` file (worktrees, submodules); tests cover both backends. The find note for `--no-ignore` now says it stops skipping `.git` directories.
   - Accepted: a find-fallback search root containing glob characters is matched as a pattern by `-path`, as the existing hidden-root branch already did.
+- 2026-12-12 (PR #54): **Approved.** Both search backends skip Git directories by default and retain the `--no-ignore` opt-in.

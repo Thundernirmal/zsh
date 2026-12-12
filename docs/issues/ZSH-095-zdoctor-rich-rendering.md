@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Reviewed |
+| Status | Approved |
 | Priority | P2: visual inconsistency; diagnostics are correct |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -72,3 +72,4 @@ Update `scripts/test-doctor.zsh` rich-mode assertions, then run `zsh scripts/run
   - GUIDE.md describes the row format in both modes.
 - 2026-12-12 (phase 3 review): a subagent review of 3255f25 found the issue fixed with no blocking regressions. The full suite passed with 2,827 ok in a real Rex terminal and piped. Visual checks ran in fresh Rex windows with a clean environment, against the parent commit's output.
   - Confirmed: icons in all three tiers, status colours, unchanged plain output, and exit status 1 on failure.
+- 2026-12-12 (PR #54): **Approved.** Rich diagnostics use the panel gutter and status styling. The plain output fixture remains intact.

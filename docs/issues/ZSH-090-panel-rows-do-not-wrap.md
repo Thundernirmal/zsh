@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Reviewed |
+| Status | Approved |
 | Priority | P2: broken layout in help output at common widths |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -71,3 +71,4 @@ Add `scripts/test-ui-pty.py` or `test-functions.zsh` cases for a long value at 6
   - Confirmed: at 80 and 64 columns, no `upkg --help` line exceeds the terminal and continuations keep the gutter. Short values are byte-identical to the parent in the rich, ASCII, and NO_COLOR tiers.
   - Follow-up: `_ui_panel_kv` skips measuring when twice the label and value length fits 56 cells, since rich mode guarantees 60 columns and no character is wider than two cells. This restores the parent's cost for short rows and avoids a `tput` fork per call when `COLUMNS` is unset.
   - Accepted: a long CJK value with no spaces costs about 12 ms per call; a word splits on the first line when a very long label leaves under 20 cells; a wide character in a one-cell room adds empty lines; SGR or tab characters inside a value are not measured (no caller passes them).
+- 2026-12-12 (PR #54): **Approved.** The narrow help fixtures check wrapping and the continuation gutter.

@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Reviewed |
+| Status | Approved |
 | Priority | P2: readability; no incorrect data |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -71,3 +71,4 @@ GUIDE.md *Function reference*, `ports` and `path`.
   - GUIDE.md describes both.
 - 2026-12-12 (phase 3 review): a subagent review of 3255f25 found the issue fixed with no blocking regressions. The full suite passed with 2,827 ok in a real Rex terminal and piped. Visual checks ran in fresh Rex windows with a clean environment, against the parent commit's output.
   - Confirmed: 99 sockets collapse to 65 rows; plain `ports` has the same line count as `ss -tulnp`. Duplicate notes fit at 80 and 60 columns. Accepted: an empty PATH entry and a literal `.`, or `/usr/bin` and `/usr/bin/`, count as different entries.
+- 2026-12-12 (PR #54): **Approved.** The socket and PATH fixtures distinguish repeated entries in rich mode and preserve plain output.

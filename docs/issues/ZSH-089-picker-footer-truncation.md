@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Reviewed |
+| Status | Approved |
 | Priority | P2: users lose the Esc and wrap hints; no functional failure |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -71,3 +71,4 @@ GUIDE.md *Zoxide and fzf* key-hint descriptions.
 - 2026-12-12 (phase 2 review): a subagent reviewed `dd091f1` from a detached worktree, in fresh Rex windows that loaded the worktree's config at 113, 100, 80, 64, 50, 40, and 36 columns. The suite passed in a real terminal (exit 0, 2786 checks) and when piped. Verdict: fixed at the acceptance widths (113 and 64). Two low-severity problems were found and fixed in the phase 2 review commit:
   - Below about 43 columns the action-plus-Esc pair overflowed and fzf cut `Esc close`. The fitter now falls back to `Esc close` alone. Multi-select footers drop `Tab mark`, then the action, keeping `Selected N  Esc close` in both the starting and live forms.
   - The footer room was one cell short, because it reused the row width, which reserves a pointer cell. So Ctrl-T dropped `Ctrl-/ wrap` at 113 columns; the earlier log entry wrongly said it kept all four hints. Footers now get one more cell. Tests cover the 52-cell split-layout footer and the narrow multi-select footer. Checked live: fbr at 40 columns shows `Esc close`; fkill at 100 columns keeps `Tab mark` and counts marks (cancelled with Esc); Ctrl-T in a clean tab keeps all four hints.
+- 2026-12-12 (PR #54): **Approved.** The compact picker footers retain `Esc close` as hints are dropped.

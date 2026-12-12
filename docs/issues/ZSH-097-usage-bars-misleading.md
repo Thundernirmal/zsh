@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Reviewed |
+| Status | Approved |
 | Priority | P2: misleading visual cue; numbers are correct |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -77,3 +77,4 @@ GUIDE.md *Function reference*, disk scanners.
   - GUIDE.md describes the bars and paths.
 - 2026-12-12 (phase 3 review): a subagent review of 3255f25 found the issue fixed with no blocking regressions. The full suite passed with 2,827 ok in a real Rex terminal and piped. Visual checks ran in fresh Rex windows with a clean environment, against the parent commit's output.
   - Confirmed: `<1%`, scaled bars, relative and absolute paths, and leading-dash targets (`-dash`, `./-dash`). Accepted: a typed `lib//` gives a `lib//file` label, and the `Bars` row shows for a single file.
+- 2026-12-12 (PR #54): **Approved.** The small-share label matches the bar. In Rex, `bigfiles .` showed relative names and distinct bars.

@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Reviewed |
+| Status | Approved |
 | Priority | P2: visual defect |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -79,3 +79,4 @@ GUIDE.md *Terminal output modes*.
   - GUIDE.md *Theme discovery and session switching* describes rich output.
 - 2026-12-12 (phase 3 review): a subagent review of 3255f25 found the issue fixed with no blocking regressions. The full suite passed with 2,827 ok in a real Rex terminal and piped. Visual checks ran in fresh Rex windows with a clean environment, against the parent commit's output.
   - Confirmed: the header lines up at columns 3 and 15 in `show nord` and `show terminal`; plain output is the same as the parent. Accepted: rich `show` keeps no title, which the issue allows.
+- 2026-12-12 (PR #54): **Approved.** The rich header aligns with the role and value columns, with plain output preserved.

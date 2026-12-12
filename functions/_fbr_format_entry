@@ -1,7 +1,7 @@
 emulate -L zsh
 
 # Usage: _fbr_format_entry <branch> <relative> <subject> <worktree> <badge-color>
-#   <badge-reset> <branch-width> <relative-width> <ref> [row-width]
+#   <badge-reset> <branch-width> <relative-width> <ref> [row-width] [search-gap]
 # REPLY is one tab-separated fbr row (ZSH-087):
 #   1  what the row shows: branch, date, and subject, padded and cut by terminal
 #      cells to fit ROW-WIDTH; with no row-width the subject is kept whole
@@ -65,4 +65,4 @@ if [[ -n $worktree_path && -n $badge_color ]]; then
   visible="${badge_color}[WT]${badge_reset}${visible[5,-1]}"
 fi
 
-REPLY="$visible"$'\t'"$safe_branch $safe_subject"$'\t'"$safe_branch"$'\t'"$safe_worktree"$'\t'"$identity"
+REPLY="${visible}${11-}"$'\t'"$safe_branch $safe_subject"$'\t'"$safe_branch"$'\t'"$safe_worktree"$'\t'"$identity"

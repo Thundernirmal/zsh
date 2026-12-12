@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Reviewed |
+| Status | Approved |
 | Priority | P1: a common user customization disables every fzf workflow with a misleading diagnostic |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -73,3 +73,4 @@ zsh manual, `whence -p` and `command -v`.
   - zdoctor (`lib/functions-system.zsh`) no longer counts an fzf alias as the binary. Before, it reported `fzf version is unparseable` instead of `required tool missing: fzf`. Covered by `test_fzf_wrapper_is_not_the_binary` in `scripts/test-doctor.zsh`.
   - `test_fzf_wrapper_names` now also covers a `zsh` alias during integration validation (line 624). Without the fix it fails.
   - GUIDE.md now says a wrapper's flags do not reach the pickers, and points to `ZSH_FZF_EXTRA_OPTS`.
+- 2026-12-12 (PR #54): **Approved.** With an fzf alias, validation resolved `/usr/bin/fzf` and both `fbr` and `zhelp` opened. The fixtures also cover functions and a missing binary.

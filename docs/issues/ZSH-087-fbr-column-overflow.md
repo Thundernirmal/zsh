@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Reviewed |
+| Status | Approved |
 | Priority | P2: visible rendering defect; branch selection still works |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -74,3 +74,4 @@ Related: ZSH-088, which has the same tab-column root cause in zhelp.
   - Performance: `_fbr_ref_rows` with 601 refs went from about 0.41 s to about 0.62 s because of the two passes. Accepted.
   - Follow-up in the phase 2 review commit: the `[WT]` badge stays whole when a branch name is cut. Before, the cut ate the badge's space (`[WT]...ranch`). GUIDE.md no longer says the worktree path is shown in the row; it is a hidden field, which was already true before this cycle.
   - Not changed: subjects cut inside fbr use `...` rather than `…`, because rows are built in a command substitution, which counts as plain mode. Branch cuts already worked this way. Width-specific PTY assertions were not added to `scripts/test-fzf-pty.py`; the rendering is covered by unit tests and checked live.
+- 2026-12-12 (PR #54): **Approved.** The split view keeps the date and subject visible. The separate Ctrl-P regression is fixed in [ZSH-100](ZSH-100-fbr-preview-toggle.md).
