@@ -383,8 +383,9 @@ _zsh_theme_fzf_list_width_reply() {
 }
 
 # Fits a footer hint line to the list pane, as REPLY (ZSH-089). Hints are
-# separated by two spaces; the first (the primary action) and the last (Esc
-# close) always stay, and hints just before Esc are dropped until it fits.
+# separated by two spaces. Hints just before the last one (Esc close) are
+# dropped until the line fits; when even the first hint and Esc close do not
+# fit, only the last hint remains, so Esc close is always visible.
 _zsh_theme_fzf_fit_footer_reply() {
   emulate -L zsh
 
@@ -396,11 +397,14 @@ _zsh_theme_fzf_fit_footer_reply() {
     REPLY=$footer
     return 0
   }
-  room=$REPLY
+  # Footers have no pointer column to reserve, so they get one more cell
+  # than list rows.
+  room=$(( REPLY + 1 ))
   hints=( "${(@s:  :)footer}" )
   while (( ${#${(j:  :)hints}} > room && ${#hints} > 2 )); do
     hints[-2]=()
   done
+  (( ${#${(j:  :)hints}} > room && ${#hints} > 1 )) && hints=( "${hints[-1]}" )
   REPLY=${(j:  :)hints}
 }
 

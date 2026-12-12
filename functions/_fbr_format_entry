@@ -17,17 +17,18 @@ if [[ $identity != refs/heads/?* && $identity != refs/remotes/?* ]] || [[ $ident
 fi
 local badge_color=$5 badge_reset=$6 row_width=${10-}
 integer branch_width=${7:-32} relative_width=${8:-14} used room
-local branch_display branch_field relative_field safe_branch safe_subject safe_worktree visible subject_field
+local branch_field relative_field safe_branch safe_subject safe_worktree visible subject_field
 
-if [[ -n $worktree_path ]]; then
-  branch_display="[WT] $branch"
+# A worktree badge stays whole; only the branch name is cut to fit beside it.
+_ui_safe_text_reply "$branch"
+if [[ -n $worktree_path ]] && (( branch_width > 8 )); then
+  _ui_pad_reply left "$(( branch_width - 5 ))" "$REPLY"
+  branch_field="[WT] $REPLY"
 else
-  branch_display=$branch
+  [[ -n $worktree_path ]] && REPLY="[WT] $REPLY"
+  _ui_pad_reply left "$branch_width" "$REPLY"
+  branch_field=$REPLY
 fi
-
-_ui_safe_text_reply "$branch_display"
-_ui_pad_reply left "$branch_width" "$REPLY"
-branch_field=$REPLY
 _ui_safe_text_reply "$relative"
 _ui_pad_reply left "$relative_width" "$REPLY"
 relative_field=$REPLY

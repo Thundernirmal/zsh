@@ -8,10 +8,10 @@ This directory tracks unresolved findings and their repair requirements. Reports
 | --- | --- | --- | --- | --- |
 | ZSH-084 | [the test runner fails when run from a terminal](ZSH-084-tty-dependent-test-failure.md) | P1 | 1 | Reviewed |
 | ZSH-085 | [an alias or function named fzf blocks every picker](ZSH-085-fzf-alias-blocks-pickers.md) | P1 | 1 | Reviewed |
-| ZSH-086 | [the zi preview lays out ls for the terminal width](ZSH-086-zi-preview-width.md) | P2 | 2 | Fixed |
-| ZSH-087 | [fbr fixed-width columns overflow the list and hide commit subjects](ZSH-087-fbr-column-overflow.md) | P2 | 2 | Fixed |
-| ZSH-088 | [zhelp names of eight or more characters misalign the columns](ZSH-088-zhelp-column-alignment.md) | P2 | 2 | Fixed |
-| ZSH-089 | [picker footer hints are cut off in split and narrow layouts](ZSH-089-picker-footer-truncation.md) | P2 | 2 | Fixed |
+| ZSH-086 | [the zi preview lays out ls for the terminal width](ZSH-086-zi-preview-width.md) | P2 | 2 | Reviewed |
+| ZSH-087 | [fbr fixed-width columns overflow the list and hide commit subjects](ZSH-087-fbr-column-overflow.md) | P2 | 2 | Reviewed |
+| ZSH-088 | [zhelp names of eight or more characters misalign the columns](ZSH-088-zhelp-column-alignment.md) | P2 | 2 | Reviewed |
+| ZSH-089 | [picker footer hints are cut off in split and narrow layouts](ZSH-089-picker-footer-truncation.md) | P2 | 2 | Reviewed |
 | ZSH-090 | [rich panel rows do not wrap long values](ZSH-090-panel-rows-do-not-wrap.md) | P2 | 3 | Open |
 | ZSH-091 | [ff lists files inside .git by default](ZSH-091-ff-searches-git-directory.md) | P2 | 4 | Open |
 | ZSH-092 | [the upkg dashboard shows Nix as a plain ASCII table and says "1 updates"](ZSH-092-upkg-dashboard-rendering.md) | P2 | 4 | Open |

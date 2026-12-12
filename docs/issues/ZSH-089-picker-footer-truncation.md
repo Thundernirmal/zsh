@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Fixed |
+| Status | Reviewed |
 | Priority | P2: users lose the Esc and wrap hints; no functional failure |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -68,3 +68,6 @@ GUIDE.md *Zoxide and fzf* key-hint descriptions.
 - 2026-12-12 (phase 2): fixed. New `_zsh_theme_fzf_fit_footer_reply` (`25-theme.zsh`) fits a footer to the list width. It drops the hints just before `Esc close` until the line fits, so the primary action and `Esc close` always stay. `_zsh_theme_fzf_context_args` applies it to every picker; preview-less widgets (Ctrl-R, Alt-C, completion) pass `0` so they measure the full width. `_fzf_picker_multi_args` fits its live `transform-footer` template too, dropping `Tab mark` before the selection count. The fzf and zoxide option signatures now include `COLUMNS`, so the next launch after a resize refits.
   - Verified live in Rex: at 113 columns fbr, ft --pick, and zhelp show `… Ctrl-P preview  Esc close`; ff --pick and Ctrl-T keep all four hints; at 64 columns every footer ends in `Esc close`; fkill at 100 columns drops `Tab mark` and keeps counting as items are marked (cancelled with Esc).
   - Tests: `scripts/test-theme.zsh` covers fitting at 113, 80, and 40 columns, preview-less measurement, the context arguments, and the multi-select footer in both narrow and wide form. GUIDE.md describes the fitting and the refit-on-reopen behaviour.
+- 2026-12-12 (phase 2 review): a subagent reviewed `dd091f1` from a detached worktree, in fresh Rex windows that loaded the worktree's config at 113, 100, 80, 64, 50, 40, and 36 columns. The suite passed in a real terminal (exit 0, 2786 checks) and when piped. Verdict: fixed at the acceptance widths (113 and 64). Two low-severity problems were found and fixed in the phase 2 review commit:
+  - Below about 43 columns the action-plus-Esc pair overflowed and fzf cut `Esc close`. The fitter now falls back to `Esc close` alone. Multi-select footers drop `Tab mark`, then the action, keeping `Selected N  Esc close` in both the starting and live forms.
+  - The footer room was one cell short, because it reused the row width, which reserves a pointer cell. So Ctrl-T dropped `Ctrl-/ wrap` at 113 columns; the earlier log entry wrongly said it kept all four hints. Footers now get one more cell. Tests cover the 52-cell split-layout footer and the narrow multi-select footer. Checked live: fbr at 40 columns shows `Esc close`; fkill at 100 columns keeps `Tab mark` and counts marks (cancelled with Esc); Ctrl-T in a clean tab keeps all four hints.

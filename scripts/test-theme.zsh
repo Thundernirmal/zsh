@@ -329,14 +329,23 @@ print -r -- "full:$REPLY"
 _zsh_theme_fzf_context_args Branches "Type to filter branches" "$footer"
 print -r -- "${reply[-1]}"
 _zsh_theme_fzf_context_args History "Type to filter history" "$footer" 0
-print -r -- "${reply[-1]}"')
+print -r -- "${reply[-1]}"
+_zsh_theme_fzf_fit_footer_reply "Enter insert  Ctrl-P preview  Ctrl-/ wrap  Esc close" 1
+print -r -- "split:$REPLY"
+source '"${repo_dir}"'/40-fzf.zsh
+COLUMNS=40
+_fzf_picker_multi_args remove
+print -r -- "narrow:$REPLY|${reply[2]}"')
   assert_equals "${${(f)output}[1]}" '71 55 90 44 51 104 45 56 20 ' 'list width follows COLUMNS, layout padding, and the preview split' || return 1
   assert_equals "${${(f)output}[2]}" '113:Enter worktree/checkout  Ctrl-P preview  Esc close' 'split-layout footers drop secondary hints to keep Esc visible' || return 1
   assert_equals "${${(f)output}[3]}" '80:Enter worktree/checkout  Ctrl-P preview  Ctrl-/ wrap  Esc close' 'footers that fit stay whole' || return 1
-  assert_equals "${${(f)output}[4]}" '40:Enter worktree/checkout  Esc close' 'the primary action and Esc close always remain' || return 1
+  assert_equals "${${(f)output}[4]}" '40:Esc close' 'a list too narrow for the action and Esc close keeps Esc close' || return 1
   assert_equals "${${(f)output}[5]}" 'full:Enter insert  Ctrl-P preview  Ctrl-/ wrap  Esc close' 'preview-less pickers measure the whole width' || return 1
   assert_equals "${${(f)output}[6]}" '--footer=Enter worktree/checkout  Ctrl-P preview  Esc close' 'picker context fits the footer to a preview layout by default' || return 1
   assert_equals "${${(f)output}[7]}" '--footer=Enter worktree/checkout  Ctrl-P preview  Ctrl-/ wrap  Esc close' 'picker context fits a preview-less footer to the whole list' || return 1
+  assert_equals "${${(f)output}[8]}" 'split:Enter insert  Ctrl-P preview  Ctrl-/ wrap  Esc close' 'a 52-cell footer fits the 113-column split layout' || return 1
+  [[ ${${(f)output}[9]} == 'narrow:Selected 0  Esc close|'*"printf 'Selected %s  Esc close"* ]]
+  assert_status "$?" 0 'a very narrow multi-select footer keeps the live count and Esc close in both forms' || return 1
 }
 
 test_ztheme_command() {

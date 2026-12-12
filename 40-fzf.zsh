@@ -306,15 +306,18 @@ _fzf_picker_preview_args() {
 _fzf_picker_multi_args() {
   emulate -L zsh
 
-  local action=${1:-select} tab_hint='  Tab mark'
+  local action=${1:-select} lead count_footer
   # The live footer is rebuilt on every mark, so fit its widest form
-  # (ZSH-089): drop the Tab hint before the selection count.
-  _zsh_theme_fzf_fit_footer_reply "Enter ${action}${tab_hint}  Selected 999  Esc close" 1
-  [[ $REPLY == *'Tab mark'* && $REPLY == *Selected* ]] || tab_hint=''
-  REPLY="Enter ${action}${tab_hint}  Selected 0  Esc close"
+  # (ZSH-089): drop the Tab hint first, then the action, keeping the count.
+  for lead in "Enter ${action}  Tab mark  " "Enter ${action}  " ''; do
+    count_footer="${lead}Selected 999  Esc close"
+    _zsh_theme_fzf_fit_footer_reply "$count_footer" 1
+    [[ $REPLY == "$count_footer" ]] && break
+  done
+  REPLY="${lead}Selected 0  Esc close"
   reply=(
     --multi
-    "--bind=multi:transform-footer:printf 'Enter ${action}${tab_hint}  Selected %s  Esc close\\n' \"\$FZF_SELECT_COUNT\""
+    "--bind=multi:transform-footer:printf '${lead}Selected %s  Esc close\\n' \"\$FZF_SELECT_COUNT\""
   )
 }
 

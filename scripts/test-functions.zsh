@@ -1004,7 +1004,7 @@ test_fbr_worktree_navigation() {
   assert_equals "$private_fpath_count" 1 're-sourcing keeps one trusted functions path' || return 1
 
   _fbr_format_entry worktree-test '21 hours ago' $'Tabbed\tsubject' '/tmp/work tree' '' '' 16 12 refs/heads/worktree-test
-  assert_equals "$REPLY" $'[WT] w...ee-test  21 hours ago  Tabbed\\tsubject\tworktree-test Tabbed\\tsubject\tworktree-test\t/tmp/work tree\trefs/heads/worktree-test' 'fbr aligns and sanitizes worktree rows while preserving the raw branch' || return 1
+  assert_equals "$REPLY" $'[WT] work...test  21 hours ago  Tabbed\\tsubject\tworktree-test Tabbed\\tsubject\tworktree-test\t/tmp/work tree\trefs/heads/worktree-test' 'fbr aligns and sanitizes worktree rows while preserving the raw branch' || return 1
 
   _fbr_format_entry 'unicode-λ-雪' 'now' $'control-\e[31m' '' '' '' 18 8 refs/heads/unicode-λ-雪
   assert_equals "$REPLY" $'unicode-λ-雪        now       control-\\e[31m\tunicode-λ-雪 control-\\e[31m\tunicode-λ-雪\t\trefs/heads/unicode-λ-雪' 'fbr pads CJK rows by terminal cells while sanitizing controls byte-for-byte' || return 1

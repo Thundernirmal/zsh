@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Fixed |
+| Status | Reviewed |
 | Priority | P2: the directory preview is unreadable in every split layout; no functional failure |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -69,3 +69,4 @@ fzf manual, *Preview window* (`FZF_PREVIEW_COLUMNS`); GNU coreutils `ls -w`.
 - 2026-12-12: report verified in review; queued for its phase (see the index).
 - 2026-12-12 (phase 2): fixed. The `zi` preview in `30-zoxide.zsh` passes `-w "${FZF_PREVIEW_COLUMNS:-${COLUMNS:-80}}"` to `ls`, so its columns wrap at the preview pane's width rather than the terminal's (fzf keeps `COLUMNS` at the terminal width inside previews). New check in `scripts/test-preview.py` sets `COLUMNS=113 FZF_PREVIEW_COLUMNS=40` and asserts no line is wider than 40. It fails without the fix (widest line 111). Checked live in Rex at 113 columns. GUIDE.md *Zoxide and fzf* notes the preview wraps to its pane.
   - Live check: confirmed in a fresh Rex tab (two `ls` columns inside a 52-column preview, no wrapped lines). In the long-lived review pane the old preview still showed, because nested shells had piled up copies of the old managed `_ZO_FZF_OPTS`, and fzf honours the last copy. That defect predates this fix and is filed as ZSH-099 (phase 3).
+- 2026-12-12 (phase 2 review): a subagent reviewed `dd091f1` from a detached worktree, in fresh Rex windows that loaded the worktree's config at 113, 100, 80, 64, 50, 40, and 36 columns. The suite passed in a real terminal (exit 0, 2786 checks) and when piped. Verdict: fixed. At 113 columns `zi` shows a two-column grid in the 52-column preview with no wrapped rows; at 64 columns the stacked preview is fine.

@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Fixed |
+| Status | Reviewed |
 | Priority | P2: visible rendering defect in the main discovery picker |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -72,3 +72,4 @@ Related: ZSH-087.
 
 - 2026-12-12: report verified in review; queued for its phase (see the index).
 - 2026-12-12 (phase 2): fixed. `_zsh_help_palette` (`lib/help-catalogue.zsh`) builds one visible field: the id padded to the longest id, the category padded to the longest category, then the summary, separated by two spaces. Usage, example, and status stay in fields 4–6 for the preview and `--accept-nth=5`. `--freeze-left` and the multi-field `--with-nth` are gone. Search coverage is unchanged: the old `--nth=1,2,3,4` never reached usage, because fzf applies `--nth` to the `--with-nth` output. Checked with `fzf --filter`. New test in `scripts/test-help.zsh` asserts that every row's summary starts in the same column; it fails without the fix. Verified live in Rex (Git, Navigation, Search, and Packages rows align).
+- 2026-12-12 (phase 2 review): a subagent reviewed `dd091f1` from a detached worktree, in fresh Rex windows that loaded the worktree's config at 113, 100, 80, 64, 50, 40, and 36 columns. The suite passed in a real terminal (exit 0, 2786 checks) and when piped. Verdict: fixed. At 113 columns `upkg-plan`, `npkg-remove`, `fkill`, `..`, and `croot` rows align. The preview shows the usage line, and Enter queues the example without running it.

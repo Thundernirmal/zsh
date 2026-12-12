@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Fixed |
+| Status | Reviewed |
 | Priority | P2: visible rendering defect; branch selection still works |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -70,3 +70,7 @@ Related: ZSH-088, which has the same tab-column root cause in zhelp.
   - Rejected along the way: freezing a branch-and-date lead field and letting fzf cut the subject. fzf's scroll marker overwrote the gap after the date, and cut branch names stopped matching (caught by `scripts/test-fzf-pty.py` with `qa-topic`).
   - Verified live in Rex at 64, 80, 100, and 113 columns (compact) and at 113 (roomy, minimal): the date is never cut, no marker touches the border, and queries for cut text (`e2e-ux`, `audited`) find their rows.
   - Tests: `scripts/test-functions.zsh` covers row filling, end cuts, the dropped subject, and the search field; `scripts/test-theme.zsh` covers the list-width arithmetic. The PTY suite passes (120 checks, including every fbr layout and width).
+- 2026-12-12 (phase 2 review): a subagent reviewed `dd091f1` from a detached worktree, in fresh Rex windows that loaded the worktree's config at 113, 100, 80, 64, 50, 40, and 36 columns. The suite passed in a real terminal (exit 0, 2786 checks) and when piped. Verdict: fixed. The date is never cut, no marker touches the border, and the search field never shows. Queries for cut text (`audited`, `e2e-ux`, the end of a cut subject, the middle of a cut branch) find their rows. Enter still creates a tracking branch for a remote and enters a worktree. CJK names and empty subjects stay aligned.
+  - Performance: `_fbr_ref_rows` with 601 refs went from about 0.41 s to about 0.62 s because of the two passes. Accepted.
+  - Follow-up in the phase 2 review commit: the `[WT]` badge stays whole when a branch name is cut. Before, the cut ate the badge's space (`[WT]...ranch`). GUIDE.md no longer says the worktree path is shown in the row; it is a hidden field, which was already true before this cycle.
+  - Not changed: subjects cut inside fbr use `...` rather than `…`, because rows are built in a command substitution, which counts as plain mode. Branch cuts already worked this way. Width-specific PTY assertions were not added to `scripts/test-fzf-pty.py`; the rendering is covered by unit tests and checked live.
