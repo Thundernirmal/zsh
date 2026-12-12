@@ -1,0 +1,74 @@
+# ZSH-091: ff lists files inside .git by default
+
+| Field | Value |
+| --- | --- |
+| Status | Open (Verified) |
+| Priority | P2: noisy results; no data risk |
+| Audit date | 2026-12-12 |
+| Audited baseline | `df878a6` on `master` |
+| Affected surface | `ff`, `ff --pick` |
+| Evidence | Captured in a Rex pane with fd installed |
+
+## Summary
+
+`ff` includes hidden entries by default, which is documented. With the fd backend this also walks the repository's `.git` directory, because fd treats `.git` as an ordinary hidden directory once `--hidden` is set. Git internals then outrank real files.
+
+## Affected code and documentation
+
+- `ff` in `lib/functions-files.zsh:509-516` (fd arguments) and `:525-534` (find fallback).
+- GUIDE.md:579 and Gotcha 5 (`ff` includes hidden entries by design).
+
+## Trigger and reproduction
+
+In this repository, run `ff --pick fzf`.
+
+Observed, with the first two results from `.git`:
+
+```text
+./.git/logs/refs/heads/codex/fix-zdoctor-blocked-fzf
+./.git/logs/refs/remotes/origin/codex/fix-zdoctor-··
+./40-fzf.zsh
+./scripts/test-fzf-pty.py
+```
+
+## Current behavior and impact
+
+Name searches in any Git work tree return reflog, ref, and object paths. These are rarely what a user wants, and opening them in an editor via `--pick` is unhelpful.
+
+## Root cause
+
+fd only skips `.git` through ignore rules or an explicit exclude; `--hidden` alone exposes it. The find fallback has no such rule either.
+
+## Fix goal and expected behavior
+
+Default searches exclude `.git` directories on every backend. `--no-ignore`, or a dedicated flag, can include them when explicitly requested. Other hidden entries remain included.
+
+## Implementation constraints
+
+Keep backend parity (fd, fdfind, find), the relative-path rules, and leading-dash protection. Document the exclusion in GUIDE.md and add a tip only if a new flag is user-facing.
+
+## Acceptance criteria
+
+- [ ] `ff fzf` in a Git work tree lists no path under `.git/` with fd or with find.
+- [ ] Hidden files outside `.git` are still found.
+- [ ] The documented opt-in includes `.git` again.
+
+## Validation plan
+
+Extend the ff backend tests in `scripts/test-functions.zsh` with a `.git` fixture, then run `zsh scripts/run-tests.zsh`.
+
+## References
+
+fd manual, `--hidden` and `--exclude`.
+
+## Review
+
+**Verdict:** Verified (2026-12-12, real Rex terminal).
+
+- Reproduced with `fd` (`ff --pick fzf`): `./.git/logs/refs/heads/codex/fix-zdoctor-blocked-fzf` and `./.git/logs/refs/remotes/origin/codex/fix-zdoctor-··` appear above `./40-fzf.zsh`.
+- Reproduced with the `find` fallback (isolated `PATH` containing only `find`): `ff fzf` likewise returns `./.git/logs/refs/...` ahead of `./40-fzf.zsh`.
+- Confirmed `lib/functions-files.zsh:509-516, 525-534` and `GUIDE.md:579` / Gotcha 5.
+
+## Work log
+
+- 2026-12-12: report verified in review; queued for its phase (see the index).

@@ -1,0 +1,68 @@
+# ZSH-087: fbr fixed-width columns overflow the list and hide commit subjects
+
+| Field | Value |
+| --- | --- |
+| Status | Open (Verified) |
+| Priority | P2: visible rendering defect; branch selection still works |
+| Audit date | 2026-12-12 |
+| Audited baseline | `df878a6` on `master` |
+| Affected surface | `fbr` |
+| Evidence | Captured in Rex panes at 113 and 64 columns with fzf 0.75.0 |
+
+## Summary
+
+Every fbr row is the branch padded to 32 cells, a tab, the relative date padded to 14 cells, a tab, then the subject. Those widths do not adapt to the list pane. In the split layout (about 55 columns) and in a 64-column terminal, the subject never shows and the date is clipped (`6 minutes ag`). fzf's `··` truncation mark lands at a different column on each row, and on some rows it replaces the right border.
+
+## Affected code and documentation
+
+- `_fbr_ref_rows` in `lib/functions-git.zsh:150-151`, which passes the fixed widths `32 14`.
+- `functions/_fbr_format_entry:11-30` (padding).
+- The fbr fzf arguments in `lib/functions-git.zsh:216-226` (`--delimiter=$'\t'`, `--with-nth=1,2,3`, `--freeze-left=1`).
+
+## Trigger and reproduction
+
+Run `fbr` in a repository with several branches, first in a 113-column terminal and then at 64 columns.
+
+Observed at 113 columns: rows such as `master                                  6 minutes ag┃` and `audit/e2e-ux-performance                15 minutes··┃`, with no subject. At 64 columns: `origin/master   9 minutes ago    ··`, where the `··` sits over the right border, and `17 minutes ago··  │` on the next row.
+
+## Current behavior and impact
+
+The commit subject, the most useful detail for recognising a branch, is never visible in the default layouts. The broken border makes the picker look corrupt.
+
+## Root cause
+
+The widths are constants chosen for a full-width list. With tab-separated display fields and `--freeze-left`, fzf's truncation places the ellipsis inconsistently once a row overflows.
+
+## Fix goal and expected behavior
+
+Rows fit the list pane. The branch and date columns shrink at narrow widths, and the subject uses whatever space remains. No `··` mark touches the border, and the date is never cut mid-word.
+
+## Implementation constraints
+
+Selection must keep using the hidden canonical ref field (`--accept-nth=5`), and the worktree badge must survive. Consider building the visible text as one space-padded field, keeping tabs only around the hidden fields. Row widths must be computed before fzf starts, so derive the list width from `COLUMNS` and the preview layout (`_zsh_theme_fzf_preview_window`).
+
+## Acceptance criteria
+
+- [ ] At 113 columns (split layout) a subject is visible on each row and no border cell is overwritten.
+- [ ] At 64 columns the date is not clipped and the border stays intact.
+- [ ] Selecting a row still activates the right worktree or branch.
+
+## Validation plan
+
+The existing fbr PTY coverage at 50–120 columns checks row visibility, filtering, and resizing, but not subject visibility or border integrity, which is why this passes CI. Add width-specific PTY assertions for both in `scripts/test-fzf-pty.py`, update the `_fbr_format_entry` tests, then run `zsh scripts/run-tests.zsh`.
+
+## References
+
+Related: ZSH-088, which has the same tab-column root cause in zhelp.
+
+## Review
+
+**Verdict:** Verified (2026-12-12, real Rex terminal at 113×38 and 64×30).
+
+- Reproduced `fbr` at 113 columns (split layout): commit subjects are completely hidden, relative dates are clipped (`27 minutes a`, `35 minutes··`), and truncation markers overwrite the center divider border (`┃o·`, `··`).
+- Reproduced `fbr` at 64 columns: `··` overwrites the right frame border on multiple rows (`origin/master ... 31 minutes ago   ··`, `backup/audit-e2e-pre-rewrite ... 7 days ago       e·`).
+- Confirmed fixed `32 14` widths and tab-delimited display args in `lib/functions-git.zsh:150-151, 216-226` and `functions/_fbr_format_entry:11-30`.
+
+## Work log
+
+- 2026-12-12: report verified in review; queued for its phase (see the index).
