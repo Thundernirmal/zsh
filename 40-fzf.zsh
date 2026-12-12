@@ -78,7 +78,7 @@ _fzf_export_config() {
     ''|*[!0-9]*) width_class=narrow ;;
     *) (( COLUMNS >= 100 )) && width_class=wide || width_class=narrow ;;
   esac
-  signature="${theme_signature}|${width_class}|${_FZF_INHERITED_DEFAULT_OPTS}|${_FZF_INHERITED_CTRL_T_OPTS}|${_FZF_INHERITED_CTRL_R_OPTS}|${_FZF_INHERITED_ALT_C_OPTS}|${_FZF_INHERITED_COMPLETION_OPTS}|${_FZF_INHERITED_COMPLETION_PATH_OPTS}|${_FZF_INHERITED_COMPLETION_DIR_OPTS}|${NO_COLOR:-}"
+  signature="${theme_signature}|${width_class}:${COLUMNS:-}|${_FZF_INHERITED_DEFAULT_OPTS}|${_FZF_INHERITED_CTRL_T_OPTS}|${_FZF_INHERITED_CTRL_R_OPTS}|${_FZF_INHERITED_ALT_C_OPTS}|${_FZF_INHERITED_COMPLETION_OPTS}|${_FZF_INHERITED_COMPLETION_PATH_OPTS}|${_FZF_INHERITED_COMPLETION_DIR_OPTS}|${NO_COLOR:-}"
   [[ ${_FZF_CONFIG_SIGNATURE_BY_PATH[$fzf_path]-} == "$signature" ]] && return 0
 
   _zsh_theme_fzf_chrome_opts || return 1
@@ -107,7 +107,7 @@ _fzf_export_config() {
   [[ -n $_FZF_INHERITED_CTRL_T_OPTS ]] && FZF_CTRL_T_OPTS+=" $_FZF_INHERITED_CTRL_T_OPTS"
   [[ -n ${NO_COLOR:-} ]] && FZF_CTRL_T_OPTS+=" $_ZSH_FZF_NO_COLOR_OPTS"
 
-  _zsh_theme_fzf_context_args History 'Type to filter history' 'Enter insert  Ctrl-P preview  Ctrl-/ wrap  Esc close'
+  _zsh_theme_fzf_context_args History 'Type to filter history' 'Enter insert  Ctrl-P preview  Ctrl-/ wrap  Esc close' 0
   context_args=( "${reply[@]}" )
   args=(
     "${context_args[@]}"
@@ -123,7 +123,7 @@ _fzf_export_config() {
   [[ -n $_FZF_INHERITED_CTRL_R_OPTS ]] && FZF_CTRL_R_OPTS+=" $_FZF_INHERITED_CTRL_R_OPTS"
   [[ -n ${NO_COLOR:-} ]] && FZF_CTRL_R_OPTS+=" $_ZSH_FZF_NO_COLOR_OPTS"
 
-  _zsh_theme_fzf_context_args Directories 'Type to filter directories' 'Enter cd  Esc close'
+  _zsh_theme_fzf_context_args Directories 'Type to filter directories' 'Enter cd  Esc close' 0
   context_args=( "${reply[@]}" )
   args=( "${context_args[@]}" --scheme=path --preview-window=hidden )
   _zsh_theme_join_shell_args "${args[@]}"
@@ -131,21 +131,21 @@ _fzf_export_config() {
   [[ -n $_FZF_INHERITED_ALT_C_OPTS ]] && FZF_ALT_C_OPTS+=" $_FZF_INHERITED_ALT_C_OPTS"
   [[ -n ${NO_COLOR:-} ]] && FZF_ALT_C_OPTS+=" $_ZSH_FZF_NO_COLOR_OPTS"
 
-  _zsh_theme_fzf_context_args Completions 'Type to filter completions' 'Enter insert  Esc close'
+  _zsh_theme_fzf_context_args Completions 'Type to filter completions' 'Enter insert  Esc close' 0
   args=( "${reply[@]}" )
   _zsh_theme_join_shell_args "${args[@]}"
   export FZF_COMPLETION_OPTS=$REPLY
   [[ -n $_FZF_INHERITED_COMPLETION_OPTS ]] && FZF_COMPLETION_OPTS+=" $_FZF_INHERITED_COMPLETION_OPTS"
   [[ -n ${NO_COLOR:-} ]] && FZF_COMPLETION_OPTS+=" $_ZSH_FZF_NO_COLOR_OPTS"
 
-  _zsh_theme_fzf_context_args Paths 'Type to filter paths' 'Enter insert  Tab mark  Esc close'
+  _zsh_theme_fzf_context_args Paths 'Type to filter paths' 'Enter insert  Tab mark  Esc close' 0
   args=( "${reply[@]}" --scheme=path )
   _zsh_theme_join_shell_args "${args[@]}"
   export FZF_COMPLETION_PATH_OPTS=$REPLY
   [[ -n $_FZF_INHERITED_COMPLETION_PATH_OPTS ]] && FZF_COMPLETION_PATH_OPTS+=" $_FZF_INHERITED_COMPLETION_PATH_OPTS"
   [[ -n ${NO_COLOR:-} ]] && FZF_COMPLETION_PATH_OPTS+=" $_ZSH_FZF_NO_COLOR_OPTS"
 
-  _zsh_theme_fzf_context_args Directories 'Type to filter directories' 'Enter insert  Esc close'
+  _zsh_theme_fzf_context_args Directories 'Type to filter directories' 'Enter insert  Esc close' 0
   args=( "${reply[@]}" --scheme=path --no-multi )
   _zsh_theme_join_shell_args "${args[@]}"
   export FZF_COMPLETION_DIR_OPTS=$REPLY
@@ -306,11 +306,15 @@ _fzf_picker_preview_args() {
 _fzf_picker_multi_args() {
   emulate -L zsh
 
-  local action=${1:-select}
-  REPLY="Enter ${action}  Tab mark  Selected 0  Esc close"
+  local action=${1:-select} tab_hint='  Tab mark'
+  # The live footer is rebuilt on every mark, so fit its widest form
+  # (ZSH-089): drop the Tab hint before the selection count.
+  _zsh_theme_fzf_fit_footer_reply "Enter ${action}${tab_hint}  Selected 999  Esc close" 1
+  [[ $REPLY == *'Tab mark'* && $REPLY == *Selected* ]] || tab_hint=''
+  REPLY="Enter ${action}${tab_hint}  Selected 0  Esc close"
   reply=(
     --multi
-    "--bind=multi:transform-footer:printf 'Enter ${action}  Tab mark  Selected %s  Esc close\\n' \"\$FZF_SELECT_COUNT\""
+    "--bind=multi:transform-footer:printf 'Enter ${action}${tab_hint}  Selected %s  Esc close\\n' \"\$FZF_SELECT_COUNT\""
   )
 }
 

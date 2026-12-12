@@ -468,6 +468,63 @@ _ui_truncate() {
   print -r -- "$REPLY"
 }
 
+# Usage: _ui_truncate_end_reply <width> <text>
+# Keeps the start of TEXT within WIDTH cells and ends a cut with the marker
+# ('…', or '...' in ASCII mode). Prose reads from the start, unlike paths, so
+# the cut never lands in the middle. Fitting text is returned unchanged;
+# trailing spaces before the marker are dropped.
+_ui_truncate_end_reply() {
+  emulate -L zsh
+  setopt MULTIBYTE
+
+  local width=$1 text=$2 marker='…' char prefix=''
+  local non_ascii_pattern='*[^ -~]*'
+  integer marker_width=1 limit prefix_width=0 index code char_width
+
+  (( width > 0 )) || {
+    REPLY=''
+    return 0
+  }
+  _ui_display_width "$text"
+  if (( REPLY <= width )); then
+    REPLY=$text
+    return 0
+  fi
+
+  if _ui_ascii_mode; then
+    marker='...'
+    marker_width=3
+  fi
+  if (( width <= marker_width )); then
+    marker=''
+    marker_width=0
+  fi
+  limit=$(( width - marker_width ))
+
+  if [[ $text != ${~non_ascii_pattern} ]]; then
+    prefix=${text[1,limit]}
+  else
+    for (( index = 1; index <= ${#text}; index++ )); do
+      char=${text[$index]}
+      (( code = #char ))
+      if (( code < 128 )); then
+        char_width=1
+      else
+        _ui_char_width $code
+        char_width=$REPLY
+      fi
+      (( prefix_width + char_width > limit )) && break
+      prefix+=$char
+      (( prefix_width += char_width ))
+    done
+  fi
+
+  while [[ $prefix == *' ' ]]; do
+    prefix=${prefix% }
+  done
+  REPLY="${prefix}${marker}"
+}
+
 _ui_pad_reply() {
   emulate -L zsh
 

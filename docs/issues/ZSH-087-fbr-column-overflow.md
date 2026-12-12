@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Open (Verified) |
+| Status | Fixed |
 | Priority | P2: visible rendering defect; branch selection still works |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -66,3 +66,7 @@ Related: ZSH-088, which has the same tab-column root cause in zhelp.
 ## Work log
 
 - 2026-12-12: report verified in review; queued for its phase (see the index).
+- 2026-12-12 (phase 2): fixed. New `_zsh_theme_fzf_list_width_reply` (`25-theme.zsh`) computes the usable row width from `COLUMNS`, the layout's padding, the border, the right-hand preview split at 100+ columns, and the pointer and gutter. `_fbr_ref_rows` collects rows first, then sizes the columns: the relative date keeps its full width, the branch takes up to half of what is left, and the subject fills the rest. `_fbr_format_entry` builds field 1 as the visible text, padded to exactly the row width, with the subject cut at its end with an ellipsis. Field 2 is search text holding the whole branch and subject; it sits past the list edge (`--no-hscroll`, empty `--ellipsis`), so words that were cut still match. The canonical ref stays in field 5 for `--accept-nth=5`, and the `[WT]` badge keeps its colour. `--freeze-left` is gone.
+  - Rejected along the way: freezing a branch-and-date lead field and letting fzf cut the subject. fzf's scroll marker overwrote the gap after the date, and cut branch names stopped matching (caught by `scripts/test-fzf-pty.py` with `qa-topic`).
+  - Verified live in Rex at 64, 80, 100, and 113 columns (compact) and at 113 (roomy, minimal): the date is never cut, no marker touches the border, and queries for cut text (`e2e-ux`, `audited`) find their rows.
+  - Tests: `scripts/test-functions.zsh` covers row filling, end cuts, the dropped subject, and the search field; `scripts/test-theme.zsh` covers the list-width arithmetic. The PTY suite passes (120 checks, including every fbr layout and width).

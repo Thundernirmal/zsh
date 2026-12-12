@@ -988,7 +988,7 @@ test_fbr_worktree_navigation() {
   assert_equals "${(V)functions[_fbr_format_entry]}" 'builtin autoload -XU' 'fbr formatter starts as a deferred repo-local autoload' || return 1
   _fbr_format_entry short '5 days ago' 'A subject' '' '' '' 16 12 refs/heads/short
   first_row=$REPLY
-  assert_equals "$first_row" $'short           \t5 days ago  \tA subject\t\trefs/heads/short' 'fbr pads branch and relative-date display columns' || return 1
+  assert_equals "$first_row" $'short             5 days ago    A subject\tshort A subject\tshort\t\trefs/heads/short' 'fbr pads branch and relative-date columns and adds whole-text search' || return 1
   formatter_body=${functions[_fbr_format_entry]}
   assert_not_contains "${(V)formatter_body}" 'builtin autoload -XU' 'first fbr formatting call loads the deferred implementation' || return 1
 
@@ -1004,12 +1004,21 @@ test_fbr_worktree_navigation() {
   assert_equals "$private_fpath_count" 1 're-sourcing keeps one trusted functions path' || return 1
 
   _fbr_format_entry worktree-test '21 hours ago' $'Tabbed\tsubject' '/tmp/work tree' '' '' 16 12 refs/heads/worktree-test
-  assert_equals "$REPLY" $'[WT] w...ee-test\t21 hours ago\tTabbed\\tsubject\t/tmp/work tree\trefs/heads/worktree-test' 'fbr aligns and sanitizes worktree rows while preserving the raw branch' || return 1
+  assert_equals "$REPLY" $'[WT] w...ee-test  21 hours ago  Tabbed\\tsubject\tworktree-test Tabbed\\tsubject\tworktree-test\t/tmp/work tree\trefs/heads/worktree-test' 'fbr aligns and sanitizes worktree rows while preserving the raw branch' || return 1
 
   _fbr_format_entry 'unicode-λ-雪' 'now' $'control-\e[31m' '' '' '' 18 8 refs/heads/unicode-λ-雪
-  assert_equals "$REPLY" $'unicode-λ-雪      \tnow     \tcontrol-\\e[31m\t\trefs/heads/unicode-λ-雪' 'fbr pads CJK rows by terminal cells while sanitizing controls byte-for-byte' || return 1
+  assert_equals "$REPLY" $'unicode-λ-雪        now       control-\\e[31m\tunicode-λ-雪 control-\\e[31m\tunicode-λ-雪\t\trefs/heads/unicode-λ-雪' 'fbr pads CJK rows by terminal cells while sanitizing controls byte-for-byte' || return 1
   _fbr_format_entry '1234567890' '1234567890' subject '' '' '' 5 4 refs/heads/1234567890
-  assert_equals "$REPLY" $'1...0\t1234\tsubject\t\trefs/heads/1234567890' 'fbr preserves width-boundary truncation byte-for-byte' || return 1
+  assert_equals "$REPLY" $'1...0  1234  subject\t1234567890 subject\t1234567890\t\trefs/heads/1234567890' 'fbr preserves width-boundary truncation byte-for-byte' || return 1
+  # ZSH-087: with a row width the visible field fills the row exactly, the
+  # subject is cut at its end, and the search field keeps every word.
+  _fbr_format_entry 'feature/long-branch-name' '3 days ago' 'Subject words that run past the edge' '' '' '' 12 10 refs/heads/feature/long-branch-name 40
+  assert_equals "${REPLY%%$'\t'*}" 'feat...-name  3 days ago  Subject wor...' 'fbr fills the row to its width and cuts the subject at its end' || return 1
+  assert_equals "${${REPLY#*$'\t'}%%$'\t'*}" 'feature/long-branch-name Subject words that run past the edge' 'fbr keeps cut branch and subject words searchable' || return 1
+  _fbr_format_entry short now subject '' '' '' 12 10 refs/heads/short 28
+  local expected_row
+  printf -v expected_row '%-12s  %-14s' short now
+  assert_equals "${REPLY%%$'\t'*}" "$expected_row" 'fbr drops a subject with under eight cells of room and pads the row' || return 1
 
   local invalid_ref
   for invalid_ref in '' short refs/tags/short refs/heads/ $'refs/heads/bad\tref'; do
@@ -1027,9 +1036,9 @@ test_fbr_worktree_navigation() {
   assert_not_contains "${functions[fbr]}" '38;5;116' 'fbr worktree badges no longer embed a raw palette color' || return 1
 
   if (( $+commands[fzf] )); then
-    projected=$(print -r -- $'visible padded                  \tdate padded   \tsubject\t/worktree path\traw-branch' |
-      command fzf --filter visible --delimiter=$'\t' --with-nth=1,2,3 --nth=1,2,3 --accept-nth=5)
-    assert_equals "$projected" 'raw-branch' 'fbr five-field rows project the raw branch identity' || return 1
+    projected=$(print -r -- $'fea...ame  now  Subj...  \tfeature/name Subject late words\tbranch\t/worktree path\traw-branch' |
+      command fzf --filter 'late words' --delimiter=$'\t' --with-nth=1,2 --nth=1,2 --no-hscroll --ellipsis= --accept-nth=5)
+    assert_equals "$projected" 'raw-branch' 'fbr rows match cut text through the search field and project the raw branch identity' || return 1
   fi
 
   command git init -q "$fixture_repo" || return 1

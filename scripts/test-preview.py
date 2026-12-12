@@ -162,7 +162,18 @@ def check_history_and_zoxide_previews():
                 assert b".hidden" not in plain and b"nested.txt" not in plain, plain
                 assert plain.count(b"\n") < 20, f"zi preview should fit one screen: {plain!r}"
                 assert (b"\x1b[" in actual.stdout) == (not no_color), actual.stdout
+
+                # ZSH-086: fzf leaves COLUMNS at the terminal width; the listing
+                # must follow the preview pane width instead.
+                narrow_env = dict(run_env, COLUMNS="113", FZF_PREVIEW_COLUMNS="40")
+                actual = subprocess.run(shell + [zi.replace("{2..}", shlex.quote(str(target)))],
+                                        env=narrow_env, capture_output=True, timeout=5)
+                plain = ANSI.sub(b"", actual.stdout)
+                assert actual.returncode == 0 and b"entry-39" in plain, actual
+                widest = max(len(line) for line in plain.decode().splitlines())
+                assert widest <= 40, f"zi preview must fit FZF_PREVIEW_COLUMNS=40, widest line is {widest}: {plain!r}"
     print("ok: Ctrl-R preview prints entries verbatim; zi preview lists the directory on one screen without dotfiles")
+    print("ok: zi preview fits the preview pane width rather than the terminal width")
 
 
 if __name__ == "__main__":

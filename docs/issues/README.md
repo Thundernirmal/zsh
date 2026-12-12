@@ -8,10 +8,10 @@ This directory tracks unresolved findings and their repair requirements. Reports
 | --- | --- | --- | --- | --- |
 | ZSH-084 | [the test runner fails when run from a terminal](ZSH-084-tty-dependent-test-failure.md) | P1 | 1 | Reviewed |
 | ZSH-085 | [an alias or function named fzf blocks every picker](ZSH-085-fzf-alias-blocks-pickers.md) | P1 | 1 | Reviewed |
-| ZSH-086 | [the zi preview lays out ls for the terminal width](ZSH-086-zi-preview-width.md) | P2 | 2 | Open |
-| ZSH-087 | [fbr fixed-width columns overflow the list and hide commit subjects](ZSH-087-fbr-column-overflow.md) | P2 | 2 | Open |
-| ZSH-088 | [zhelp names of eight or more characters misalign the columns](ZSH-088-zhelp-column-alignment.md) | P2 | 2 | Open |
-| ZSH-089 | [picker footer hints are cut off in split and narrow layouts](ZSH-089-picker-footer-truncation.md) | P2 | 2 | Open |
+| ZSH-086 | [the zi preview lays out ls for the terminal width](ZSH-086-zi-preview-width.md) | P2 | 2 | Fixed |
+| ZSH-087 | [fbr fixed-width columns overflow the list and hide commit subjects](ZSH-087-fbr-column-overflow.md) | P2 | 2 | Fixed |
+| ZSH-088 | [zhelp names of eight or more characters misalign the columns](ZSH-088-zhelp-column-alignment.md) | P2 | 2 | Fixed |
+| ZSH-089 | [picker footer hints are cut off in split and narrow layouts](ZSH-089-picker-footer-truncation.md) | P2 | 2 | Fixed |
 | ZSH-090 | [rich panel rows do not wrap long values](ZSH-090-panel-rows-do-not-wrap.md) | P2 | 3 | Open |
 | ZSH-091 | [ff lists files inside .git by default](ZSH-091-ff-searches-git-directory.md) | P2 | 4 | Open |
 | ZSH-092 | [the upkg dashboard shows Nix as a plain ASCII table and says "1 updates"](ZSH-092-upkg-dashboard-rendering.md) | P2 | 4 | Open |
@@ -21,6 +21,7 @@ This directory tracks unresolved findings and their repair requirements. Reports
 | ZSH-096 | [ztheme show misaligns its header, and list and current ignore rich mode](ZSH-096-ztheme-table-rendering.md) | P2 | 3 | Open |
 | ZSH-097 | [dusage and bigfiles bars misstate small values, and bigfiles shows absolute paths](ZSH-097-usage-bars-misleading.md) | P2 | 3 | Open |
 | ZSH-098 | [ports and path repeat identical entries without grouping or marking](ZSH-098-ports-path-duplicates.md) | P2 | 3 | Open |
+| ZSH-099 | [nested shells pile up copies of the managed fzf options](ZSH-099-nested-shells-accumulate-fzf-options.md) | P2 | 3 | Open |
 
 ZSH-084 through ZSH-098 come from the 2026-12-12 real-terminal review of `df878a6`. That review also checked, and did not file, three behaviors that are documented as intended: Nix `change available` rows with identical display versions (GUIDE.md *Nix profile manager: npkg*), DNF search rows without descriptions (GUIDE.md *Package manager: upkg*), and GNU-only userland flags (README *Requirements*). Completed findings are retained in Git history.
 
@@ -30,4 +31,4 @@ Use [TEMPLATE.md](TEMPLATE.md) for the metadata and ten-section structure. Revie
 
 Follow [AGENTS.md](../../AGENTS.md) for required verification and documentation ownership. Reproductions must isolate optional tools and use synthetic credentials and package fixtures instead of real upgrades or cleanup.
 
-The requested repair workflow is: fix one coherent issue, commit it, obtain subagent review, address findings, and then proceed to the next issue. Remove each resolved report and index entry once verified; preserve the explanation in its commit. For the ZSH-084 to ZSH-098 cycle, the reports act as a ledger: each keeps a *Work log* section, and the index Status column (Open, In progress, Fixed, Reviewed) tracks progress per phase. The reports are removed together after the cycle's pull request merges. IDs are stable and must not be renumbered or reused; ZSH-049 through ZSH-080 were used by the fix/e2e-review commits, ZSH-081 through ZSH-083 were resolved by the E2E audit follow-up commits, ZSH-084 through ZSH-098 are the open reports above, so the next new report starts at ZSH-099.
+The requested repair workflow is: fix one coherent issue, commit it, obtain subagent review, address findings, and then proceed to the next issue. Remove each resolved report and index entry once verified; preserve the explanation in its commit. For the ZSH-084 to ZSH-098 cycle, the reports act as a ledger: each keeps a *Work log* section, and the index Status column (Open, In progress, Fixed, Reviewed) tracks progress per phase. The reports are removed together after the cycle's pull request merges. IDs are stable and must not be renumbered or reused; ZSH-049 through ZSH-080 were used by the fix/e2e-review commits, ZSH-081 through ZSH-083 were resolved by the E2E audit follow-up commits, ZSH-084 through ZSH-099 are the open reports above (ZSH-099 was found while verifying ZSH-086), so the next new report starts at ZSH-100.

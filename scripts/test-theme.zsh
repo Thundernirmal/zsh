@@ -239,11 +239,18 @@ for width in 99 100; do
 done
 _fzf_picker_multi_args remove || exit 21
 print -r -- "$REPLY"
-print -r -- "${(j:|:)reply}"')
+print -r -- "${(j:|:)reply}"
+COLUMNS=120
+_fzf_picker_multi_args remove || exit 22
+print -r -- "$REPLY|${reply[2]}"')
   assert_equals "${${(f)output}[1]}" 'context:--border-label=Files:--input-label=Search' 'picker context labels the cohesive outer frame and input divider' || return 1
   assert_equals "${${(f)output}[2]}" '99:--preview-label=Usage:--preview-window=down,40%,border-top,wrap-word:--bind=ctrl-p:toggle-preview,ctrl-/:toggle-preview-wrap-word' 'picker previews move below at 99 columns' || return 1
   assert_equals "${${(f)output}[3]}" '100:--preview-label=Usage:--preview-window=right,50%,border-left,wrap-word,<47(down,40%,border-top,wrap-word):--bind=ctrl-p:toggle-preview,ctrl-/:toggle-preview-wrap-word' 'picker previews move right at 100 columns' || return 1
-  assert_equals "${${(f)output}[4]}" 'Enter remove  Tab mark  Selected 0  Esc close' 'multi-picker footer starts at zero selected items' || return 1
+  assert_equals "${${(f)output}[4]}" 'Enter remove  Selected 0  Esc close' 'multi-picker footer starts at zero and drops the Tab hint when its widest form cannot fit' || return 1
+  [[ ${${(f)output}[5]} != *'Tab mark'* ]]
+  assert_status "$?" 0 'the live multi-picker footer stays fitted as items are marked' || return 1
+  [[ ${${(f)output}[6]} == 'Enter remove  Tab mark  Selected 0  Esc close|'*'Tab mark  Selected %s'* ]]
+  assert_status "$?" 0 'wide multi-picker footers keep the Tab hint in both forms' || return 1
   [[ ${${(f)output}[5]} == *'--multi'* && ${${(f)output}[5]} == *'transform-footer'* && ${${(f)output}[5]} == *'$FZF_SELECT_COUNT'* ]]
   assert_status "$?" 0 'multi-picker footer updates from the fzf selection count' || return 1
 
@@ -294,6 +301,42 @@ printf "%s" "$1" > "$FZF_PLACEHOLDER_RESULT"' >"$helper"
       print -- 'skip: fzf placeholder fixture requires script(1) or python3 for a pseudo-terminal'
     fi
   fi
+}
+
+# ZSH-087/ZSH-089: rows and footers formatted before fzf starts are sized to
+# the list pane, which shares the width with a right-hand preview at 100+.
+test_picker_width_fitting() {
+  local output
+  output=$(run_theme_case '' '
+for case in compact:0:1 compact:64:1 compact:99:1 compact:100:1 compact:113:1 compact:113:0 roomy:113:1 minimal:113:1 compact:10:1; do
+  ZSH_FZF_LAYOUT=${case%%:*} COLUMNS=${${case#*:}%:*}
+  _zsh_theme_fzf_list_width_reply ${case##*:} || exit 30
+  print -rn -- "$REPLY "
+done
+print
+ZSH_FZF_LAYOUT=bogus
+_zsh_theme_fzf_list_width_reply 1 && exit 31
+ZSH_FZF_LAYOUT=compact
+footer="Enter worktree/checkout  Ctrl-P preview  Ctrl-/ wrap  Esc close"
+for width in 113 80 40; do
+  COLUMNS=$width
+  _zsh_theme_fzf_fit_footer_reply "$footer" 1
+  print -r -- "$width:$REPLY"
+done
+COLUMNS=113
+_zsh_theme_fzf_fit_footer_reply "Enter insert  Ctrl-P preview  Ctrl-/ wrap  Esc close" 0
+print -r -- "full:$REPLY"
+_zsh_theme_fzf_context_args Branches "Type to filter branches" "$footer"
+print -r -- "${reply[-1]}"
+_zsh_theme_fzf_context_args History "Type to filter history" "$footer" 0
+print -r -- "${reply[-1]}"')
+  assert_equals "${${(f)output}[1]}" '71 55 90 44 51 104 45 56 20 ' 'list width follows COLUMNS, layout padding, and the preview split' || return 1
+  assert_equals "${${(f)output}[2]}" '113:Enter worktree/checkout  Ctrl-P preview  Esc close' 'split-layout footers drop secondary hints to keep Esc visible' || return 1
+  assert_equals "${${(f)output}[3]}" '80:Enter worktree/checkout  Ctrl-P preview  Ctrl-/ wrap  Esc close' 'footers that fit stay whole' || return 1
+  assert_equals "${${(f)output}[4]}" '40:Enter worktree/checkout  Esc close' 'the primary action and Esc close always remain' || return 1
+  assert_equals "${${(f)output}[5]}" 'full:Enter insert  Ctrl-P preview  Ctrl-/ wrap  Esc close' 'preview-less pickers measure the whole width' || return 1
+  assert_equals "${${(f)output}[6]}" '--footer=Enter worktree/checkout  Ctrl-P preview  Esc close' 'picker context fits the footer to a preview layout by default' || return 1
+  assert_equals "${${(f)output}[7]}" '--footer=Enter worktree/checkout  Ctrl-P preview  Ctrl-/ wrap  Esc close' 'picker context fits a preview-less footer to the whole list' || return 1
 }
 
 test_ztheme_command() {
@@ -501,6 +544,7 @@ main() {
   test_fzf_compiler || return 1
   test_color_role_reuse || return 1
   test_picker_presentation || return 1
+  test_picker_width_fitting || return 1
   test_ztheme_command || return 1
   test_custom_theme_atomicity || return 1
   test_lazy_loading || return 1

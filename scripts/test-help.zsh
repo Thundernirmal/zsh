@@ -335,6 +335,38 @@ exit 1' >"$fakebin/fzf"
     return 1
   }
   print -- 'ok: clearing the picker query can broaden beyond the seeded rows'
+
+  # ZSH-088: one space-padded visible field keeps ids, categories, and
+  # summaries in aligned columns, whatever their lengths.
+  print -r -- '#!/bin/sh
+command cat > "$ZSH_HELP_ROWS_LOG"
+exit 1' >"$fakebin/fzf"
+  functions[_fzf_require_ready]='return 0'
+  ZSH_HELP_ROWS_LOG=$row_log PATH="$fakebin:$PATH" _zsh_help_palette '' 1 >/dev/null 2>&1
+  PATH=$old_path
+  unfunction _fzf_require_ready
+  local row visible row_id rest
+  integer id_width=0 summary_start=0 misaligned=0 row_summary_start
+  local -a rows
+  rows=( "${(@f)$(<"$row_log")}" )
+  for row in "${rows[@]}"; do
+    row_id=${row#*$'\t'}
+    row_id=${row_id%%$'\t'*}
+    (( ${#row_id} > id_width )) && id_width=${#row_id}
+  done
+  for row in "${rows[@]}"; do
+    visible=${row%%$'\t'*}
+    row_id=${row#*$'\t'}
+    row_id=${row_id%%$'\t'*}
+    rest=${visible:$(( id_width + 2 ))}
+    [[ $visible == "$row_id"* && ${visible[id_width+1,id_width+2]} == '  ' && $rest != ' '* ]] || (( misaligned++ ))
+    rest=${rest#*  }
+    rest=${rest#"${rest%%[^ ]*}"}
+    row_summary_start=$(( ${#visible} - ${#rest} + 1 ))
+    (( summary_start == 0 )) && summary_start=$row_summary_start
+    (( row_summary_start == summary_start )) || (( misaligned++ ))
+  done
+  assert_equals "$misaligned:$(( ${#rows} > 10 ))" '0:1' 'zhelp rows align ids, categories, and summaries in fixed columns' || return 1
 }
 
 test_palette_queue_and_cancel() {
@@ -344,7 +376,8 @@ test_palette_queue_and_cancel() {
   local queued old_path=$PATH rc
 
   assert_contains "${functions[_zsh_help_palette]}" '--accept-nth=5' 'zhelp asks fzf to return only the editable example' || return 1
-  assert_contains "${functions[_zsh_help_palette]}" '--nth=1,2,3,4 ' 'the palette no longer searches the example field' || return 1
+  assert_contains "${functions[_zsh_help_palette]}" '--with-nth=1 ' 'the palette shows and searches only the padded visible field, never the example' || return 1
+  assert_not_contains "${functions[_zsh_help_palette]}" '--freeze-left' 'the palette no longer freezes tab-separated columns' || return 1
   assert_contains "${functions[_zsh_help_palette]}" '_fzf_picker_preview_args Usage' 'zhelp uses the shared responsive preview policy' || return 1
 
   command mkdir -p -- "$fakebin"
@@ -354,9 +387,9 @@ test_palette_queue_and_cancel() {
   print -r -- '#!/bin/sh
 while IFS= read -r line; do
   case "$line" in
-    "$ZSH_HELP_TEST_ID	"*)
+    *"	$ZSH_HELP_TEST_ID	"*)
       tab=$(printf "\t")
-      IFS="$tab" read -r id category summary usage example availability <<EOF
+      IFS="$tab" read -r visible id summary usage example availability <<EOF
 $line
 EOF
       printf "%s\n" "$example"

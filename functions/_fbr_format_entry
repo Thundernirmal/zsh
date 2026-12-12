@@ -1,5 +1,13 @@
 emulate -L zsh
 
+# Usage: _fbr_format_entry <branch> <relative> <subject> <worktree> <badge-color>
+#   <badge-reset> <branch-width> <relative-width> <ref> [row-width]
+# REPLY is one tab-separated fbr row (ZSH-087):
+#   1  what the row shows: branch, date, and subject, padded and cut by terminal
+#      cells to fit ROW-WIDTH; with no row-width the subject is kept whole
+#   2  search text: the whole branch and subject, so cut words still match;
+#      fbr keeps it past the list edge (--no-hscroll, no ellipsis)
+#   3  branch   4  worktree path   5  canonical ref, which fzf returns
 local branch=$1 relative=$2 subject=$3 worktree_path=$4
 local identity=${9:-}
 REPLY=''
@@ -7,9 +15,9 @@ if [[ $identity != refs/heads/?* && $identity != refs/remotes/?* ]] || [[ $ident
   print -u2 -r -- 'fbr: row requires an explicit canonical branch reference'
   return 1
 fi
-local badge_color=$5 badge_reset=$6
-integer branch_width=${7:-32} relative_width=${8:-14}
-local branch_display branch_field relative_field safe_worktree
+local badge_color=$5 badge_reset=$6 row_width=${10-}
+integer branch_width=${7:-32} relative_width=${8:-14} used room
+local branch_display branch_field relative_field safe_branch safe_subject safe_worktree visible subject_field
 
 if [[ -n $worktree_path ]]; then
   branch_display="[WT] $branch"
@@ -18,20 +26,42 @@ else
 fi
 
 _ui_safe_text_reply "$branch_display"
-branch_display=$REPLY
-_ui_pad_reply left "$branch_width" "$branch_display"
+_ui_pad_reply left "$branch_width" "$REPLY"
 branch_field=$REPLY
-if [[ -n $worktree_path && -n $badge_color ]]; then
-  branch_field="${badge_color}[WT]${badge_reset}${branch_field[5,-1]}"
-fi
-
 _ui_safe_text_reply "$relative"
-relative=$REPLY
-_ui_pad_reply left "$relative_width" "$relative"
+_ui_pad_reply left "$relative_width" "$REPLY"
 relative_field=$REPLY
 _ui_safe_text_reply "$subject"
-subject=$REPLY
+safe_subject=$REPLY
+_ui_safe_text_reply "$branch"
+safe_branch=$REPLY
 _ui_safe_text_reply "$worktree_path"
 safe_worktree=$REPLY
 
-REPLY="$branch_field"$'\t'"$relative_field"$'\t'"$subject"$'\t'"$safe_worktree"$'\t'"$identity"
+visible="${branch_field}  ${relative_field}"
+if [[ -z $row_width ]]; then
+  visible+="  ${safe_subject}"
+else
+  # Fill the row exactly: the subject takes the room left after a two-cell
+  # gap (none when under eight cells), and spaces pad out the rest so the
+  # search text always starts past the list edge.
+  _ui_display_width "$visible"
+  used=$REPLY
+  room=$(( row_width - used - 2 ))
+  if (( room >= 8 )); then
+    _ui_truncate_end_reply "$room" "$safe_subject"
+    subject_field=$REPLY
+    visible+="  ${subject_field}"
+    _ui_display_width "$subject_field"
+    (( used += 2 + REPLY ))
+  fi
+  if (( used < row_width )); then
+    printf -v subject_field '%*s' $(( row_width - used )) ''
+    visible+=$subject_field
+  fi
+fi
+if [[ -n $worktree_path && -n $badge_color ]]; then
+  visible="${badge_color}[WT]${badge_reset}${visible[5,-1]}"
+fi
+
+REPLY="$visible"$'\t'"$safe_branch $safe_subject"$'\t'"$safe_branch"$'\t'"$safe_worktree"$'\t'"$identity"

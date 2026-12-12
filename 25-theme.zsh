@@ -350,10 +350,67 @@ _zsh_theme_fzf_preview_window() {
   fi
 }
 
+# Usable text cells in one picker row, as REPLY, for rows formatted before fzf
+# starts. Pass 1 when the picker has a preview. It mirrors
+# _zsh_theme_fzf_preview_window and the chrome: the rounded border takes four
+# columns, padding takes the layout's share, a right-hand preview takes its
+# percentage (rounded down, as fzf does), and pointer and gutter take two more,
+# plus one spare cell so a row never reaches fzf's truncation marker.
+_zsh_theme_fzf_list_width_reply() {
+  emulate -L zsh
+
+  local with_preview=${1:-0} columns=${COLUMNS:-}
+  integer width=0 wide horizontal_padding inner
+
+  [[ $columns == <-> ]] && width=$columns
+
+  # Non-interactive shells report COLUMNS=0; use the usual 80-column default.
+  (( width > 0 )) || width=80
+  case ${ZSH_FZF_LAYOUT:-compact} in
+    compact) wide=50; horizontal_padding=2 ;;
+    roomy) wide=55; horizontal_padding=4 ;;
+    minimal) wide=45; horizontal_padding=2 ;;
+    *) return 1 ;;
+  esac
+
+  inner=$(( width - 4 - horizontal_padding ))
+  if [[ $with_preview == 1 ]] && (( width >= 100 )); then
+    inner=$(( inner - inner * wide / 100 ))
+  fi
+  REPLY=$(( inner - 3 ))
+  (( REPLY < 20 )) && REPLY=20
+  return 0
+}
+
+# Fits a footer hint line to the list pane, as REPLY (ZSH-089). Hints are
+# separated by two spaces; the first (the primary action) and the last (Esc
+# close) always stay, and hints just before Esc are dropped until it fits.
+_zsh_theme_fzf_fit_footer_reply() {
+  emulate -L zsh
+
+  local footer=$1 with_preview=${2:-1}
+  local -a hints
+  integer room
+
+  _zsh_theme_fzf_list_width_reply "$with_preview" || {
+    REPLY=$footer
+    return 0
+  }
+  room=$REPLY
+  hints=( "${(@s:  :)footer}" )
+  while (( ${#${(j:  :)hints}} > room && ${#hints} > 2 )); do
+    hints[-2]=()
+  done
+  REPLY=${(j:  :)hints}
+}
+
+# Usage: _zsh_theme_fzf_context_args <list-label> <ghost> <footer> [with-preview:1|0]
 _zsh_theme_fzf_context_args() {
   emulate -L zsh
 
   local list_label=$1 ghost=$2 footer=$3
+  _zsh_theme_fzf_fit_footer_reply "$footer" "${4:-1}"
+  footer=$REPLY
   reply=(
     "--border-label=$list_label"
     --input-label=Search

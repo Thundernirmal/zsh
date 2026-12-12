@@ -16,7 +16,7 @@ _zsh_zoxide_refresh_fzf_opts() {
   (( $+functions[_zsh_theme_fzf_chrome_opts] )) || return 0
   _zsh_theme_fzf_preview_window || return 1
   preview_window=$REPLY
-  signature="${_ZSH_FZF_ACTIVE_THEME:-}:${_ZSH_UI_COLOR_DEPTH:-}:${_ZSH_UI_GLYPH_TIER:-}:${ZSH_FZF_LAYOUT:-}:${(j:,:)_ZSH_THEME_CUSTOM_COLORS}:${preview_window}:${global_inherited}:${ZSH_FZF_EXTRA_OPTS:-}:${inherited}:${NO_COLOR:-}"
+  signature="${COLUMNS:-}:${_ZSH_FZF_ACTIVE_THEME:-}:${_ZSH_UI_COLOR_DEPTH:-}:${_ZSH_UI_GLYPH_TIER:-}:${ZSH_FZF_LAYOUT:-}:${(j:,:)_ZSH_THEME_CUSTOM_COLORS}:${preview_window}:${global_inherited}:${ZSH_FZF_EXTRA_OPTS:-}:${inherited}:${NO_COLOR:-}"
   [[ $_ZSH_ZOXIDE_FZF_CONFIG_SIGNATURE == "$signature" ]] && return 0
 
   _zsh_theme_fzf_chrome_opts || return 1
@@ -27,9 +27,9 @@ _zsh_zoxide_refresh_fzf_opts() {
   # picker defaults, so restore them: frecency order, exact matching, and exit
   # on empty results. The preview runs in fzf's shell; {2..} is the path field.
   if [[ -n ${NO_COLOR:-} ]]; then
-    preview_command='command ls -Cp --color=never --group-directories-first -- {2..}'
+    preview_command='command ls -Cp --color=never --group-directories-first -w "${FZF_PREVIEW_COLUMNS:-${COLUMNS:-80}}" -- {2..}'
   else
-    preview_command='command ls -Cp --color=always --group-directories-first -- {2..}'
+    preview_command='command ls -Cp --color=always --group-directories-first -w "${FZF_PREVIEW_COLUMNS:-${COLUMNS:-80}}" -- {2..}'
   fi
   args=(
     --exact --no-sort --keep-right --tabstop=1 --exit-0 --no-multi

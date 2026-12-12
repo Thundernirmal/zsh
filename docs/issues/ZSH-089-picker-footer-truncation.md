@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Open (Verified) |
+| Status | Fixed |
 | Priority | P2: users lose the Esc and wrap hints; no functional failure |
 | Audit date | 2026-12-12 |
 | Audited baseline | `df878a6` on `master` |
@@ -65,3 +65,6 @@ GUIDE.md *Zoxide and fzf* key-hint descriptions.
 ## Work log
 
 - 2026-12-12: report verified in review; queued for its phase (see the index).
+- 2026-12-12 (phase 2): fixed. New `_zsh_theme_fzf_fit_footer_reply` (`25-theme.zsh`) fits a footer to the list width. It drops the hints just before `Esc close` until the line fits, so the primary action and `Esc close` always stay. `_zsh_theme_fzf_context_args` applies it to every picker; preview-less widgets (Ctrl-R, Alt-C, completion) pass `0` so they measure the full width. `_fzf_picker_multi_args` fits its live `transform-footer` template too, dropping `Tab mark` before the selection count. The fzf and zoxide option signatures now include `COLUMNS`, so the next launch after a resize refits.
+  - Verified live in Rex: at 113 columns fbr, ft --pick, and zhelp show `… Ctrl-P preview  Esc close`; ff --pick and Ctrl-T keep all four hints; at 64 columns every footer ends in `Esc close`; fkill at 100 columns drops `Tab mark` and keeps counting as items are marked (cancelled with Esc).
+  - Tests: `scripts/test-theme.zsh` covers fitting at 113, 80, and 40 columns, preview-less measurement, the context arguments, and the multi-select footer in both narrow and wide form. GUIDE.md describes the fitting and the refit-on-reopen behaviour.
