@@ -86,14 +86,25 @@ if (( $+functions[compdef] )); then
     )
   fi
 
+  # Only managers detected on this host, as upkg managers reports them
+  # (ZSH-094). Detection checks command presence and runs nothing.
   _zsh_upkg_managers() {
-    local -a manager_specs
-    local manager
+    local -a manager_specs reply
+    local entry
 
-    for manager in "${_ZSH_UPKG_MANAGERS[@]}"; do
-      manager_specs+=("${manager}[package manager]")
+    _zsh_upkg_detect_reply
+    for entry in "${reply[@]}"; do
+      if [[ ${entry#*:} == active ]]; then
+        manager_specs+=( "${entry%%:*}[active]" )
+      else
+        manager_specs+=( "${entry%%:*}[available via --only]" )
+      fi
     done
 
+    if (( ! ${#manager_specs} )); then
+      _message 'no supported package managers detected'
+      return 1
+    fi
     _values -s , 'package manager' "${manager_specs[@]}"
   }
 

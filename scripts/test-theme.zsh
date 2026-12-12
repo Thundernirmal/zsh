@@ -2,9 +2,11 @@
 
 set -u
 
-# Native-fzf cases also bypass run_theme_case; isolate the entire suite.
+# Native-fzf cases also bypass run_theme_case; isolate the entire suite,
+# including the markers a configured parent shell exports (ZSH-101).
 unset FZF_DEFAULT_OPTS FZF_CTRL_T_OPTS FZF_ALT_C_OPTS FZF_CTRL_R_OPTS \
-  FZF_COMPLETION_OPTS FZF_COMPLETION_PATH_OPTS FZF_COMPLETION_DIR_OPTS
+  FZF_COMPLETION_OPTS FZF_COMPLETION_PATH_OPTS FZF_COMPLETION_DIR_OPTS _ZO_FZF_OPTS
+unset -m '_ZSH_FZF_MARK_*'
 
 typeset -r repo_dir=${0:A:h:h}
 typeset -r zsh_bin=${commands[zsh]}
@@ -31,7 +33,8 @@ assert_status() {
 run_theme_case() {
   local setup=$1 body=$2
   local command_text
-  command_text='unset FZF_DEFAULT_OPTS FZF_CTRL_T_OPTS FZF_ALT_C_OPTS FZF_CTRL_R_OPTS FZF_COMPLETION_OPTS FZF_COMPLETION_PATH_OPTS FZF_COMPLETION_DIR_OPTS'$'\n'
+  command_text='unset FZF_DEFAULT_OPTS FZF_CTRL_T_OPTS FZF_ALT_C_OPTS FZF_CTRL_R_OPTS FZF_COMPLETION_OPTS FZF_COMPLETION_PATH_OPTS FZF_COMPLETION_DIR_OPTS _ZO_FZF_OPTS'$'\n'
+  command_text+="unset -m '_ZSH_FZF_MARK_*'"$'\n'
   command_text+=$setup$'\n'
   command_text+="source ${(q)repo_dir}/25-theme.zsh"$'\n'
   command_text+=$body
@@ -239,11 +242,18 @@ for width in 99 100; do
 done
 _fzf_picker_multi_args remove || exit 21
 print -r -- "$REPLY"
-print -r -- "${(j:|:)reply}"')
+print -r -- "${(j:|:)reply}"
+COLUMNS=120
+_fzf_picker_multi_args remove || exit 22
+print -r -- "$REPLY|${reply[2]}"')
   assert_equals "${${(f)output}[1]}" 'context:--border-label=Files:--input-label=Search' 'picker context labels the cohesive outer frame and input divider' || return 1
   assert_equals "${${(f)output}[2]}" '99:--preview-label=Usage:--preview-window=down,40%,border-top,wrap-word:--bind=ctrl-p:toggle-preview,ctrl-/:toggle-preview-wrap-word' 'picker previews move below at 99 columns' || return 1
   assert_equals "${${(f)output}[3]}" '100:--preview-label=Usage:--preview-window=right,50%,border-left,wrap-word,<47(down,40%,border-top,wrap-word):--bind=ctrl-p:toggle-preview,ctrl-/:toggle-preview-wrap-word' 'picker previews move right at 100 columns' || return 1
-  assert_equals "${${(f)output}[4]}" 'Enter remove  Tab mark  Selected 0  Esc close' 'multi-picker footer starts at zero selected items' || return 1
+  assert_equals "${${(f)output}[4]}" 'Enter remove  Selected 0  Esc close' 'multi-picker footer starts at zero and drops the Tab hint when its widest form cannot fit' || return 1
+  [[ ${${(f)output}[5]} != *'Tab mark'* ]]
+  assert_status "$?" 0 'the live multi-picker footer stays fitted as items are marked' || return 1
+  [[ ${${(f)output}[6]} == 'Enter remove  Tab mark  Selected 0  Esc close|'*'Tab mark  Selected %s'* ]]
+  assert_status "$?" 0 'wide multi-picker footers keep the Tab hint in both forms' || return 1
   [[ ${${(f)output}[5]} == *'--multi'* && ${${(f)output}[5]} == *'transform-footer'* && ${${(f)output}[5]} == *'$FZF_SELECT_COUNT'* ]]
   assert_status "$?" 0 'multi-picker footer updates from the fzf selection count' || return 1
 
@@ -294,6 +304,56 @@ printf "%s" "$1" > "$FZF_PLACEHOLDER_RESULT"' >"$helper"
       print -- 'skip: fzf placeholder fixture requires script(1) or python3 for a pseudo-terminal'
     fi
   fi
+}
+
+# ZSH-087/ZSH-089: rows and footers formatted before fzf starts are sized to
+# the list pane, which shares the width with a right-hand preview at 100+.
+test_picker_width_fitting() {
+  local output
+  # With a terminal attached, assigning the special COLUMNS 0 reads the real
+  # width back; a hidden-special local keeps the fallback case at 0 (ZSH-101).
+  output=$(run_theme_case '' '
+() {
+  local -h COLUMNS
+  for case in compact:0:1 compact:64:1 compact:99:1 compact:100:1 compact:113:1 compact:113:0 roomy:113:1 minimal:113:1 compact:10:1; do
+    ZSH_FZF_LAYOUT=${case%%:*} COLUMNS=${${case#*:}%:*}
+    _zsh_theme_fzf_list_width_reply ${case##*:} || exit 30
+    print -rn -- "$REPLY "
+  done
+}
+print
+ZSH_FZF_LAYOUT=bogus
+_zsh_theme_fzf_list_width_reply 1 && exit 31
+ZSH_FZF_LAYOUT=compact
+footer="Enter worktree/checkout  Ctrl-P preview  Ctrl-/ wrap  Esc close"
+for width in 113 80 40; do
+  COLUMNS=$width
+  _zsh_theme_fzf_fit_footer_reply "$footer" 1
+  print -r -- "$width:$REPLY"
+done
+COLUMNS=113
+_zsh_theme_fzf_fit_footer_reply "Enter insert  Ctrl-P preview  Ctrl-/ wrap  Esc close" 0
+print -r -- "full:$REPLY"
+_zsh_theme_fzf_context_args Branches "Type to filter branches" "$footer"
+print -r -- "${reply[-1]}"
+_zsh_theme_fzf_context_args History "Type to filter history" "$footer" 0
+print -r -- "${reply[-1]}"
+_zsh_theme_fzf_fit_footer_reply "Enter insert  Ctrl-P preview  Ctrl-/ wrap  Esc close" 1
+print -r -- "split:$REPLY"
+source '"${repo_dir}"'/40-fzf.zsh
+COLUMNS=40
+_fzf_picker_multi_args remove
+print -r -- "narrow:$REPLY|${reply[2]}"')
+  assert_equals "${${(f)output}[1]}" '71 55 90 44 51 104 45 56 20 ' 'list width follows COLUMNS, layout padding, and the preview split' || return 1
+  assert_equals "${${(f)output}[2]}" '113:Enter worktree/checkout  Ctrl-P preview  Esc close' 'split-layout footers drop secondary hints to keep Esc visible' || return 1
+  assert_equals "${${(f)output}[3]}" '80:Enter worktree/checkout  Ctrl-P preview  Ctrl-/ wrap  Esc close' 'footers that fit stay whole' || return 1
+  assert_equals "${${(f)output}[4]}" '40:Esc close' 'a list too narrow for the action and Esc close keeps Esc close' || return 1
+  assert_equals "${${(f)output}[5]}" 'full:Enter insert  Ctrl-P preview  Ctrl-/ wrap  Esc close' 'preview-less pickers measure the whole width' || return 1
+  assert_equals "${${(f)output}[6]}" '--footer=Enter worktree/checkout  Ctrl-P preview  Esc close' 'picker context fits the footer to a preview layout by default' || return 1
+  assert_equals "${${(f)output}[7]}" '--footer=Enter worktree/checkout  Ctrl-P preview  Ctrl-/ wrap  Esc close' 'picker context fits a preview-less footer to the whole list' || return 1
+  assert_equals "${${(f)output}[8]}" 'split:Enter insert  Ctrl-P preview  Ctrl-/ wrap  Esc close' 'a 52-cell footer fits the 113-column split layout' || return 1
+  [[ ${${(f)output}[9]} == 'narrow:Selected 0  Esc close|'*"printf 'Selected %s  Esc close"* ]]
+  assert_status "$?" 0 'a very narrow multi-select footer keeps the live count and Esc close in both forms' || return 1
 }
 
 test_ztheme_command() {
@@ -359,6 +419,33 @@ print -r -- "$custom_lines[1]|$custom_lines[2]|$custom_lines[16]|$custom_lines[1
   assert_equals "${${(f)output}[10]}" "typeset -gA ZSH_UI_CUSTOM_COLORS=(|  base 101010|  danger 101010|)|typeset -g ZSH_UI_THEME=custom|typeset -g ZSH_FZF_THEME=''" 'ztheme export serializes a validated custom palette in stable role order' || return 1
 }
 
+# ZSH-096: rich ztheme output aligns the show header and styles list/current.
+test_ztheme_rich_rendering() {
+  local output
+  output=$(run_theme_case '' '
+source '"${repo_dir}"'/55-ui-helpers.zsh
+source '"${repo_dir}"'/60-functions.zsh
+setopt extendedglob
+functions[_ui_plain_mode]="return 1"
+functions[_ui_is_rich_terminal]="return 0"
+shown=$(ztheme show nord) || exit 50
+shown=${shown//$'"'"'\e'"'"'\[[0-9;]##m/}
+header=${${(f)shown}[2]}
+row=${${(f)shown}[3]}
+print -r -- "role:${header[(i)Role]}:${row[(i)base]} value:${header[(i)Value]}:${row[(i)\#]}"
+listed=$(ztheme list) || exit 51
+listed=${listed//$'"'"'\e'"'"'\[[0-9;]##m/}
+print -r -- "${(j:|:)${(f)listed}}"
+current=$(ztheme current) || exit 52
+current=${current//$'"'"'\e'"'"'\[[0-9;]##m/}
+print -r -- "${(j:|:)${(f)current}}"')
+  assert_equals "${${(f)output}[1]}" 'role:3:3 value:15:15' 'rich ztheme show places Role and Value over their columns' || return 1
+  [[ ${${(f)output}[2]} == *'Themes  5 built-in|│ catppuccin-mocha|'*'|│ terminal [ui fzf default]' ]]
+  assert_status "$?" 0 'rich ztheme list uses the shared title and panel gutter' || { print -u2 -r -- "${${(f)output}[2]}"; return 1; }
+  [[ ${${(f)output}[3]} == *'Theme  current session|│ UI theme: '*'|│ external fzf options: '* ]]
+  assert_status "$?" 0 'rich ztheme current uses the shared title and panel rows' || { print -u2 -r -- "${${(f)output}[3]}"; return 1; }
+}
+
 test_custom_theme_atomicity() {
   local output
   output=$(run_theme_case '' '
@@ -371,18 +458,18 @@ ztheme show custom >/dev/null || exit 41
 ztheme export custom >/dev/null || exit 42
 print -r -- "inspection=$_ZSH_THEME_CUSTOM_COLORS[accent] proposal=$ZSH_UI_CUSTOM_COLORS[accent]"
 _FZF_STATE=ready
-export FZF_DEFAULT_OPTS=original
+export FZF_DEFAULT_OPTS=original _ZSH_FZF_MARK_FZF_DEFAULT_OPTS=old-mark
 typeset -gA _FZF_CONFIG_SIGNATURE_BY_PATH=(sentinel old)
 _fzf_export_config() {
-  export FZF_DEFAULT_OPTS=partial
-  export FZF_CTRL_T_OPTS=partial
+  export FZF_DEFAULT_OPTS=partial _ZSH_FZF_MARK_FZF_DEFAULT_OPTS=new-mark
+  export FZF_CTRL_T_OPTS=partial _ZSH_FZF_MARK_FZF_CTRL_T_OPTS=new-mark
   _FZF_CONFIG_SIGNATURE_BY_PATH[sentinel]=new
   _FZF_CONFIG_SIGNATURE_BY_PATH[added]=new
   return 1
 }
 ztheme use custom >/dev/null 2>&1
 rc=$?
-print -r -- "failure=$rc active=$_ZSH_THEME_CUSTOM_COLORS[accent] opts=$FZF_DEFAULT_OPTS ctrl-t=${+FZF_CTRL_T_OPTS} signature=$_FZF_CONFIG_SIGNATURE_BY_PATH[sentinel] count=${#_FZF_CONFIG_SIGNATURE_BY_PATH} ui=$_ZSH_UI_ACTIVE_THEME"
+print -r -- "failure=$rc active=$_ZSH_THEME_CUSTOM_COLORS[accent] opts=$FZF_DEFAULT_OPTS mark=$_ZSH_FZF_MARK_FZF_DEFAULT_OPTS,${+_ZSH_FZF_MARK_FZF_CTRL_T_OPTS} ctrl-t=${+FZF_CTRL_T_OPTS} signature=$_FZF_CONFIG_SIGNATURE_BY_PATH[sentinel] count=${#_FZF_CONFIG_SIGNATURE_BY_PATH} ui=$_ZSH_UI_ACTIVE_THEME"
 export FZF_CTRL_T_OPTS=inherited
 ztheme use custom >/dev/null 2>&1
 rc=$?
@@ -392,7 +479,7 @@ ztheme use custom >/dev/null || exit 43
 print -r -- "success=$_ZSH_THEME_CUSTOM_COLORS[accent] opts=$FZF_DEFAULT_OPTS"')
   assert_status "$?" 0 'custom theme transaction fixture completes' || return 1
   assert_equals "${${(f)output}[1]}" 'inspection=111111 proposal=222222' 'show and export preserve committed custom palette' || return 1
-  assert_equals "${${(f)output}[2]}" 'failure=1 active=111111 opts=original ctrl-t=0 signature=old count=1 ui=custom' 'failed custom switch restores palette, options, presence, and signatures' || return 1
+  assert_equals "${${(f)output}[2]}" 'failure=1 active=111111 opts=original mark=old-mark,0 ctrl-t=0 signature=old count=1 ui=custom' 'failed custom switch restores palette, options, markers, presence, and signatures' || return 1
   assert_equals "${${(f)output}[3]}" 'inherited-status=1 ctrl-t=inherited' 'failed refresh preserves initially present options' || return 1
   assert_equals "${${(f)output}[4]}" 'success=222222 opts=success' 'successful custom switch commits proposed colors and options' || return 1
 }
@@ -501,7 +588,9 @@ main() {
   test_fzf_compiler || return 1
   test_color_role_reuse || return 1
   test_picker_presentation || return 1
+  test_picker_width_fitting || return 1
   test_ztheme_command || return 1
+  test_ztheme_rich_rendering || return 1
   test_custom_theme_atomicity || return 1
   test_lazy_loading || return 1
   test_idempotence_and_safety || return 1

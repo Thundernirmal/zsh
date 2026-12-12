@@ -170,12 +170,34 @@ test_static_values() {
   assert_equals "${(j: :)_ZSH_UPKG_MANAGERS}" 'apt dnf pacman paru brew flatpak nix npm' 'upkg manager IDs match the supported backends' || return 1
   assert_unique 'upkg manager IDs are unique' "${_ZSH_UPKG_MANAGERS[@]}" || return 1
 
+  # ZSH-094: only managers present on this host are offered.
+  local manager_bin="$tmp_dir/manager-bin" tool message=''
+  command mkdir -p -- "$manager_bin" || return 1
+  for tool in dnf pacman paru npm; do
+    print -r -- '#!/bin/sh
+exit 99' > "$manager_bin/$tool"
+    command chmod +x -- "$manager_bin/$tool"
+  done
   _values() { captured=( "$@" ); }
-  _zsh_upkg_managers
-  assert_equals "${captured[1]-} ${captured[2]-}" '-s ,' 'upkg manager completion uses a comma separator' || return 1
-  manager_values=( "${(@)captured[4,-1]%%\[*}" )
-  assert_equals "${(j: :)manager_values}" 'apt dnf pacman paru brew flatpak nix npm' 'comma completion offers every upkg manager ID' || return 1
-  unfunction _values
+  _message() { message=$*; }
+  (
+    PATH=$manager_bin
+    _zsh_upkg_managers
+    print -r -- "${captured[1]-} ${captured[2]-}|${(j:|:)captured[4,-1]}"
+  ) > "$tmp_dir/manager-values"
+  captured=( "${(@s:|:)$(<"$tmp_dir/manager-values")}" )
+  assert_equals "${captured[1]}" '-s ,' 'upkg manager completion uses a comma separator' || return 1
+  manager_values=( "${(@)captured[2,-1]}" )
+  assert_equals "${(j: :)manager_values}" 'paru[active] pacman[available via --only] dnf[available via --only] npm[active]' 'manager completion offers only detected managers, marking alternates' || return 1
+  captured=()
+  (
+    PATH=$tmp_dir/no-such-dir
+    _zsh_upkg_managers
+    print -r -- "rc=$? message=$message values=${#captured}"
+  ) > "$tmp_dir/manager-values"
+  assert_equals "$(<"$tmp_dir/manager-values")" 'rc=1 message=no supported package managers detected values=0' 'manager completion explains when nothing is detected' || return 1
+  captured=()
+  unfunction _values _message
 
   spec_values "${_ZSH_NPKG_COMMAND_SPECS[@]}"
   values=( "${reply[@]}" )

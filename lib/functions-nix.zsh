@@ -778,7 +778,8 @@
       return 0
     fi
 
-    echo "Checking $pkg_count package(s) for changes..."
+    # upkg's Nix section shows its own progress and a Checked row instead.
+    [[ -n ${_NPKG_OUTDATED_EMBEDDED:-} ]] || echo "Checking $pkg_count package(s) for changes..."
 
     tmp_dir=$(command mktemp -d "${TMPDIR:-/tmp}/npkg-outdated.XXXXXX") || {
       print -u2 -r -- 'npkg: failed to create temporary storage for outdated'
@@ -992,9 +993,14 @@
     more=$(( ${#current_rows} - visible_count ))
     display_rows+=( "${(@)current_rows[1,visible_count]}" )
 
-    _ui_title_line 'Nix Package Drift' "$pkg_count package(s) checked" accent '󱄅' '*'
-    _ui_panel_kv 'Command' 'npkg outdated' muted text
-    _ui_section_break
+    # Inside upkg's dashboard the Nix section heading already titles the table.
+    if [[ -n ${_NPKG_OUTDATED_EMBEDDED:-} ]]; then
+      _ui_panel_kv 'Checked' "$pkg_count package(s)" muted text
+    else
+      _ui_title_line 'Nix Package Drift' "$pkg_count package(s) checked" accent '󱄅' '*'
+      _ui_panel_kv 'Command' 'npkg outdated' muted text
+      _ui_section_break
+    fi
 
     _ui_panel_prefix
     _ui_color muted

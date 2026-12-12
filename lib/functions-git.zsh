@@ -131,7 +131,10 @@ _fbr_ref_rows() {
   local badge_color=$1 badge_reset=$2
   shift 2
   local -A worktree_paths=( "$@" )
-  local ref_line ref details symbolic relative subject display_branch worktree_path
+  local ref_line ref details symbolic relative subject display_branch worktree_path label
+  local -a refs relatives subjects branches
+  integer index row_width available branch_width relative_width=0 branch_max=0
+  # Collect first: column widths depend on the longest branch and date shown.
   while IFS= read -r ref_line; do
     ref=${ref_line%%$'\t'*}
     details=${ref_line#*$'\t'}
@@ -146,15 +149,49 @@ _fbr_ref_rows() {
       refs/remotes/*) display_branch=${ref#refs/remotes/} ;;
       *) continue ;;
     esac
-    worktree_path=${worktree_paths[$ref]-}
-    _fbr_format_entry "$display_branch" "$relative" "$subject" "$worktree_path" \
-      "$badge_color" "$badge_reset" 32 14 "$ref" || return $?
-    print -r -- "$REPLY"
+    refs+=("$ref") relatives+=("$relative") subjects+=("$subject") branches+=("$display_branch")
+    label=$display_branch
+    [[ -n ${worktree_paths[$ref]-} ]] && label="[WT] $label"
+    _ui_safe_text_reply "$label"
+    _ui_display_width "$REPLY"
+    (( REPLY > branch_max )) && branch_max=$REPLY
+    _ui_safe_text_reply "$relative"
+    _ui_display_width "$REPLY"
+    (( REPLY > relative_width )) && relative_width=$REPLY
   done < <(
     command git for-each-ref --sort=-committerdate \
       --format=$'%(refname)\t%(symref)\t%(committerdate:relative)\t%(subject)' \
       refs/heads refs/remotes
   )
+  (( ${#refs} )) || return 0
+
+  # Fit the list pane (ZSH-087): the date keeps its full width, and the
+  # branch takes what it needs up to half of the remaining room, leaving the
+  # rest for the subject. When fewer than eight cells would remain, the branch
+  # takes them all. Cut text stays searchable through each row's search field.
+  _zsh_theme_fzf_list_width_reply 1 || REPLY=60
+  row_width=$REPLY
+  # Ctrl-P hides the preview without rebuilding the rows. Keep field 2
+  # beyond the expanded list while fitting the subject to the split pane.
+  local search_gap=''
+  _zsh_theme_fzf_list_width_reply 0 || REPLY=$row_width
+  if (( REPLY > row_width )); then
+    printf -v search_gap '%*s' "$(( REPLY - row_width ))" ''
+  fi
+  (( relative_width > 24 )) && relative_width=24
+  available=$(( row_width - relative_width - 2 ))
+  branch_width=$(( available / 2 ))
+  (( branch_width < 12 )) && branch_width=12
+  (( branch_width > branch_max )) && branch_width=$branch_max
+  (( available - branch_width - 2 < 8 )) && branch_width=$available
+  (( branch_width < 4 )) && branch_width=4
+
+  for (( index = 1; index <= ${#refs}; index++ )); do
+    ref=${refs[index]}
+    _fbr_format_entry "${branches[index]}" "${relatives[index]}" "${subjects[index]}" "${worktree_paths[$ref]-}" \
+      "$badge_color" "$badge_reset" "$branch_width" "$relative_width" "$ref" "$row_width" "$search_gap" || return $?
+    print -r -- "$REPLY"
+  done
 }
 
 # Fuzzy-pick a Git branch, entering its worktree or checking it out.
@@ -219,10 +256,11 @@ fbr() {
     "${preview_args[@]}"
     --ansi
     --delimiter=$'\t'
-    --with-nth=1,2,3
-    --nth=1,2,3
+    --with-nth=1,2
+    --nth=1,2
+    --no-hscroll
+    --ellipsis=
     --accept-nth=5
-    --freeze-left=1
     --no-multi
     "--preview=$preview_command"
   )

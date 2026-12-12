@@ -196,6 +196,56 @@ _zsh_theme_glyph() {
   esac
 }
 
+# Managed fzf variables are exported, so nested shells inherit them (ZSH-099).
+# Each export records where the user's own part sits, so a child recovers only
+# that part instead of re-capturing the whole managed value as user options.
+# The marker _ZSH_FZF_MARK_<NAME> holds "<total> <start> <length> <head>",
+# a unit separator, and <tail>: the value's length, the user part's offset and
+# length, and its first and last 16 characters as a guard against overwrites.
+
+# Usage: _zsh_theme_fzf_export_layered <name> <managed> <user> [suffix...]
+# Exports NAME as MANAGED, then USER, then each non-empty SUFFIX, separated
+# by spaces, and records the marker.
+_zsh_theme_fzf_export_layered() {
+  emulate -L zsh
+
+  local name=$1 value=$2 user=$3 suffix
+  integer start
+  shift 3
+  [[ -n $user ]] && value+=' '
+  start=${#value}
+  value+=$user
+  for suffix in "$@"; do
+    [[ -n $suffix ]] && value+=" $suffix"
+  done
+  typeset -gx -- "$name=$value"
+  typeset -gx -- "_ZSH_FZF_MARK_${name}=${#value} ${start} ${#user} ${value[1,16]}"$'\x1f'"${value[-16,-1]}"
+}
+
+# Usage: _zsh_theme_fzf_user_opts_reply <name>
+# REPLY is the user's part of NAME. A value this configuration exported, and
+# that still matches its marker, yields the recorded user part plus anything
+# appended since; any other value is taken whole, as before.
+_zsh_theme_fzf_user_opts_reply() {
+  emulate -L zsh
+
+  local value=${(P)1-} marker_name="_ZSH_FZF_MARK_$1" marker head tail
+  integer total start length
+
+  REPLY=$value
+  marker=${(P)marker_name-}
+  [[ $marker == <->' '<->' '<->' '*$'\x1f'* ]] || return 0
+  total=${marker%% *}; marker=${marker#* }
+  start=${marker%% *}; marker=${marker#* }
+  length=${marker%% *}; marker=${marker#* }
+  head=${marker%%$'\x1f'*}
+  tail=${marker#*$'\x1f'}
+  (( ${#value} >= total && total > 0 )) || return 0
+  [[ ${value[1,${#head}]} == "$head" && ${value[total-${#tail}+1,total]} == "$tail" ]] || return 0
+  REPLY=${value[start+1,start+length]}${value[total+1,-1]}
+  REPLY=${REPLY#"${REPLY%%[^ ]*}"}
+}
+
 _zsh_theme_join_shell_args() {
   emulate -L zsh
 
@@ -350,10 +400,71 @@ _zsh_theme_fzf_preview_window() {
   fi
 }
 
+# Usable text cells in one picker row, as REPLY, for rows formatted before fzf
+# starts. Pass 1 when the picker has a preview. It mirrors
+# _zsh_theme_fzf_preview_window and the chrome: the rounded border takes four
+# columns, padding takes the layout's share, a right-hand preview takes its
+# percentage (rounded down, as fzf does), and pointer and gutter take two more,
+# plus one spare cell so a row never reaches fzf's truncation marker.
+_zsh_theme_fzf_list_width_reply() {
+  emulate -L zsh
+
+  local with_preview=${1:-0} columns=${COLUMNS:-}
+  integer width=0 wide horizontal_padding inner
+
+  [[ $columns == <-> ]] && width=$columns
+
+  # Non-interactive shells report COLUMNS=0; use the usual 80-column default.
+  (( width > 0 )) || width=80
+  case ${ZSH_FZF_LAYOUT:-compact} in
+    compact) wide=50; horizontal_padding=2 ;;
+    roomy) wide=55; horizontal_padding=4 ;;
+    minimal) wide=45; horizontal_padding=2 ;;
+    *) return 1 ;;
+  esac
+
+  inner=$(( width - 4 - horizontal_padding ))
+  if [[ $with_preview == 1 ]] && (( width >= 100 )); then
+    inner=$(( inner - inner * wide / 100 ))
+  fi
+  REPLY=$(( inner - 3 ))
+  (( REPLY < 20 )) && REPLY=20
+  return 0
+}
+
+# Fits a footer hint line to the list pane, as REPLY (ZSH-089). Hints are
+# separated by two spaces. Hints just before the last one (Esc close) are
+# dropped until the line fits; when even the first hint and Esc close do not
+# fit, only the last hint remains, so Esc close is always visible.
+_zsh_theme_fzf_fit_footer_reply() {
+  emulate -L zsh
+
+  local footer=$1 with_preview=${2:-1}
+  local -a hints
+  integer room
+
+  _zsh_theme_fzf_list_width_reply "$with_preview" || {
+    REPLY=$footer
+    return 0
+  }
+  # Footers have no pointer column to reserve, so they get one more cell
+  # than list rows.
+  room=$(( REPLY + 1 ))
+  hints=( "${(@s:  :)footer}" )
+  while (( ${#${(j:  :)hints}} > room && ${#hints} > 2 )); do
+    hints[-2]=()
+  done
+  (( ${#${(j:  :)hints}} > room && ${#hints} > 1 )) && hints=( "${hints[-1]}" )
+  REPLY=${(j:  :)hints}
+}
+
+# Usage: _zsh_theme_fzf_context_args <list-label> <ghost> <footer> [with-preview:1|0]
 _zsh_theme_fzf_context_args() {
   emulate -L zsh
 
   local list_label=$1 ghost=$2 footer=$3
+  _zsh_theme_fzf_fit_footer_reply "$footer" "${4:-1}"
+  footer=$REPLY
   reply=(
     "--border-label=$list_label"
     --input-label=Search

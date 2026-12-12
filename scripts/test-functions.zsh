@@ -51,6 +51,12 @@ assert_not_contains() {
   print -- "ok: $label"
 }
 
+# REPLY is $1 without SGR colour sequences.
+strip_sgr_reply() {
+  setopt localoptions extendedglob
+  REPLY=${(S)1//$'\e'\[[0-9;]#m/}
+}
+
 assert_equals() {
   local actual=$1 expected=$2 label=$3
 
@@ -708,6 +714,11 @@ test_display_width() {
   done
 
   # Q3: _ui_panel_prefix_reply and _ui_color_reply match _ui_panel_prefix and _ui_color in plain/NO_COLOR/ascii modes.
+  # Both output modes are stubbed explicitly: the reply forms run in this shell,
+  # where stdout may be a terminal, while $(...) always sees a pipe (ZSH-084).
+  local saved_plain=${functions[_ui_plain_mode]} saved_rich=${functions[_ui_is_rich_terminal]} rich_reply
+  functions[_ui_plain_mode]='return 0'
+  functions[_ui_is_rich_terminal]='return 1'
   _ui_panel_prefix_reply
   assert_equals "$REPLY" "$(_ui_panel_prefix)" '_ui_panel_prefix_reply matches _ui_panel_prefix in plain mode' || return 1
   assert_equals "$REPLY" '' '_ui_panel_prefix_reply is empty in plain mode' || return 1
@@ -715,12 +726,79 @@ test_display_width() {
   assert_status "$?" 0 '_ui_panel_prefix exits 0 in plain mode' || return 1
   _ui_color_reply accent
   assert_equals "$REPLY" "$(_ui_color accent)" '_ui_color_reply matches _ui_color in plain mode' || return 1
+  assert_equals "$REPLY" '' '_ui_color_reply is empty in plain mode' || return 1
   _ui_color accent
   assert_status "$?" 0 '_ui_color exits 0 in plain mode' || return 1
+
+  functions[_ui_plain_mode]='return 1'
+  functions[_ui_is_rich_terminal]='return 0'
+  _ui_panel_prefix_reply
+  rich_reply=$REPLY
+  assert_equals "$rich_reply" "$(_ui_panel_prefix)" '_ui_panel_prefix_reply matches _ui_panel_prefix in rich mode' || return 1
+  [[ $rich_reply == *'│ '* || $rich_reply == *'| '* ]]; assert_status "$?" 0 '_ui_panel_prefix_reply draws the gutter in rich mode' || return 1
+  _ui_color_reply accent
+  rich_reply=$REPLY
+  assert_equals "$rich_reply" "$(_ui_color accent)" '_ui_color_reply matches _ui_color in rich mode' || return 1
+  if (( $+functions[_zsh_theme_sgr] )); then
+    assert_contains "$rich_reply" $'\e[' '_ui_color_reply emits SGR in rich mode' || return 1
+  fi
+  functions[_ui_plain_mode]=$saved_plain
+  functions[_ui_is_rich_terminal]=$saved_rich
+
   NO_COLOR=1 _ui_panel_prefix_reply
   assert_equals "$REPLY" '' '_ui_panel_prefix_reply is empty under NO_COLOR' || return 1
   NO_COLOR=1 _ui_color_reply accent
   assert_equals "$REPLY" '' '_ui_color_reply is empty under NO_COLOR' || return 1
+}
+
+# ZSH-090: rich panel values wrap at spaces, keeping the gutter.
+test_panel_wrapping() {
+  local saved_plain=${functions[_ui_plain_mode]} saved_rich=${functions[_ui_is_rich_terminal]}
+  local output line expected short_value='short value' prefix label_color value_color reset
+  local -a lines
+  integer widest=0 continuation_ok=1 index
+
+  _ui_wrap_reply 10 10 'aaa bbb ccc ddd'
+  assert_equals "${(j:|:)reply}" 'aaa bbb|ccc ddd' 'wrapping breaks at spaces within the width' || return 1
+  _ui_wrap_reply 3 10 'ab cd ef'
+  assert_equals "${(j:|:)reply}" 'ab|cd ef' 'the first line can be narrower than later lines' || return 1
+  _ui_wrap_reply 4 4 'abcdefghij'
+  assert_equals "${(j:|:)reply}" 'abcd|efgh|ij' 'a word wider than a line is split by cells' || return 1
+  _ui_wrap_reply 4 4 '雪雪雪'
+  assert_equals "${(j:|:)reply}" '雪雪|雪' 'wide characters count as two cells when wrapping' || return 1
+  _ui_wrap_reply 20 20 'fits   here'
+  assert_equals "${(j:|:)reply}" 'fits here' 'runs of spaces collapse when wrapping' || return 1
+
+  functions[_ui_plain_mode]='return 1'
+  functions[_ui_is_rich_terminal]='return 0'
+  output=$(COLUMNS=40 _ui_panel_kv Usage 'upkg [command] [args] [--only <list>] [--skip <list>] [--sudo] [--dry-run]')
+  lines=( "${(@f)output}" )
+  for line in "${lines[@]}"; do
+    strip_sgr_reply "$line"
+    _ui_display_width "$REPLY"
+    (( REPLY > widest )) && widest=$REPLY
+  done
+  for (( index = 2; index <= ${#lines}; index++ )); do
+    strip_sgr_reply "${lines[index]}"
+    line=$REPLY
+    [[ $line == ('│ '|'| ')'       '[^' ']* ]] || continuation_ok=0
+  done
+  (( ${#lines} > 1 && widest <= 40 ))
+  assert_status "$?" 0 'a long rich panel value wraps within the terminal width' || { functions[_ui_plain_mode]=$saved_plain; functions[_ui_is_rich_terminal]=$saved_rich; return 1; }
+  assert_equals "$continuation_ok" 1 'wrapped lines keep the gutter and start under the value' || { functions[_ui_plain_mode]=$saved_plain; functions[_ui_is_rich_terminal]=$saved_rich; return 1; }
+
+  _ui_panel_prefix_reply; prefix=$REPLY
+  _ui_color_reply muted; label_color=$REPLY
+  _ui_color_reply text; value_color=$REPLY
+  _ui_reset_reply; reset=$REPLY
+  expected="${prefix}${label_color}Label${reset}: ${value_color}${short_value}${reset}"
+  output=$(COLUMNS=40 _ui_panel_kv Label "$short_value")
+  functions[_ui_plain_mode]=$saved_plain
+  functions[_ui_is_rich_terminal]=$saved_rich
+  assert_equals "$output" "$expected" 'a short rich panel value renders exactly as before' || return 1
+
+  output=$(COLUMNS=40 _ui_panel_kv Usage 'upkg [command] [args] [--only <list>] [--skip <list>] [--sudo] [--dry-run]')
+  assert_equals "$output" 'Usage: upkg [command] [args] [--only <list>] [--skip <list>] [--sudo] [--dry-run]' 'plain panel values never wrap' || return 1
 }
 
 test_human_bytes() {
@@ -966,7 +1044,7 @@ test_fbr_worktree_navigation() {
   assert_equals "${(V)functions[_fbr_format_entry]}" 'builtin autoload -XU' 'fbr formatter starts as a deferred repo-local autoload' || return 1
   _fbr_format_entry short '5 days ago' 'A subject' '' '' '' 16 12 refs/heads/short
   first_row=$REPLY
-  assert_equals "$first_row" $'short           \t5 days ago  \tA subject\t\trefs/heads/short' 'fbr pads branch and relative-date display columns' || return 1
+  assert_equals "$first_row" $'short             5 days ago    A subject\tshort A subject\tshort\t\trefs/heads/short' 'fbr pads branch and relative-date columns and adds whole-text search' || return 1
   formatter_body=${functions[_fbr_format_entry]}
   assert_not_contains "${(V)formatter_body}" 'builtin autoload -XU' 'first fbr formatting call loads the deferred implementation' || return 1
 
@@ -982,12 +1060,21 @@ test_fbr_worktree_navigation() {
   assert_equals "$private_fpath_count" 1 're-sourcing keeps one trusted functions path' || return 1
 
   _fbr_format_entry worktree-test '21 hours ago' $'Tabbed\tsubject' '/tmp/work tree' '' '' 16 12 refs/heads/worktree-test
-  assert_equals "$REPLY" $'[WT] w...ee-test\t21 hours ago\tTabbed\\tsubject\t/tmp/work tree\trefs/heads/worktree-test' 'fbr aligns and sanitizes worktree rows while preserving the raw branch' || return 1
+  assert_equals "$REPLY" $'[WT] work...test  21 hours ago  Tabbed\\tsubject\tworktree-test Tabbed\\tsubject\tworktree-test\t/tmp/work tree\trefs/heads/worktree-test' 'fbr aligns and sanitizes worktree rows while preserving the raw branch' || return 1
 
   _fbr_format_entry 'unicode-λ-雪' 'now' $'control-\e[31m' '' '' '' 18 8 refs/heads/unicode-λ-雪
-  assert_equals "$REPLY" $'unicode-λ-雪      \tnow     \tcontrol-\\e[31m\t\trefs/heads/unicode-λ-雪' 'fbr pads CJK rows by terminal cells while sanitizing controls byte-for-byte' || return 1
+  assert_equals "$REPLY" $'unicode-λ-雪        now       control-\\e[31m\tunicode-λ-雪 control-\\e[31m\tunicode-λ-雪\t\trefs/heads/unicode-λ-雪' 'fbr pads CJK rows by terminal cells while sanitizing controls byte-for-byte' || return 1
   _fbr_format_entry '1234567890' '1234567890' subject '' '' '' 5 4 refs/heads/1234567890
-  assert_equals "$REPLY" $'1...0\t1234\tsubject\t\trefs/heads/1234567890' 'fbr preserves width-boundary truncation byte-for-byte' || return 1
+  assert_equals "$REPLY" $'1...0  1234  subject\t1234567890 subject\t1234567890\t\trefs/heads/1234567890' 'fbr preserves width-boundary truncation byte-for-byte' || return 1
+  # ZSH-087: with a row width the visible field fills the row exactly, the
+  # subject is cut at its end, and the search field keeps every word.
+  _fbr_format_entry 'feature/long-branch-name' '3 days ago' 'Subject words that run past the edge' '' '' '' 12 10 refs/heads/feature/long-branch-name 40
+  assert_equals "${REPLY%%$'\t'*}" 'feat...-name  3 days ago  Subject wor...' 'fbr fills the row to its width and cuts the subject at its end' || return 1
+  assert_equals "${${REPLY#*$'\t'}%%$'\t'*}" 'feature/long-branch-name Subject words that run past the edge' 'fbr keeps cut branch and subject words searchable' || return 1
+  _fbr_format_entry short now subject '' '' '' 12 10 refs/heads/short 28
+  local expected_row
+  printf -v expected_row '%-12s  %-14s' short now
+  assert_equals "${REPLY%%$'\t'*}" "$expected_row" 'fbr drops a subject with under eight cells of room and pads the row' || return 1
 
   local invalid_ref
   for invalid_ref in '' short refs/tags/short refs/heads/ $'refs/heads/bad\tref'; do
@@ -1005,9 +1092,9 @@ test_fbr_worktree_navigation() {
   assert_not_contains "${functions[fbr]}" '38;5;116' 'fbr worktree badges no longer embed a raw palette color' || return 1
 
   if (( $+commands[fzf] )); then
-    projected=$(print -r -- $'visible padded                  \tdate padded   \tsubject\t/worktree path\traw-branch' |
-      command fzf --filter visible --delimiter=$'\t' --with-nth=1,2,3 --nth=1,2,3 --accept-nth=5)
-    assert_equals "$projected" 'raw-branch' 'fbr five-field rows project the raw branch identity' || return 1
+    projected=$(print -r -- $'fea...ame  now  Subj...  \tfeature/name Subject late words\tbranch\t/worktree path\traw-branch' |
+      command fzf --filter 'late words' --delimiter=$'\t' --with-nth=1,2 --nth=1,2 --no-hscroll --ellipsis= --accept-nth=5)
+    assert_equals "$projected" 'raw-branch' 'fbr rows match cut text through the search field and project the raw branch identity' || return 1
   fi
 
   command git init -q "$fixture_repo" || return 1
@@ -2088,6 +2175,117 @@ FIXTURE' > "$fakebin/ss"
   assert_status "$?" 1 'ports rejects extra arguments' || return 1
 )
 
+# ZSH-098: rich ports collapses identical sockets; rich path marks repeats.
+test_ports_and_path_duplicates() (
+  local fakebin="$tmp_dir/ports-dup-bin" output
+  setopt localoptions extendedglob
+
+  command mkdir -p -- "$fakebin" || return 1
+  print -r -- '#!/bin/sh
+cat <<"FIXTURE"
+Netid State  Recv-Q Send-Q Local Address:Port Peer Address:Port Process
+udp   UNCONN 0      0      [::]:41641         [::]:*
+udp   UNCONN 0      0      [::]:41641         [::]:*
+udp   UNCONN 0      0      [::]:41641         [::]:*
+tcp   LISTEN 0      128    0.0.0.0:22         0.0.0.0:*         users:(("sshd",pid=9,fd=3))
+FIXTURE' > "$fakebin/ss"
+  command chmod +x -- "$fakebin/ss"
+  PATH="$fakebin:$PATH"
+  rehash
+
+  functions[_ui_plain_mode]='return 1'
+  functions[_ui_term_width_reply]='REPLY=120'
+  output=$(ports)
+  output=${output//$'\e'\[[0-9;]##m/}
+  assert_contains "$output" 'Sockets: 4 (2 distinct; repeats shown as ' 'rich ports counts every socket and the distinct rows' || return 1
+  local -a out_lines matches
+  out_lines=( "${(@f)output}" )
+  matches=( "${(@M)out_lines:#*41641*}" )
+  assert_equals "${#matches}" 1 'identical socket rows render once' || return 1
+  [[ ${matches[1]} == *(×|x)3 ]]
+  assert_status "$?" 0 'a collapsed socket row carries its count' || return 1
+  matches=( "${(@M)out_lines:#*:   22*}" )
+  [[ ${#matches} == 1 && ${matches[1]} != *(×|x)<->* ]]
+  assert_status "$?" 0 'a unique socket row carries no count' || return 1
+
+  # ZSH-102: a process name is data, never code or arithmetic.
+  local marker_file="$tmp_dir/ports-injected" errors hostile_bin="$tmp_dir/ports-hostile-bin"
+  command mkdir -p -- "$hostile_bin" || return 1
+  print -r -- '#!/bin/sh
+cat <<"FIXTURE"
+Netid State  Recv-Q Send-Q Local Address:Port Peer Address:Port Process
+tcp   LISTEN 0      128    127.0.0.1:8080     0.0.0.0:*         users:(("$(touch '"$marker_file"')",pid=1,fd=3))
+tcp   LISTEN 0      128    127.0.0.1:8081     0.0.0.0:*         users:(("`touch '"$marker_file"'`",pid=2,fd=3))
+udp   UNCONN 0      0      127.0.0.1:9999     0.0.0.0:*         users:(("foo]bar",pid=3,fd=3))
+udp   UNCONN 0      0      127.0.0.1:9999     0.0.0.0:*         users:(("foo]bar",pid=3,fd=3))
+udp   UNCONN 0      0      127.0.0.1:9998     0.0.0.0:*         users:(("a[1+1]",pid=4,fd=3))
+udp   UNCONN 0      0      127.0.0.1:9998     0.0.0.0:*         users:(("a[1+1]",pid=4,fd=3))
+FIXTURE
+printf '"'"'udp   UNCONN 0      0      127.0.0.1:9997     0.0.0.0:*         users:(("x",pid=\033]0;PWN\007)",pid=5,fd=3))\n'"'"'' > "$hostile_bin/ss"
+  command chmod +x -- "$hostile_bin/ss"
+  output=$(PATH="$hostile_bin:$PATH" ports 2>"$tmp_dir/ports-errors")
+  errors=$(<"$tmp_dir/ports-errors")
+  output=${output//$'\e'\[[0-9;]##m/}
+  [[ ! -e $marker_file ]]
+  assert_status "$?" 0 'rich ports never runs code from a process name' || return 1
+  assert_equals "$errors" '' 'rich ports reports no math errors for bracketed process names' || return 1
+  assert_contains "$output" 'Sockets: 7 (5 distinct; repeats shown as ' 'rich ports counts hostile rows like any other' || return 1
+  [[ $output != *$'\e]'* && $output != *$'\a'* ]]
+  assert_status "$?" 0 'rich ports prints no raw terminal escape from a steered pid field' || return 1
+  out_lines=( "${(@f)output}" )
+  matches=( "${(@M)out_lines:#*foo\]bar*}" )
+  [[ ${#matches} == 1 && ${matches[1]} == *(×|x)2 ]]
+  assert_status "$?" 0 'identical rows with an unbalanced bracket collapse with a count' || return 1
+  matches=( "${(@M)out_lines:#*a\[1+1\]*}" )
+  [[ ${#matches} == 1 && ${matches[1]} == *(×|x)2 ]]
+  assert_status "$?" 0 'identical rows with a subscript-like name collapse with a count' || return 1
+
+  output=$(PATH="/first:/second::/first:$PATH" path)
+  output=${output//$'\e'\[[0-9;]##m/}
+  assert_contains "$output" '   4 /first (duplicate of #1)' 'rich path marks a repeated entry with its first position' || return 1
+  assert_contains "$output" '   3 .' 'rich path still shows an empty entry' || return 1
+  assert_not_contains "$output" '   1 /first (duplicate' 'the first occurrence is not marked' || return 1
+
+  functions[_ui_plain_mode]='return 0'
+  output=$(ports)
+  assert_equals "${#${(@f)output}}" 5 'plain ports keeps every duplicate row' || return 1
+  output=$(PATH="/first:/second::/first" path)
+  assert_equals "$output" $'/first\n/second\n\n/first' 'plain path is unchanged' || return 1
+)
+
+# ZSH-091: ff skips .git directories by default on every backend.
+test_ff_skips_git_directory() (
+  local fixture="$tmp_dir/ff-git" find_only="$tmp_dir/ff-git-find-only" output
+  command mkdir -p -- "$fixture/.git/refs/needle-ref" "$fixture/src" "$find_only" || return 1
+  : > "$fixture/.git/needle-object"
+  : > "$fixture/src/needle.txt"
+  : > "$fixture/.needle-hidden"
+  : > "$fixture/src/.git"
+  command ln -sf -- "${commands[find]}" "$find_only/find"
+  builtin cd -- "$fixture" || return 1
+
+  output=$(PATH=$find_only ff needle)
+  assert_not_contains "$output" '.git/' 'ff find fallback skips .git by default' || return 1
+  assert_contains "$output" './src/needle.txt' 'ff find fallback still finds ordinary matches' || return 1
+  assert_contains "$output" './.needle-hidden' 'ff find fallback still finds hidden files outside .git' || return 1
+  output=$(PATH=$find_only ff --no-ignore needle 2>/dev/null)
+  assert_contains "$output" './.git/needle-object' 'ff --no-ignore includes .git with find' || return 1
+  output=$(PATH=$find_only ff git src)
+  assert_contains "$output" 'src/.git' 'ff find fallback still lists a .git file, as in a worktree' || return 1
+  output=$(PATH=$find_only ff needle .git)
+  assert_contains "$output" '.git/needle-object' 'ff searches inside .git when it is the requested path' || return 1
+
+  if command -v fd >/dev/null 2>&1 || command -v fdfind >/dev/null 2>&1; then
+    output=$(ff needle)
+    assert_not_contains "$output" '.git/' 'ff with fd skips .git by default' || return 1
+    assert_contains "$output" '.needle-hidden' 'ff with fd still finds hidden files outside .git' || return 1
+    output=$(ff git src)
+    assert_contains "$output" 'src/.git' 'ff with fd still lists a .git file, as in a worktree' || return 1
+    output=$(ff --no-ignore needle)
+    assert_contains "$output" '.git/needle-object' 'ff --no-ignore includes .git with fd' || return 1
+  fi
+)
+
 test_ff_keeps_paths_as_typed() (
   local fixture="$tmp_dir/ff-fixture" find_only="$tmp_dir/ff-find-only" output
 
@@ -2162,6 +2360,43 @@ cat -- "$RANK_RAW"' > "$fakebin/du"
   assert_contains "$output" 'Total: 763GiB' 'rich bigfiles reports the full total from a ranked scan' || return 1
 )
 
+# ZSH-097: bars agree with percentages, bigfiles bars compare listed files,
+# and rich bigfiles shows paths relative to the target as typed.
+test_usage_bars_and_relative_paths() (
+  local fixture="$tmp_dir/usage-bars" output big_row small_row
+  local saved_plain=${functions[_ui_plain_mode]} saved_width=${functions[_ui_term_width_reply]}
+  setopt localoptions extendedglob
+  command mkdir -p -- "$fixture/sub" || return 1
+  command head -c 2097152 /dev/zero >"$fixture/big.bin" || return 1
+  command head -c 65536 /dev/zero >"$fixture/sub/small.bin" || return 1
+  command head -c 4096 /dev/zero >"$fixture/tiny.txt" || return 1
+
+  functions[_ui_plain_mode]='return 1'
+  functions[_ui_term_width_reply]='REPLY=120'
+  output=$(builtin cd -- "$fixture" && bigfiles . 3 2>&1)
+  output=${output//$'\e'\[[0-9;]##m/}
+  big_row=${${(M)${(f)output}:#*big.bin*}[1]}
+  small_row=${${(M)${(f)output}:#*small.bin*}[1]}
+  assert_contains "$output" 'Bars: relative to the largest file' 'rich bigfiles states what its bars compare' || return 1
+  [[ $big_row == *'█'(#c16)* && $small_row == *' █░'* ]]
+  assert_status "$?" 0 'bigfiles bars differ for files of clearly different sizes' || { print -u2 -r -- "$output"; return 1; }
+  [[ $big_row == '│ '?' big.bin '* && $small_row == '│ '?' sub/small.bin '* ]]
+  assert_status "$?" 0 'bigfiles . shows paths relative to the target' || { print -u2 -r -- "$output"; return 1; }
+  output=$(builtin cd -- "$tmp_dir" && bigfiles usage-bars/ 1 2>&1)
+  assert_contains "$output" 'usage-bars/big.bin' 'bigfiles shows paths under the target as typed' || return 1
+
+  output=$(dusage "$fixture" 5 2>&1)
+  output=${output//$'\e'\[[0-9;]##m/}
+  [[ ${${(M)${(f)output}:#*tiny.txt*}[1]} == *'<1% █'* ]]
+  assert_status "$?" 0 'a non-zero entry under 1% reports <1% beside its one bar cell' || { print -u2 -r -- "$output"; return 1; }
+  [[ $output != *' 0% █'* ]]
+  assert_status "$?" 0 'no dusage row shows 0% beside a filled cell' || return 1
+
+  functions[_ui_plain_mode]='return 0'
+  output=$(bigfiles "$fixture" 1)
+  assert_equals "$output" "2.0MiB   ${fixture:A}/big.bin" 'plain bigfiles keeps absolute paths' || return 1
+)
+
 test_dusage_ignores_a_global_scan_limit() (
   local fixture="$tmp_dir/scan-limit-fixture"
   local -a records
@@ -2223,7 +2458,22 @@ exit 1' > "$fakebin/du"
 
   functions[_ui_term_width_reply]='REPLY=60'
   output=$(dusage "$fixture" 5 2>/dev/null)
-  assert_contains "$output" "Scan errors: $expected" 'a narrow dashboard keeps the whole scan error' || return 1
+  # The error wraps under its label (ZSH-090); rejoin the panel lines.
+  local wrapped_line joined='' in_errors=0
+  for wrapped_line in "${(@f)output}"; do
+    strip_sgr_reply "$wrapped_line"
+    wrapped_line=$REPLY
+    if [[ $wrapped_line == ('│ '|'| ')'Scan errors: '* ]]; then
+      in_errors=1
+      joined=${wrapped_line#?' '}
+    elif (( in_errors )) && [[ $wrapped_line == ('│ '|'| ')'  '* ]]; then
+      wrapped_line=${wrapped_line#?' '}
+      joined+=" ${wrapped_line#"${wrapped_line%%[^ ]*}"}"
+    else
+      in_errors=0
+    fi
+  done
+  assert_equals "${(j: :)${(s: :)joined}}" "${(j: :)${(s: :)${:-Scan errors: $expected}}}" 'a narrow dashboard keeps the whole scan error, wrapped under its label' || return 1
 
   leftovers=( "$scratch"/(dusage|bigfiles).*(N) )
   assert_equals "${#leftovers[@]}" 0 'scan error capture leaves no temporary files' || return 1
@@ -2279,8 +2529,11 @@ main() {
   test_usage_signal_cleanup || return 1
   test_scan_count_is_honored || return 1
   test_ports_order_and_filter || return 1
+  test_ports_and_path_duplicates || return 1
   test_ff_keeps_paths_as_typed || return 1
+  test_ff_skips_git_directory || return 1
   test_bigfiles_ranks_outside_the_shell || return 1
+  test_usage_bars_and_relative_paths || return 1
   test_dusage_ignores_a_global_scan_limit || return 1
   test_scan_names_its_errors || return 1
   test_scan_record_oracle || return 1
@@ -2292,6 +2545,7 @@ main() {
   test_display_width || return 1
   test_width_truncation_oracle || return 1
   test_truncate_measures_text_once || return 1
+  test_panel_wrapping || return 1
   test_human_bytes || return 1
   test_alias_probes_are_quiet || return 1
   test_small_helper_success_paths || return 1

@@ -55,7 +55,10 @@ _ui_is_rich_terminal() {
 
   local REPLY
 
-  [[ -t 1 ]] || return 1
+  # A caller that already chose rich output for the terminal and captures a
+  # helper's stdout (upkg's Nix section) sets a local _UI_FORCE_RICH=1, which
+  # stands in only for the TTY check.
+  [[ -t 1 || -n ${_UI_FORCE_RICH:-} ]] || return 1
   [[ -n ${TERM:-} ]] || return 1
   [[ ${TERM} != dumb ]] || return 1
   [[ -z ${NO_COLOR:-} ]] || return 1
@@ -130,6 +133,8 @@ _ui_unicode_icon() {
     '󰌷') REPLY='↗' ;;
     '󰉋') REPLY='▣' ;;
     '󰔟') REPLY='◌' ;;
+    $'\U000F04D9') REPLY='✚' ;;
+    $'\U000F03D8') REPLY='◐' ;;
     *) REPLY=$fallback ;;
   esac
 }
@@ -468,6 +473,67 @@ _ui_truncate() {
   print -r -- "$REPLY"
 }
 
+# Usage: _ui_truncate_end_reply <width> <text> [marker]
+# Keeps the start of TEXT within WIDTH cells and ends a cut with MARKER (an
+# ASCII string), or by default '…' ('...' in ASCII mode). Prose reads from the start, unlike paths, so
+# the cut never lands in the middle. Fitting text is returned unchanged;
+# trailing spaces before the marker are dropped.
+_ui_truncate_end_reply() {
+  emulate -L zsh
+  setopt MULTIBYTE
+
+  local width=$1 text=$2 marker='…' char prefix=''
+  local non_ascii_pattern='*[^ -~]*'
+  integer marker_width=1 limit prefix_width=0 index code char_width
+  integer fixed_marker=$(( $# > 2 ))
+
+  (( width > 0 )) || {
+    REPLY=''
+    return 0
+  }
+  _ui_display_width "$text"
+  if (( REPLY <= width )); then
+    REPLY=$text
+    return 0
+  fi
+
+  if (( fixed_marker )); then
+    marker=$3
+    marker_width=${#marker}
+  elif _ui_ascii_mode; then
+    marker='...'
+    marker_width=3
+  fi
+  if (( width <= marker_width )); then
+    marker=''
+    marker_width=0
+  fi
+  limit=$(( width - marker_width ))
+
+  if [[ $text != ${~non_ascii_pattern} ]]; then
+    prefix=${text[1,limit]}
+  else
+    for (( index = 1; index <= ${#text}; index++ )); do
+      char=${text[$index]}
+      (( code = #char ))
+      if (( code < 128 )); then
+        char_width=1
+      else
+        _ui_char_width $code
+        char_width=$REPLY
+      fi
+      (( prefix_width + char_width > limit )) && break
+      prefix+=$char
+      (( prefix_width += char_width ))
+    done
+  fi
+
+  while [[ $prefix == *' ' ]]; do
+    prefix=${prefix% }
+  done
+  REPLY="${prefix}${marker}"
+}
+
 _ui_pad_reply() {
   emulate -L zsh
 
@@ -726,6 +792,72 @@ _ui_panel_prefix() {
   [[ -z $REPLY ]] || print -nr -- "$REPLY"
 }
 
+# Usage: _ui_wrap_reply <first-width> <width> <text>
+# Sets reply to TEXT broken into lines at spaces: the first line holds at most
+# FIRST-WIDTH terminal cells and later lines WIDTH. Runs of spaces collapse to
+# one; a word wider than its line is split by cells.
+_ui_wrap_reply() {
+  emulate -L zsh
+  setopt MULTIBYTE
+
+  integer limit=$1 width=$2 line_width=0 word_width taken index code char_width
+  local text=$3 line='' word char piece
+  local non_ascii_pattern='*[^ -~]*'
+  local -a words
+
+  reply=()
+  (( limit < 1 )) && limit=1
+  (( width < 1 )) && width=1
+  words=( ${(s: :)text} )
+  for word in "${words[@]}"; do
+    _ui_display_width "$word"
+    word_width=$REPLY
+    if [[ -n $line ]] && (( line_width + 1 + word_width <= limit )); then
+      line+=" $word"
+      (( line_width += 1 + word_width ))
+      continue
+    fi
+    if [[ -n $line ]]; then
+      reply+=( "$line" )
+      line=''
+      line_width=0
+      limit=$width
+    fi
+    # Split a word wider than a whole line into line-sized pieces.
+    while (( word_width > limit )); do
+      if [[ $word != ${~non_ascii_pattern} ]]; then
+        piece=${word[1,limit]}
+        taken=$limit
+      else
+        piece=''
+        taken=0
+        for (( index = 1; index <= ${#word}; index++ )); do
+          char=${word[$index]}
+          (( code = #char ))
+          if (( code < 128 )); then
+            char_width=1
+          else
+            _ui_char_width $code
+            char_width=$REPLY
+          fi
+          (( taken + char_width > limit )) && break
+          piece+=$char
+          (( taken += char_width ))
+        done
+        # A character wider than the whole line still has to go somewhere.
+        [[ -z $piece ]] && { piece=${word[1]}; taken=$limit; }
+      fi
+      reply+=( "$piece" )
+      word=${word[${#piece}+1,-1]}
+      (( word_width -= taken ))
+      limit=$width
+    done
+    line=$word
+    line_width=$word_width
+  done
+  reply+=( "$line" )
+}
+
 _ui_panel_kv() {
   emulate -L zsh
 
@@ -733,21 +865,65 @@ _ui_panel_kv() {
   local value=$2
   local label_role=${3:-muted}
   local value_role=${4:-text}
+  local prefix value_color reset line indent REPLY
+  local -a reply
+  integer columns label_width value_width room continuation index
 
   if _ui_plain_mode; then
     print -r -- "$label: $value"
     return 0
   fi
 
-  _ui_panel_prefix
+  _ui_panel_prefix_reply
+  prefix=$REPLY
+  print -nr -- "$prefix"
   _ui_color "$label_role"
   print -nr -- "$label"
   _ui_reset
   print -nr -- ': '
-  _ui_color "$value_role"
-  print -nr -- "$value"
-  _ui_reset
-  print ''
+
+  # A value wider than the room after the gutter and label wraps at spaces;
+  # continuation lines keep the gutter and start under the value (ZSH-090).
+  # Rich mode guarantees 60 columns and no character is wider than two cells,
+  # so a short row skips measuring.
+  if (( 2 * (${#label} + ${#value}) <= 56 )); then
+    _ui_color "$value_role"
+    print -nr -- "$value"
+    _ui_reset
+    print ''
+    return 0
+  fi
+  _ui_term_width_reply
+  columns=$REPLY
+  _ui_display_width "$label"
+  label_width=$REPLY
+  room=$(( columns - 2 - label_width - 2 ))
+  _ui_display_width "$value"
+  value_width=$REPLY
+  if (( value_width <= room || room < 1 )); then
+    _ui_color "$value_role"
+    print -nr -- "$value"
+    _ui_reset
+    print ''
+    return 0
+  fi
+
+  if (( room >= 20 )); then
+    continuation=$room
+    printf -v indent '%*s' $(( label_width + 2 )) ''
+  else
+    continuation=$(( columns - 4 ))
+    indent='  '
+  fi
+  _ui_wrap_reply "$room" "$continuation" "$value"
+  _ui_color_reply "$value_role"
+  value_color=$REPLY
+  _ui_reset_reply
+  reset=$REPLY
+  print -r -- "${value_color}${reply[1]}${reset}"
+  for (( index = 2; index <= ${#reply}; index++ )); do
+    print -r -- "${prefix}${indent}${value_color}${reply[index]}${reset}"
+  done
 }
 
 _ui_visible_count() {

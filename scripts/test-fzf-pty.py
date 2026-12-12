@@ -520,6 +520,8 @@ def run_branch_case(
             kill_process_group(process)
             os.close(master)
         rendered = decode(strip_terminal_controls(output))
+        if re.search(r"PTY commit +(?:qa-topic|main) PTY commit", rendered):
+            raise AssertionError("fbr exposed its search field after toggling the preview")
         expected_cwd = fixture if action in {"normal", "cancel"} else worktree
         expected_head = ("detached" if rows == 1 else "main") if action == "cancel" else (
             "main" if action == "normal" else target

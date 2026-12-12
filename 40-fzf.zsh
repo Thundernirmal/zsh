@@ -15,14 +15,20 @@ typeset -g _FZF_STATE=${_FZF_STATE:-unchecked}
 typeset -g _FZF_FOUND=${_FZF_FOUND:-not checked}
 typeset -gi _FZF_STARTUP_DIAGNOSTIC_SHOWN=${_FZF_STARTUP_DIAGNOSTIC_SHOWN:-0}
 
+# Capture the user's options once per shell. A value inherited from a parent
+# shell that ran this configuration contributes only its user part (ZSH-099).
 if (( ! ${+_FZF_USER_OPTS_CAPTURED} )); then
-  typeset -g _FZF_INHERITED_DEFAULT_OPTS=${FZF_DEFAULT_OPTS-}
-  typeset -g _FZF_INHERITED_CTRL_T_OPTS=${FZF_CTRL_T_OPTS-}
-  typeset -g _FZF_INHERITED_CTRL_R_OPTS=${FZF_CTRL_R_OPTS-}
-  typeset -g _FZF_INHERITED_ALT_C_OPTS=${FZF_ALT_C_OPTS-}
-  typeset -g _FZF_INHERITED_COMPLETION_OPTS=${FZF_COMPLETION_OPTS-}
-  typeset -g _FZF_INHERITED_COMPLETION_PATH_OPTS=${FZF_COMPLETION_PATH_OPTS-}
-  typeset -g _FZF_INHERITED_COMPLETION_DIR_OPTS=${FZF_COMPLETION_DIR_OPTS-}
+  () {
+    local name
+    for name in DEFAULT CTRL_T CTRL_R ALT_C COMPLETION COMPLETION_PATH COMPLETION_DIR; do
+      if (( $+functions[_zsh_theme_fzf_user_opts_reply] )); then
+        _zsh_theme_fzf_user_opts_reply "FZF_${name}_OPTS"
+      else
+        REPLY=${(P)${:-FZF_${name}_OPTS}-}
+      fi
+      typeset -g "_FZF_INHERITED_${name}_OPTS=$REPLY"
+    done
+  }
   typeset -gi _FZF_USER_OPTS_CAPTURED=1
 fi
 
@@ -59,7 +65,7 @@ _fzf_export_config() {
   emulate -L zsh
 
   local fzf_path=${_FZF_CHECKED_PATH:-} signature theme_signature width_class
-  local managed preview_command preview_window
+  local managed preview_command preview_window no_color
   local -a args context_args
   [[ -n $fzf_path && $fzf_path != '<missing>' ]] || return 1
 
@@ -78,15 +84,13 @@ _fzf_export_config() {
     ''|*[!0-9]*) width_class=narrow ;;
     *) (( COLUMNS >= 100 )) && width_class=wide || width_class=narrow ;;
   esac
-  signature="${theme_signature}|${width_class}|${_FZF_INHERITED_DEFAULT_OPTS}|${_FZF_INHERITED_CTRL_T_OPTS}|${_FZF_INHERITED_CTRL_R_OPTS}|${_FZF_INHERITED_ALT_C_OPTS}|${_FZF_INHERITED_COMPLETION_OPTS}|${_FZF_INHERITED_COMPLETION_PATH_OPTS}|${_FZF_INHERITED_COMPLETION_DIR_OPTS}|${NO_COLOR:-}"
+  signature="${theme_signature}|${width_class}:${COLUMNS:-}|${_FZF_INHERITED_DEFAULT_OPTS}|${_FZF_INHERITED_CTRL_T_OPTS}|${_FZF_INHERITED_CTRL_R_OPTS}|${_FZF_INHERITED_ALT_C_OPTS}|${_FZF_INHERITED_COMPLETION_OPTS}|${_FZF_INHERITED_COMPLETION_PATH_OPTS}|${_FZF_INHERITED_COMPLETION_DIR_OPTS}|${NO_COLOR:-}"
   [[ ${_FZF_CONFIG_SIGNATURE_BY_PATH[$fzf_path]-} == "$signature" ]] && return 0
 
   _zsh_theme_fzf_chrome_opts || return 1
   managed=$REPLY
-  export FZF_DEFAULT_OPTS=$managed
-  [[ -n $_FZF_INHERITED_DEFAULT_OPTS ]] && FZF_DEFAULT_OPTS+=" $_FZF_INHERITED_DEFAULT_OPTS"
-  [[ -n ${ZSH_FZF_EXTRA_OPTS:-} ]] && FZF_DEFAULT_OPTS+=" ${ZSH_FZF_EXTRA_OPTS}"
-  [[ -n ${NO_COLOR:-} ]] && FZF_DEFAULT_OPTS+=" $_ZSH_FZF_NO_COLOR_OPTS"
+  no_color=${NO_COLOR:+$_ZSH_FZF_NO_COLOR_OPTS}
+  _zsh_theme_fzf_export_layered FZF_DEFAULT_OPTS "$managed" "$_FZF_INHERITED_DEFAULT_OPTS" "${ZSH_FZF_EXTRA_OPTS:-}" "$no_color"
 
   _fzf_file_preview_command
   preview_command=$REPLY
@@ -103,11 +107,9 @@ _fzf_export_config() {
     '--bind=ctrl-p:toggle-preview,ctrl-/:toggle-preview-wrap-word'
   )
   _zsh_theme_join_shell_args "${args[@]}"
-  export FZF_CTRL_T_OPTS=$REPLY
-  [[ -n $_FZF_INHERITED_CTRL_T_OPTS ]] && FZF_CTRL_T_OPTS+=" $_FZF_INHERITED_CTRL_T_OPTS"
-  [[ -n ${NO_COLOR:-} ]] && FZF_CTRL_T_OPTS+=" $_ZSH_FZF_NO_COLOR_OPTS"
+  _zsh_theme_fzf_export_layered FZF_CTRL_T_OPTS "$REPLY" "$_FZF_INHERITED_CTRL_T_OPTS" "$no_color"
 
-  _zsh_theme_fzf_context_args History 'Type to filter history' 'Enter insert  Ctrl-P preview  Ctrl-/ wrap  Esc close'
+  _zsh_theme_fzf_context_args History 'Type to filter history' 'Enter insert  Ctrl-P preview  Ctrl-/ wrap  Esc close' 0
   context_args=( "${reply[@]}" )
   args=(
     "${context_args[@]}"
@@ -119,38 +121,28 @@ _fzf_export_config() {
     '--bind=ctrl-p:toggle-preview,ctrl-/:toggle-preview-wrap-word'
   )
   _zsh_theme_join_shell_args "${args[@]}"
-  export FZF_CTRL_R_OPTS=$REPLY
-  [[ -n $_FZF_INHERITED_CTRL_R_OPTS ]] && FZF_CTRL_R_OPTS+=" $_FZF_INHERITED_CTRL_R_OPTS"
-  [[ -n ${NO_COLOR:-} ]] && FZF_CTRL_R_OPTS+=" $_ZSH_FZF_NO_COLOR_OPTS"
+  _zsh_theme_fzf_export_layered FZF_CTRL_R_OPTS "$REPLY" "$_FZF_INHERITED_CTRL_R_OPTS" "$no_color"
 
-  _zsh_theme_fzf_context_args Directories 'Type to filter directories' 'Enter cd  Esc close'
+  _zsh_theme_fzf_context_args Directories 'Type to filter directories' 'Enter cd  Esc close' 0
   context_args=( "${reply[@]}" )
   args=( "${context_args[@]}" --scheme=path --preview-window=hidden )
   _zsh_theme_join_shell_args "${args[@]}"
-  export FZF_ALT_C_OPTS=$REPLY
-  [[ -n $_FZF_INHERITED_ALT_C_OPTS ]] && FZF_ALT_C_OPTS+=" $_FZF_INHERITED_ALT_C_OPTS"
-  [[ -n ${NO_COLOR:-} ]] && FZF_ALT_C_OPTS+=" $_ZSH_FZF_NO_COLOR_OPTS"
+  _zsh_theme_fzf_export_layered FZF_ALT_C_OPTS "$REPLY" "$_FZF_INHERITED_ALT_C_OPTS" "$no_color"
 
-  _zsh_theme_fzf_context_args Completions 'Type to filter completions' 'Enter insert  Esc close'
+  _zsh_theme_fzf_context_args Completions 'Type to filter completions' 'Enter insert  Esc close' 0
   args=( "${reply[@]}" )
   _zsh_theme_join_shell_args "${args[@]}"
-  export FZF_COMPLETION_OPTS=$REPLY
-  [[ -n $_FZF_INHERITED_COMPLETION_OPTS ]] && FZF_COMPLETION_OPTS+=" $_FZF_INHERITED_COMPLETION_OPTS"
-  [[ -n ${NO_COLOR:-} ]] && FZF_COMPLETION_OPTS+=" $_ZSH_FZF_NO_COLOR_OPTS"
+  _zsh_theme_fzf_export_layered FZF_COMPLETION_OPTS "$REPLY" "$_FZF_INHERITED_COMPLETION_OPTS" "$no_color"
 
-  _zsh_theme_fzf_context_args Paths 'Type to filter paths' 'Enter insert  Tab mark  Esc close'
+  _zsh_theme_fzf_context_args Paths 'Type to filter paths' 'Enter insert  Tab mark  Esc close' 0
   args=( "${reply[@]}" --scheme=path )
   _zsh_theme_join_shell_args "${args[@]}"
-  export FZF_COMPLETION_PATH_OPTS=$REPLY
-  [[ -n $_FZF_INHERITED_COMPLETION_PATH_OPTS ]] && FZF_COMPLETION_PATH_OPTS+=" $_FZF_INHERITED_COMPLETION_PATH_OPTS"
-  [[ -n ${NO_COLOR:-} ]] && FZF_COMPLETION_PATH_OPTS+=" $_ZSH_FZF_NO_COLOR_OPTS"
+  _zsh_theme_fzf_export_layered FZF_COMPLETION_PATH_OPTS "$REPLY" "$_FZF_INHERITED_COMPLETION_PATH_OPTS" "$no_color"
 
-  _zsh_theme_fzf_context_args Directories 'Type to filter directories' 'Enter insert  Esc close'
+  _zsh_theme_fzf_context_args Directories 'Type to filter directories' 'Enter insert  Esc close' 0
   args=( "${reply[@]}" --scheme=path --no-multi )
   _zsh_theme_join_shell_args "${args[@]}"
-  export FZF_COMPLETION_DIR_OPTS=$REPLY
-  [[ -n $_FZF_INHERITED_COMPLETION_DIR_OPTS ]] && FZF_COMPLETION_DIR_OPTS+=" $_FZF_INHERITED_COMPLETION_DIR_OPTS"
-  [[ -n ${NO_COLOR:-} ]] && FZF_COMPLETION_DIR_OPTS+=" $_ZSH_FZF_NO_COLOR_OPTS"
+  _zsh_theme_fzf_export_layered FZF_COMPLETION_DIR_OPTS "$REPLY" "$_FZF_INHERITED_COMPLETION_DIR_OPTS" "$no_color"
 
   (( $+functions[_zsh_zoxide_refresh_fzf_opts] )) && _zsh_zoxide_refresh_fzf_opts
   _FZF_CONFIG_SIGNATURE_BY_PATH[$fzf_path]=$signature
@@ -208,7 +200,7 @@ _fzf_validate() {
   if [[ -n $requested_path ]]; then
     fzf_path=$requested_path
   else
-    fzf_path=$(command -v fzf 2>/dev/null) || {
+    fzf_path=$(builtin whence -p fzf 2>/dev/null) || {
       _fzf_set_state '<missing>' blocked missing
       return 1
     }
@@ -262,7 +254,7 @@ _fzf_is_ready_cached() {
   emulate -L zsh
 
   local fzf_path
-  fzf_path=$(command -v fzf 2>/dev/null) || return 1
+  fzf_path=$(builtin whence -p fzf 2>/dev/null) || return 1
   [[ -n $fzf_path ]] || return 1
   fzf_path=${fzf_path:A}
   [[ ${_FZF_VERSION_STATE_BY_PATH[$fzf_path]-} == ready ]] || return 1
@@ -306,11 +298,18 @@ _fzf_picker_preview_args() {
 _fzf_picker_multi_args() {
   emulate -L zsh
 
-  local action=${1:-select}
-  REPLY="Enter ${action}  Tab mark  Selected 0  Esc close"
+  local action=${1:-select} lead count_footer
+  # The live footer is rebuilt on every mark, so fit its widest form
+  # (ZSH-089): drop the Tab hint first, then the action, keeping the count.
+  for lead in "Enter ${action}  Tab mark  " "Enter ${action}  " ''; do
+    count_footer="${lead}Selected 999  Esc close"
+    _zsh_theme_fzf_fit_footer_reply "$count_footer" 1
+    [[ $REPLY == "$count_footer" ]] && break
+  done
+  REPLY="${lead}Selected 0  Esc close"
   reply=(
     --multi
-    "--bind=multi:transform-footer:printf 'Enter ${action}  Tab mark  Selected %s  Esc close\\n' \"\$FZF_SELECT_COUNT\""
+    "--bind=multi:transform-footer:printf '${lead}Selected %s  Esc close\\n' \"\$FZF_SELECT_COUNT\""
   )
 }
 
@@ -415,6 +414,10 @@ _fzf_activate_integration_file() {
     FZF_DEFAULT_OPTS FZF_CTRL_T_OPTS FZF_ALT_C_OPTS FZF_CTRL_R_OPTS
     FZF_COMPLETION_OPTS FZF_COMPLETION_PATH_OPTS FZF_COMPLETION_DIR_OPTS
     fzf_default_completion _ZO_FZF_OPTS _ZSH_ZOXIDE_FZF_CONFIG_SIGNATURE
+    _ZSH_FZF_MARK_FZF_DEFAULT_OPTS _ZSH_FZF_MARK_FZF_CTRL_T_OPTS _ZSH_FZF_MARK_FZF_ALT_C_OPTS
+    _ZSH_FZF_MARK_FZF_CTRL_R_OPTS _ZSH_FZF_MARK_FZF_COMPLETION_OPTS
+    _ZSH_FZF_MARK_FZF_COMPLETION_PATH_OPTS _ZSH_FZF_MARK_FZF_COMPLETION_DIR_OPTS
+    _ZSH_FZF_MARK__ZO_FZF_OPTS
   )
   # Subscript filtering keeps startup flat when many plugin functions exist.
   for name in ${(k)functions[(I)(_fzf_*|__fzf*|fzf-*)]}; do
@@ -554,7 +557,7 @@ _fzf_initialize_zsh() {
   integer rc persistent=0
 
   if [[ -z $fzf_path || $fzf_path == '<missing>' ]]; then
-    fzf_path=$(command -v fzf 2>/dev/null) || {
+    fzf_path=$(builtin whence -p fzf 2>/dev/null) || {
       _fzf_set_state '<missing>' blocked missing
       return 1
     }
@@ -621,7 +624,7 @@ _fzf_initialize_zsh() {
   } > "$temp_file" || reason='integration setup failed'
 
   if [[ -z $reason ]]; then
-    zsh_path=$(command -v zsh 2>/dev/null) || zsh_path=''
+    zsh_path=$(builtin whence -p zsh 2>/dev/null) || zsh_path=''
     if [[ -z $zsh_path ]] || ! command "$zsh_path" -fn "$temp_file" >/dev/null 2>&1; then
       reason='invalid integration output'
     fi

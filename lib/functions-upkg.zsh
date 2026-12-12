@@ -140,36 +140,20 @@ _upkg_parse_manager_list() {
 _upkg_detect_managers() {
   emulate -L zsh
 
+  local entry
+  local -a reply
   typeset -g -a _UPKG_ACTIVE_MANAGERS _UPKG_ALTERNATE_MANAGERS
   _UPKG_ACTIVE_MANAGERS=()
   _UPKG_ALTERNATE_MANAGERS=()
 
-  local distro_manager
-  for distro_manager in paru pacman apt dnf; do
-    if command -v "$distro_manager" >/dev/null 2>&1; then
-      if (( ${#_UPKG_ACTIVE_MANAGERS} == 0 )); then
-        _UPKG_ACTIVE_MANAGERS+=("$distro_manager")
-      else
-        _UPKG_ALTERNATE_MANAGERS+=("$distro_manager")
-      fi
+  _zsh_upkg_detect_reply
+  for entry in "${reply[@]}"; do
+    if [[ ${entry#*:} == active ]]; then
+      _UPKG_ACTIVE_MANAGERS+=( "${entry%%:*}" )
+    else
+      _UPKG_ALTERNATE_MANAGERS+=( "${entry%%:*}" )
     fi
   done
-
-  if command -v brew >/dev/null 2>&1; then
-    _UPKG_ACTIVE_MANAGERS+=(brew)
-  fi
-
-  if command -v flatpak >/dev/null 2>&1; then
-    _UPKG_ACTIVE_MANAGERS+=(flatpak)
-  fi
-
-  if command -v nix >/dev/null 2>&1 && (( $+functions[npkg] )); then
-    _UPKG_ACTIVE_MANAGERS+=(nix)
-  fi
-
-  if command -v npm >/dev/null 2>&1; then
-    _UPKG_ACTIVE_MANAGERS+=(npm)
-  fi
 }
 
 _upkg_apply_filters() {
@@ -617,10 +601,10 @@ _upkg_print_summary() {
     else
       _ui_badge "${status_counts[ok]} ok" success
       print -nr -- ' '
-      _ui_badge "${status_counts[updates]} updates" warning
+      _ui_badge "${status_counts[updates]} update${${status_counts[updates]:#1}:+s}" warning
       if (( status_counts[matches] > 0 )); then
         print -nr -- ' '
-        _ui_badge "${status_counts[matches]} matches" info
+        _ui_badge "${status_counts[matches]} match${${status_counts[matches]:#1}:+es}" info
       fi
       if (( status_counts[empty] > 0 )); then
         print -nr -- ' '
@@ -1021,6 +1005,28 @@ _upkg_search_cell_reply() {
   done
 }
 
+# Versions and descriptions read from the start, so they lose their end
+# (ZSH-093); a description cut also backs up to a word boundary when that keeps
+# at least half the cell.
+# Usage: _upkg_search_end_cell_reply <width> <text> [words]
+_upkg_search_end_cell_reply() {
+  emulate -L zsh
+
+  local width=$1 text=$2 head
+  _ui_truncate_end_reply "$width" "$text" '...'
+  head=${REPLY%...}
+  # A cut that already ends a word keeps that word.
+  if [[ -n ${3:-} && $REPLY != "$text" && $REPLY == *?' '?*'...' && ${text[${#head}+1]} != ' ' ]]; then
+    head=${${REPLY%...}% *}
+    _ui_display_width "$head"
+    (( REPLY * 2 >= width )) && REPLY="${head}..." || _ui_truncate_end_reply "$width" "$text" '...'
+  fi
+  # Trailing newlines go, as with _upkg_search_cell_reply.
+  while [[ $REPLY == *$'\n' ]]; do
+    REPLY=${REPLY%$'\n'}
+  done
+}
+
 _upkg_format_search_rows() {
   emulate -L zsh
 
@@ -1067,18 +1073,20 @@ _upkg_format_search_rows() {
   else
     _ui_term_width_reply
     width=$REPLY
+    # Versions get room for date-style Nix versions such as
+    # 0-unstable-2026-10-05 from 100 columns (ZSH-093).
     if (( width >= 130 )); then
       manager_width=10
       name_width=36
-      version_width=18
+      version_width=24
     elif (( width >= 100 )); then
       manager_width=9
-      name_width=30
-      version_width=16
+      name_width=28
+      version_width=22
     elif (( width >= 80 )); then
       manager_width=8
-      name_width=24
-      version_width=14
+      name_width=22
+      version_width=16
     else
       manager_width=7
       name_width=18
@@ -1124,7 +1132,7 @@ _upkg_format_search_rows() {
       if [[ $version != ${~non_ascii_pattern} ]] && (( ${#version} <= version_width )); then
         printf -v version_cell '%-*s' "$version_width" "$version"
       else
-        _upkg_search_cell_reply "$version_width" "$version"
+        _upkg_search_end_cell_reply "$version_width" "$version"
         _ui_pad_reply left "$version_width" "$REPLY"
         version_cell=$REPLY
       fi
@@ -1133,7 +1141,7 @@ _upkg_format_search_rows() {
         if [[ $description != ${~non_ascii_pattern} ]] && (( ${#description} <= desc_width )); then
           description_cell=$description
         else
-          _upkg_search_cell_reply "$desc_width" "$description"
+          _upkg_search_end_cell_reply "$desc_width" "$description" words
           description_cell=$REPLY
         fi
         print -r -- "${prefix}${c_accent}${manager_cell}${c_reset} ${c_text}${name_cell}${c_reset} ${c_info}${version_cell}${c_reset} ${c_muted}${description_cell}${c_reset}"

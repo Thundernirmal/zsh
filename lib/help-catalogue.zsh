@@ -238,9 +238,25 @@ _zsh_help_palette() {
   ids=( "${reply[@]}" )
   (( ${#ids[@]} > 0 )) || return 1
 
+  # One space-padded visible field keeps every column aligned (ZSH-088);
+  # fzf's 8-column tab stops misplaced ids and categories of 8+ cells. The
+  # hidden fields keep their positions: usage {4}, example {5}, status {6}.
+  integer id_width=0 category_width=0
+  local visible id_cell category_cell
   for id in "${ids[@]}"; do
+    _ui_display_width "$id"
+    (( REPLY > id_width )) && id_width=$REPLY
+    _ui_display_width "${_ZSH_HELP_CATEGORY[$id]}"
+    (( REPLY > category_width )) && category_width=$REPLY
+  done
+  for id in "${ids[@]}"; do
+    _ui_pad_reply left "$id_width" "$id"
+    id_cell=$REPLY
+    _ui_pad_reply left "$category_width" "${_ZSH_HELP_CATEGORY[$id]}"
+    category_cell=$REPLY
+    visible="${id_cell}  ${category_cell}  ${_ZSH_HELP_SUMMARY[$id]}"
     _zsh_help_availability_label "$id"
-    rows+=("${id}"$'\t'"${_ZSH_HELP_CATEGORY[$id]}"$'\t'"${_ZSH_HELP_SUMMARY[$id]}"$'\t'"${_ZSH_HELP_USAGE[$id]}"$'\t'"${_ZSH_HELP_EXAMPLE[$id]}"$'\t'"$REPLY")
+    rows+=("${visible}"$'\t'"${id}"$'\t'"${_ZSH_HELP_SUMMARY[$id]}"$'\t'"${_ZSH_HELP_USAGE[$id]}"$'\t'"${_ZSH_HELP_EXAMPLE[$id]}"$'\t'"$REPLY")
   done
 
   _fzf_picker_context_args Commands 'Type to filter commands' 'Enter edit example  Ctrl-P preview  Ctrl-/ wrap  Esc close'
@@ -251,10 +267,8 @@ _zsh_help_palette() {
     "${context_args[@]}"
     "${preview_args[@]}"
     --delimiter=$'\t'
-    --with-nth=1,2,3
-    --nth=1,2,3,4
+    --with-nth=1
     --accept-nth=5
-    --freeze-left=1
     --wrap=word
     --preview='printf "Usage:   %s\nExample: %s\nStatus:  %s\n" {4} {5} {6}'
   )
