@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Characterize rich UI output and live terminal checks through a real PTY."""
 import errno
+import gzip
 import hashlib
 import os
 from pathlib import Path
@@ -189,7 +190,31 @@ def check_table_markers():
     print("ok: rich tables cut long cells with '...' in the unicode and ascii glyph tiers")
 
 
+def check_read_only_extract():
+    with tempfile.TemporaryDirectory() as work:
+        archive = Path(work) / "readonly.GZ"
+        archive.write_bytes(gzip.compress(b"payload"))
+        archive.chmod(0o444)
+        master, slave = pty.openpty()
+        try:
+            # Decline any unexpected rm prompt so a regression fails immediately.
+            os.write(master, b"n\n")
+            result = subprocess.run(
+                ["zsh", "-dfc", 'source "$1/lib/functions-files.zsh" && extract "$2"',
+                 "test", str(ROOT), str(archive)],
+                stdin=slave, capture_output=True, timeout=5, check=True,
+            )
+        finally:
+            os.close(slave)
+            os.close(master)
+        assert not result.stderr, result.stderr
+        assert not archive.exists()
+        assert archive.with_suffix("").read_bytes() == b"payload"
+    print("ok: extract removes read-only mixed-case input without prompting on a TTY")
+
+
 def main():
+    check_read_only_extract()
     # A captured icon sees a pipe and falls back to ASCII, so check a real terminal.
     icons = run(SCAN_ICONS).decode()
     usage, _, big = icons.partition("bigfiles-start")

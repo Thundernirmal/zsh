@@ -256,7 +256,8 @@ extract() {
           return 1
         fi
       done
-      command rm -- "$archive"
+      # Like the native decoders, unlink read-only inputs without a TTY prompt.
+      command rm -f -- "$archive"
     fi
   elif [[ $decoder == unzstd ]]; then
     command unzstd -q -- "$archive"
