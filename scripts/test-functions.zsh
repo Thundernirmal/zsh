@@ -730,6 +730,8 @@ test_display_width() {
   _ui_color accent
   assert_status "$?" 0 '_ui_color exits 0 in plain mode' || return 1
 
+  # Theme startup caches depth=none when the caller exports NO_COLOR.
+  local NO_COLOR='' _ZSH_UI_COLOR_DEPTH=ansi
   functions[_ui_plain_mode]='return 1'
   functions[_ui_is_rich_terminal]='return 0'
   _ui_panel_prefix_reply

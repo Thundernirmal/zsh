@@ -3,6 +3,10 @@
 emulate -L zsh
 setopt ERR_EXIT NO_UNSET PIPE_FAIL
 
+# Start rich-output fixtures from a predictable baseline. Plain-mode cases
+# set NO_COLOR explicitly, including the real fzf terminal tests.
+unset NO_COLOR
+
 typeset -r repo_dir=${0:A:h:h}
 typeset smoke_home=''
 

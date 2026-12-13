@@ -532,8 +532,9 @@ Every fuzzy workflow requires stable `fzf` 0.68.0 or newer. On the first interac
 
 Supports `.tar.gz`, `.tar.bz2`, `.tar.xz`, `.tar.zst`, `.tar.lzma`, `.tar.lz`, `.tar`, `.tbz`, `.tbz2`, `.tgz`, `.txz`, `.tzst`, `.zip`, `.rar`, `.7z`, `.gz`, `.bz2`, `.xz`, `.lzma`, `.zst`, and `.Z`. Suffixes match case-insensitively except uppercase `.Z`.
 
-- Bare `.gz`, `.bz2`, `.xz`, `.lzma`, and `.Z` files use native in-place decompression by default (removing the input); `unzstd` keeps `.zst` natively.
+- Bare `.gz`, `.bz2`, `.xz`, `.lzma`, and `.Z` files are removed after successful decompression by default. `.zst` inputs are kept.
 - `--keep` (`-k`) preserves bare compressed inputs.
+- For mixed-case or uppercase variants such as `.Xz` and `.BZ2`, `extract` strips the suffix itself and refuses to overwrite existing output. Use `--destination` for symlink inputs.
 - `--destination <dir>` (`-C`) extracts into an existing directory and implies `--keep` for bare compressed files, refusing to overwrite an existing destination file and preserving input permissions.
 - Format-specific unpackers are checked when invoked (`.7z` tries `7z`, `7zz`, `7za`). Use `--` before leading-dash filenames.
 

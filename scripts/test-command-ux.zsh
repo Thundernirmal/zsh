@@ -431,6 +431,41 @@ exit 7' > "$fakebin/gunzip"
   assert_status "${#leftovers}" 0 'failed decompression publishes no partial output and cleans staging files' || return 1
 }
 
+test_extract_mixed_case() {
+  local root="$tmp_dir/mixed-case" suffix encoder decoder input output
+  command mkdir -p -- "$root" || return 1
+  for suffix encoder decoder in XZ xz unxz BZ2 bzip2 bunzip2 Gz gzip gunzip LzMa lzma unlzma ZsT zstd unzstd; do
+    command -v "$encoder" >/dev/null 2>&1 && command -v "$decoder" >/dev/null 2>&1 || continue
+    output="$root/My File $suffix"
+    input="$output.$suffix"
+    print -r -- payload | command "$encoder" -c > "$input" || return 1
+    extract --keep "$input" || return 1
+    [[ -f $input && ! -e $input.out ]] || return 1
+    assert_file_contains "$output" payload "extract --keep strips .$suffix and keeps the input" || return 1
+    print -r -- sentinel > "$output"
+    extract "$input" >/dev/null 2>&1 && return 1
+    [[ -f $input ]] || return 1
+    assert_file_contains "$output" sentinel "extract refuses to overwrite the .$suffix output" || return 1
+    command rm -- "$output" || return 1
+    extract "$input" || return 1
+    [[ ( $suffix == ZsT && -f $input ) || ( $suffix != ZsT && ! -e $input ) ]] || return 1
+    assert_file_contains "$output" payload "extract honors default .$suffix retention" || return 1
+  done
+  print -r -- invalid > "$root/broken.GZ"
+  extract "$root/broken.GZ" >/dev/null 2>&1 && return 1
+  [[ -f $root/broken.GZ && ! -e $root/broken ]] || return 1
+  print -- 'ok: failed mixed-case decompression preserves the input and publishes nothing'
+  print -r -- payload | command gzip -c > "$root/source.GZ" || return 1
+  command ln -s -- "$root/source.GZ" "$root/link.GZ" || return 1
+  extract "$root/link.GZ" >/dev/null 2>&1 && return 1
+  [[ -L $root/link.GZ && -f $root/source.GZ && ! -e $root/link ]] || return 1
+  print -- 'ok: in-place mixed-case extraction leaves a symlink and its target untouched'
+  command ln -- "$root/source.GZ" "$root/hard.GZ" || return 1
+  extract "$root/hard.GZ" >/dev/null 2>&1 && return 1
+  [[ -f $root/hard.GZ && ! -e $root/hard ]] || return 1
+  print -- 'ok: in-place mixed-case extraction refuses to remove a hard-linked input'
+}
+
 test_extract_input_symlinks() {
   local root="$tmp_dir/input-links" rc
   command mkdir -p -- "$root/links" "$root/dest" "$root/tar-source"
@@ -671,6 +706,7 @@ main() {
   test_extract_additional_formats || return 1
   test_extract_empty_destination || return 1
   test_extract_stream_safety || return 1
+  test_extract_mixed_case || return 1
   test_extract_input_symlinks || return 1
 }
 
