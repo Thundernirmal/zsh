@@ -4,7 +4,7 @@ _extract_usage() {
   print 'Usage: extract [--keep] [--destination <dir>] <file>'
   print ''
   print 'Supported archives: tar, zip, rar, 7z, gzip, bzip2, xz, zstd, lzma, lzip, and compress.'
-  print 'Archive inputs are kept; bare compressed inputs use native in-place removal.'
+  print 'Archives and .zst inputs are kept. Other bare compressed inputs are removed on success.'
   print -r -- '--keep preserves a bare compressed input, and --destination implies keep.'
 }
 
@@ -42,13 +42,12 @@ _extract_stream_to() {
 }
 
 # Extract any archive. Archive formats retain their input. Bare compressed
-# files retain the native decompressor behavior unless --keep or --destination
-# is used explicitly.
+# files normally use the native decompressor for in-place extraction.
 extract() {
   emulate -L zsh
   setopt localoptions noclobber
 
-  local archive_arg='' destination='' archive archive_match output rc arg value sevenzip
+  local archive_arg='' destination='' archive archive_match output rc arg value sevenzip decoder=''
   local -i keep_input=0 options_done=0
   local -a operands tar_args unzip_args
 
@@ -205,72 +204,69 @@ extract() {
       ;;
     *.bz2)
       command -v bunzip2 >/dev/null 2>&1 || { print -u2 -r -- "extract: bunzip2 is required to extract '$archive_arg'"; return 1; }
-      if [[ -n $destination ]]; then
-        output="$destination/${archive:t:r}"
-        _extract_stream_to "$output" "$archive" bunzip2 || return
-      elif (( keep_input )); then
-        command bunzip2 -k -- "$archive"
-      else
-        command bunzip2 -- "$archive"
-      fi
+      decoder=bunzip2
       ;;
     *.gz)
       command -v gunzip >/dev/null 2>&1 || { print -u2 -r -- "extract: gunzip is required to extract '$archive_arg'"; return 1; }
-      if [[ -n $destination ]]; then
-        output="$destination/${archive:t:r}"
-        _extract_stream_to "$output" "$archive" gunzip || return
-      elif (( keep_input )); then
-        command gunzip -k -- "$archive"
-      else
-        command gunzip -- "$archive"
-      fi
+      decoder=gunzip
       ;;
     *.xz)
       command -v unxz >/dev/null 2>&1 || { print -u2 -r -- "extract: unxz is required to extract '$archive_arg'"; return 1; }
-      if [[ -n $destination ]]; then
-        output="$destination/${archive:t:r}"
-        _extract_stream_to "$output" "$archive" unxz || return
-      elif (( keep_input )); then
-        command unxz -k -- "$archive"
-      else
-        command unxz -- "$archive"
-      fi
+      decoder=unxz
       ;;
     *.lzma)
       command -v unlzma >/dev/null 2>&1 || { print -u2 -r -- "extract: unlzma is required to extract '$archive_arg'"; return 1; }
-      if [[ -n $destination ]]; then
-        output="$destination/${archive:t:r}"
-        _extract_stream_to "$output" "$archive" unlzma || return
-      elif (( keep_input )); then
-        command unlzma -k -- "$archive"
-      else
-        command unlzma -- "$archive"
-      fi
+      decoder=unlzma
       ;;
     *.zst)
-      # unzstd keeps its input natively, so --keep needs no extra flag.
       command -v unzstd >/dev/null 2>&1 || { print -u2 -r -- "extract: unzstd is required to extract '$archive_arg'"; return 1; }
-      if [[ -n $destination ]]; then
-        output="$destination/${archive:t:r}"
-        _extract_stream_to "$output" "$archive" unzstd || return
-      else
-        command unzstd -q -- "$archive"
-      fi
+      decoder=unzstd
       ;;
     *.Z)
       command -v uncompress >/dev/null 2>&1 || { print -u2 -r -- "extract: uncompress is required to extract '$archive_arg'"; return 1; }
-      if [[ -n $destination || $keep_input -eq 1 ]]; then
-        output="${destination:-${archive:h}}/${archive:t:r}"
-        _extract_stream_to "$output" "$archive" uncompress || return
-      else
-        command uncompress "$archive"
-      fi
+      decoder=uncompress
       ;;
     *)
       print -u2 -r -- "extract: cannot extract '$archive_arg'; unsupported archive type"
       return 1
       ;;
-  esac
+  esac || return $?
+  [[ -n $decoder ]] || return 0
+
+  output="${destination:-${archive:h}}/${archive:t:r}"
+  if [[ -n $destination || ( $decoder == uncompress && $keep_input == 1 ) ]]; then
+    _extract_stream_to "$output" "$archive" "$decoder"
+  elif [[ $decoder != uncompress && ${archive:e} != ${archive_match:e} ]]; then
+    # Native suffix detection can reject .XZ or append .out to .BZ2.
+    # Publish first and only remove the original if it is still the same file.
+    local -A before after
+    zmodload -F zsh/stat b:zstat || return 1
+    zstat -LH before -- "$archive" || return 1
+    if [[ -L $archive || ( $keep_input == 0 && $decoder != unzstd && $before[nlink] != 1 ) ]]; then
+      print -u2 -r -- "extract: refusing in-place extraction of linked input '$archive_arg'"
+      return 1
+    fi
+    _extract_stream_to "$output" "$archive" "$decoder" || return $?
+    if (( ! keep_input )) && [[ $decoder != unzstd ]]; then
+      zstat -LH after -- "$archive" || return 1
+      local field
+      for field in device inode nlink size mtime ctime; do
+        if [[ $before[$field] != $after[$field] ]]; then
+          print -u2 -r -- "extract: input changed during extraction, leaving '$archive_arg' in place"
+          return 1
+        fi
+      done
+      command rm -- "$archive"
+    fi
+  elif [[ $decoder == unzstd ]]; then
+    command unzstd -q -- "$archive"
+  elif [[ $decoder == uncompress ]]; then
+    command uncompress "$archive"
+  elif (( keep_input )); then
+    command "$decoder" -k -- "$archive"
+  else
+    command "$decoder" -- "$archive"
+  fi
 }
 
 # Create directory and cd into it
