@@ -872,6 +872,7 @@ fi' > "$script_file"
     XDG_CACHE_HOME="$case_dir/cache" \
     PATH="$ready_bin" \
     NESTED_ZSH="$zsh_bin" \
+    NO_COLOR= \
     FZF_DEFAULT_OPTS=--user-default \
     _ZO_FZF_OPTS=--user-zoxide \
     "$zsh_bin" -dfc 'source "$1"' zsh "$script_file" >"$stdout_file" 2>"$stderr_file"
