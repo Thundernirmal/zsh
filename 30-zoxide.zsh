@@ -294,17 +294,19 @@ if (( $+commands[zoxide] )); then
       _zsh_zoxide_generated_zi "$@"
     }
 
-    # zoxide also opens a picker for "z query <Tab>". Only wrap a newly
-    # installed completion, leaving ordinary directory completion untouched.
-    if (( $+functions[__zoxide_z_complete] )) &&
-      [[ ${functions[__zoxide_z_complete]} != "${_zsh_zoxide_saved_functions[__zoxide_z_complete]-}" ]]; then
-      functions[_zsh_zoxide_generated_complete]=${functions[__zoxide_z_complete]}
-      __zoxide_z_complete() {
+    # An earlier plugin may have installed the same zoxide function. Only
+    # skip our own wrapper on re-source to avoid recursively calling it.
+    if (( $+functions[__zoxide_z_complete] )); then
+      _zsh_zoxide_complete() {
         if (( CURRENT == $#words && CURRENT > 2 )) && [[ -z ${words[-1]} ]]; then
           _zsh_zoxide_require_picker || return 1
         fi
         _zsh_zoxide_generated_complete "$@"
       }
+      if [[ ${functions[__zoxide_z_complete]} != "${functions[_zsh_zoxide_complete]}" ]]; then
+        functions[_zsh_zoxide_generated_complete]=${functions[__zoxide_z_complete]}
+        functions[__zoxide_z_complete]=${functions[_zsh_zoxide_complete]}
+      fi
     fi
   fi
 

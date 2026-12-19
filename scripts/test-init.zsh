@@ -708,6 +708,8 @@ test_fzf_runtime_guards() {
   : > "$widget_log"
 
   print -r -- 'unset FZF_DEFAULT_OPTS FZF_CTRL_T_OPTS FZF_ALT_C_OPTS FZF_CTRL_R_OPTS
+# A framework can already have sourced the identical zoxide completion.
+__zoxide_z_complete() { typeset -g ZOXIDE_COMPLETED=yes; }
 source "$HOME/.config/zsh/init.zsh"
 zhelp --plain --all > "$FZF_TEST_EXPLICIT_PLAIN"
 explicit_rc=$?
