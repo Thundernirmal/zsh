@@ -289,7 +289,7 @@ cd ~1
 popd
 ```
 
-Because `AUTO_PUSHD` is on, ordinary `cd` populates this stack automatically.
+With `AUTO_PUSHD`, ordinary `cd`, `mkcd`, `croot`, `zwork go`, `zwork --pick` and `fbr` worktree jumps keep a directory stack without duplicate paths. Use `dirs -v` to find the index, then `cd ~2` to revisit entry 2.
 
 ### History
 

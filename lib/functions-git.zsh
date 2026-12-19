@@ -3,6 +3,7 @@
 # Jump to the root of the current git repository
 croot() {
   emulate -L zsh
+  setopt auto_pushd pushd_ignore_dups pushd_silent
 
   case ${1:-} in
     -h|--help)
@@ -83,6 +84,7 @@ _fbr_worktree_entries() {
 # Enter a branch's worktree, or check out the branch when it has none.
 _fbr_activate() {
   emulate -L zsh
+  setopt auto_pushd pushd_ignore_dups pushd_silent
 
   local branch=$1 worktree_path=${2-} local_branch upstream
 

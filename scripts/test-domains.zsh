@@ -27,6 +27,32 @@ zsh -fc '
   print -r -- "ok: public calls load only their fixed domains and survive re-sourcing"
 ' zsh "$repo_dir" "$tmp_dir"
 
+# Local emulation in both lazy dispatch and command bodies must not reset
+# the directory stack policy. Exercise a first call and a warm call.
+HOME="$tmp_dir" zsh -efc '
+  source "$1/60-functions.zsh"
+  setopt auto_pushd pushd_ignore_dups pushd_silent
+  mkdir -p "$HOME/.config/zsh" "$HOME/root/sub"
+  git init -q "$HOME/root"
+  print -r -- "app root" > "$HOME/.config/zsh/workspaces.conf"
+  cd "$HOME/root"
+  dirs -c
+  for jump in croot mkcd zwork _fbr_activate; do
+    repeat 2 do
+      cd sub
+      case $jump in
+        croot) croot ;;
+        mkcd) mkcd .. ;;
+        zwork) zwork go app ;;
+        _fbr_activate) _fbr_activate refs/heads/test "$HOME/root" ;;
+      esac
+      [[ $PWD == "$HOME/root" && $#dirstack == 1 && $dirstack[1] == "$HOME/root/sub" ]] ||
+        { print -u2 -- "not ok: $jump left duplicate directories"; exit 1; }
+    done
+  done
+  print -r -- "ok: navigation helpers preserve a unique directory stack"
+' zsh "$repo_dir"
+
 # A tool removed between startup and first use must not leave a recursive loader.
 zsh_bin=$commands[zsh]
 rm_bin=$commands[rm]

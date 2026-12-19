@@ -273,6 +273,7 @@ extract() {
 # Create directory and cd into it
 mkcd() {
   emulate -L zsh
+  setopt auto_pushd pushd_ignore_dups pushd_silent
 
   case ${1:-} in
     -h|--help)
@@ -1377,8 +1378,18 @@ _zwork_load() {
   workspaces=( "${(@kv)loaded}" )
 }
 
+# Called inside zwork's local option scope so navigation matches ordinary cd.
+_zwork_enter() {
+  if [[ ! -d $2 ]]; then
+    print -u2 -r -- "zwork: $1: directory missing: $2"
+    return 1
+  fi
+  builtin cd -- "$2"
+}
+
 zwork() {
   emulate -L zsh
+  setopt auto_pushd pushd_ignore_dups pushd_silent
   setopt extendedglob
   local action=${1:-list} name destination REPLY
   local -a reply
@@ -1484,7 +1495,8 @@ zwork() {
       fi
       name=${selected%% *}
       [[ -n $name && -n ${workspaces[$name]-} ]] || return 1
-      builtin cd -- "${workspaces[$name]}" ;;
+      destination=${workspaces[$name]}
+      _zwork_enter "$name" "$destination" ;;
     check)
       local -i missing=0
       for name in ${(ok)workspaces}; do
@@ -1510,8 +1522,8 @@ zwork() {
       destination=${workspaces[$name]}
       case $action in
         path) print -r -- "$destination" ;;
-        go) builtin cd -- "$destination" ;;
-        run) ( builtin cd -- "$destination" || exit; shift 2; "$@" ) ;;
+        go) _zwork_enter "$name" "$destination" ;;
+        run) ( _zwork_enter "$name" "$destination" || exit; shift 2; "$@" ) ;;
       esac ;;
   esac
 }
