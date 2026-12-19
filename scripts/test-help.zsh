@@ -264,6 +264,9 @@ test_hidden_matches_and_reasons() {
 
   # A command hidden only because it is unavailable must not read as "no match".
   _zsh_help_register test-hidden-kill Meta 'Hidden killer fixture' 'test-hidden-kill' 'test-hidden-kill' 'a missing tool' function none
+  _zsh_help_register test-hidden-option Meta 'Hidden option fixture' 'test-hidden-option --probe-only' 'test-hidden-option' 'a missing tool' function none
+  output=$(zhelp --plain -- --probe-only 2>&1)
+  assert_contains "$output" "Run 'zhelp --all -- --probe-only'" 'retry hints preserve option-like queries' || return 1
   output=$(zhelp --plain hidden-kill 2>&1)
   rc=$?
   assert_status "$rc" 1 'a query matching only unavailable commands still fails' || return 1

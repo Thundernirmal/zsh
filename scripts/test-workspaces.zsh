@@ -62,6 +62,7 @@ expect_status 0 zwork --help
 printf '%s\n' "$@" > "$HOME/args"
 cat > "$HOME/rows"
 if [ -n "$PICK_STATUS" ]; then exit "$PICK_STATUS"; fi
+if [ -n "$BAD_SELECTION" ]; then echo "same two words"; fi
 grep '^alpha ' "$HOME/rows"
 EOF
   command chmod +x "$HOME/bin/fzf"
@@ -71,6 +72,7 @@ EOF
   PICK_STATUS=130 expect_status 0 zwork --pick
   PICK_STATUS=1 expect_status 0 zwork --pick
   PICK_STATUS=2 expect_status 2 zwork --pick
+  BAD_SELECTION=1 PICK_STATUS='' expect_status 1 zwork --pick 2>/dev/null
   [[ $PWD == "$original_pwd" ]] || fail 'cancelled or failed picker changes directory'
   PICK_STATUS='' zwork --pick --same 'two words'
   command grep -Fxq -- '--query=--same two words' "$HOME/args" || fail 'picker preserves query words'

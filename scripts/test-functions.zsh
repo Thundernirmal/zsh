@@ -989,7 +989,7 @@ test_fkill_signals() {
   assert_not_contains "${functions[fkill]}" '--with-nth=2..' 'fkill no longer hides process identity' || return 1
   assert_contains "${functions[fkill]}" '_fzf_picker_preview_args Process' 'fkill previews full process details' || return 1
   assert_contains "${functions[fkill]}" '--all' 'fkill offers an explicit all-users mode' || return 1
-  assert_contains "${functions[fkill]}" 'ps -u "$current_user"' 'fkill defaults to the current user' || return 1
+  assert_contains "${functions[fkill]}" 'ps_args=(-u "$current_user"' 'fkill defaults to the current user' || return 1
   assert_contains "${functions[fkill]}" 'signal_number == 9' 'fkill reviews SIGKILL before sending' || return 1
   assert_contains "${functions[fkill]}" 'failed to send SIG' 'fkill reports per-target outcomes' || return 1
   assert_not_contains "${functions[fkill]}" 'sudo' 'fkill never escalates privileges implicitly' || return 1

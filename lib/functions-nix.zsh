@@ -267,7 +267,10 @@
             fi
           ' \
         < "$cache_file"
-    ) || return 0
+    ) || {
+      local rc=$?
+      case $rc in 1|130) return 0 ;; *) return $rc ;; esac
+    }
 
     while IFS= read -r attr; do
       [ -n "$attr" ] && installables+=("nixpkgs#$attr")
@@ -369,7 +372,10 @@
         _c_attr="$_c_attr" _c_muted="$_c_muted" _c_info="$_c_info" _c0="$_c0" \
         command fzf "${fzf_args[@]}" \
           --preview 'printf "${_c_attr}Name:${_c0} %s\n${_c_muted}Attr:${_c0} %s\n${_c_info}Source:${_c0} %s\n" {1} {2} {3}'
-    ) || return 0
+    ) || {
+      local rc=$?
+      case $rc in 1|130) return 0 ;; *) return $rc ;; esac
+    }
 
     while IFS= read -r target; do
       [ -n "$target" ] && targets+=("$target")

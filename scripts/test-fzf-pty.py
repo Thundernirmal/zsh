@@ -664,6 +664,42 @@ def editor_args(log: Path) -> list[str]:
     return [line[4:-1] for line in log.read_text().splitlines()]
 
 
+def run_picker_contract_checks(zsh_bin: str, fzf_bin: str) -> None:
+    with tempfile.TemporaryDirectory(prefix="zsh-contract-") as tmp:
+        fixture = Path(tmp)
+        options = {"FZF_DEFAULT_OPTS": "--print-query --expect=ctrl-x --print0 --read0"}
+        rendered = run_pick_scenario(
+            zsh_bin, fzf_bin, fixture,
+            'source "$1/65-help.zsh"; zhelp --all -- --NETWORK && read -z queued && print -r -- "QUEUE=$queued"',
+            b"zdoctor", b"\r", options, count_marker=b"Usage:",
+        )
+        if result_value(rendered, "QUEUE") != "zdoctor":
+            raise AssertionError(f"zhelp queued the wrong example: {rendered}")
+        rendered = run_pick_scenario(
+            zsh_bin, fzf_bin, fixture,
+            'mkdir -p "$HOME/.config/zsh" "$HOME/appsecond"; '
+            'print -rl -- "app $HOME" "appsecond $HOME/appsecond" > "$HOME/.config/zsh/workspaces.conf"; '
+            'zwork --pick app second && print -r -- "DEST=${PWD:t}"',
+            b"appsecond", b"\r", options, count_marker=b"1/2",
+        )
+        if result_value(rendered, "DEST") != "appsecond":
+            raise AssertionError(f"zwork selected the query instead of the row: {rendered}")
+        print("ok: usage and workspace searches ignore inherited output flags")
+
+        # Use a failing stand-in with no output. No signal can be selected.
+        picker = fixture / "fzf"
+        picker.write_text("#!/bin/sh\ncat >/dev/null\nexit 2\n")
+        picker.chmod(0o755)
+        for scope in ("", "--all"):
+            rendered = run_pick_scenario(
+                zsh_bin, fzf_bin, fixture,
+                f'_fzf_require_ready() {{ return 0; }}; PATH="$PWD:$PATH" fkill {scope}', None, None,
+            )
+            if result_value(rendered, "RESULT_RC") != "2":
+                raise AssertionError(f"fkill hid a picker error: {rendered}")
+        print("ok: fkill reports picker errors in both scopes")
+
+
 def run_pick_checks(zsh_bin: str, fzf_bin: str) -> None:
     with tempfile.TemporaryDirectory(prefix="zsh-pick-fixture-") as temporary:
         root = Path(temporary)
@@ -965,6 +1001,7 @@ def main() -> int:
             print(f"ok: {case.name} no-preview exported defaults and measured frame")
     check_host_finder_isolation(zsh_bin, fzf_bin)
     run_fbr_query_checks(zsh_bin, fzf_bin)
+    run_picker_contract_checks(zsh_bin, fzf_bin)
     run_pick_checks(zsh_bin, fzf_bin)
     run_ff_status_checks(zsh_bin, fzf_bin)
     return 0

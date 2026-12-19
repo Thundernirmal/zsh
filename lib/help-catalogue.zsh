@@ -292,6 +292,7 @@ _zsh_help_palette() {
     "${preview_args[@]}"
     --delimiter=$'\t'
     --with-nth=1
+    --no-multi
     --accept-nth=5
     --wrap=word
     --preview='printf "Usage:   %s\nExample: %s\nStatus:  %s\n" {4} {5} {6}'
@@ -390,12 +391,14 @@ zhelp() {
   done
 
   query="${(j: :)query_parts}"
+  local retry="${(q)query}"
+  [[ $query == -* ]] && retry="-- $retry"
 
   if [[ -n $query && -n ${_ZSH_HELP_CATEGORY[$query]-} ]]; then
     if (( ! include_all )) && ! _zsh_help_is_available "$query"; then
       _zsh_help_unavailable_reason "$query"
       print -u2 -- "zhelp: command is unavailable: $query ($REPLY)"
-      print -u2 -- "Run 'zhelp --all $query' to view its help."
+      print -u2 -r -- "Run 'zhelp --all $retry' to view its help."
       return 1
     fi
     _zsh_help_render_detail "$query"
@@ -411,7 +414,7 @@ zhelp() {
       if (( ${#reply[@]} > 0 )); then
         print -u2 -- "zhelp: no available commands matched: $query"
         print -u2 -- "${#reply[@]} unavailable command(s) match: ${(j:, :)${(@)reply[1,5]}}"
-        print -u2 -- "Run 'zhelp --all $query' to view requirements."
+        print -u2 -r -- "Run 'zhelp --all $retry' to view requirements."
         return 1
       fi
     fi
@@ -429,6 +432,6 @@ zhelp() {
 
   _zsh_help_render_list "$include_all" "${matches[@]}"
   if (( hidden_count > 0 )); then
-    print -r -- "$hidden_count unavailable command(s) hidden; run 'zhelp --all${query:+ $query}' to view requirements."
+    print -r -- "$hidden_count unavailable command(s) hidden; run 'zhelp --all${query:+ $retry}' to view requirements."
   fi
 }

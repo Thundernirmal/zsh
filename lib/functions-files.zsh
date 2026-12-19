@@ -1478,6 +1478,10 @@ zwork() {
         rc=$?
         case $rc in 1|130) return 0 ;; *) return $rc ;; esac
       }
+      if (( ! ${rows[(Ie)$selected]} )); then
+        print -u2 -r -- 'zwork: invalid picker selection'
+        return 1
+      fi
       name=${selected%% *}
       [[ -n $name && -n ${workspaces[$name]-} ]] || return 1
       builtin cd -- "${workspaces[$name]}" ;;
