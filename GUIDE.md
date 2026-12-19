@@ -332,7 +332,7 @@ path      ports      myip       weather    gitcount   fanprofile
 zwork     zmachine
 ```
 
-- `zwork` completes workspace names from both files and offers commands after `run NAME`. `zmachine compare` completes filenames.
+- `zwork` completes names with paths from both files after `go`, `path`, `run`, or `--pick` and offers commands after `run NAME`. `zmachine compare` completes filenames.
 - `npkg` and `cgm` completions register only when their commands are defined.
 - No-argument helpers (`croot`, `path`, `myip`, `weather`, `gitcount`, `fanprofile`) show a `no arguments` hint on Tab; type `-` first to complete `-h`/`--help`.
 - `upkg --only` and `--skip` offer only managers detected on this machine (marking active managers vs alternates `available via --only`).
@@ -507,16 +507,18 @@ Every fuzzy workflow requires stable `fzf` 0.68.0 or newer. On the first interac
 Use the same short project name on every machine. From a project checkout on each computer, run `zwork save app` once. Then try these from another directory.
 
 ```zsh
-zwork list                 # names and absolute paths, separated by a tab
+zwork list                 # inspect paths and spot missing directories
 zwork run app git status   # stay in the current directory
 zwork run app make test    # run the project's test target if it has one
 zwork go app               # enter the checkout
-zwork --pick               # filter by name or path, Enter to switch, Esc to cancel
+zwork --pick app           # start with a name or path fragment
 zwork path app             # print just the path, even if the directory is missing
 zwork check                # report missing directories and return 1 if any are missing
 ```
 
-`zwork` defaults to `list`. The picker requires an interactive terminal and [supported fzf](#fzf-requirement-and-startup). The other actions work without fzf. `run` passes the command and arguments directly to a subshell after changing directory and returns the command's status. Quote arguments as usual. The parent shell expands globs and handles redirections before the command runs. Only run builds in checkouts you trust.
+`zwork` defaults to `list`. Rich terminals show aligned names, mark missing paths with `[missing]`, and show an availability count for `check`. Piped or plain listings keep the full name and absolute path separated by a tab. Try `zwork path NAME` for a long path. A mistyped action or name can suggest a close match.
+
+Use `zwork --pick` to browse all workspaces. Optional words seed the search. Clear the query with Ctrl+U, press Enter to switch or Esc to stay put. The picker requires an interactive terminal and [supported fzf](#fzf-requirement-and-startup). The other actions work without fzf. `run` passes the command and arguments directly to a subshell after changing directory and returns the command's status. Quote arguments as usual. The parent shell expands globs and handles redirections before the command runs. Only run builds in checkouts you trust.
 
 For projects with a common layout, add lines to [workspaces.conf](./workspaces.conf) and commit them to your shared config. The included `shell` entry points to this repository.
 

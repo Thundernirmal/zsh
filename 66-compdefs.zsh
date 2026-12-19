@@ -426,9 +426,14 @@ if (( $+functions[compdef] )); then
     )
     if (( CURRENT == 2 )); then
       _describe 'workspace action' actions
-    elif (( CURRENT == 3 )) && [[ $words[2] == (go|path|run) ]]; then
+    elif (( CURRENT == 3 )) && [[ $words[2] == (go|path|run|--pick) ]]; then
       _zsh_functions_load files && _zwork_load 2>/dev/null || return 1
-      compadd -- ${(ok)workspaces}
+      local name
+      local -a targets
+      for name in ${(ok)workspaces}; do
+        targets+=( "$name:${workspaces[$name]}" )
+      done
+      _describe -t workspaces 'workspace' targets
     elif (( CURRENT == 4 )) && [[ $words[2] == run ]]; then
       _command_names
     fi

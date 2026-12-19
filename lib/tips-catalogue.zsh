@@ -67,6 +67,7 @@ if [[ ${_FZF_STATE:-blocked} == ready ]] && [[ -o interactive ]] && [[ -z ${ZSH_
     "Press Ctrl+T to insert a selected file path"
     "Press Alt+C to select and enter a directory"
       "Press Ctrl+P in a picker to hide its preview; Ctrl+/ toggles wrapping"
+    "Run zwork --pick app to filter workspaces, then Ctrl+U to see them all"
     "Run fkill TERM to stop selected processes; use fkill 9 only to force"
     "Run fkill --all to include processes from all users"
     "Run fbr to pick a branch and check it out or enter its worktree"

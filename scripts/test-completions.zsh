@@ -153,6 +153,24 @@ test_zhelp_values() {
   assert_equals "${(j: :)values}" "${(j: :)_ZSH_HELP_ORDER}" 'zhelp completion offers every catalogue command' || return 1
 }
 
+test_workspace_completion() (
+  local HOME="$tmp_dir/workspace-home" action CURRENT=3
+  local -a words captured
+  command mkdir -p -- "$HOME/.config/zsh" || return 1
+  print -r -- 'alpha project: with spaces
+beta shared' > "$HOME/.config/zsh/workspaces.conf"
+  print -r -- 'beta override' > "$HOME/.config/zsh/workspaces.local.conf"
+  source "$repo_dir/60-functions.zsh" || return 1
+  _describe() { captured=( "${(@P)4}" ); }
+  for action in go path run --pick; do
+    words=( zwork "$action" '' )
+    captured=()
+    _zsh_zwork || return 1
+    assert_equals "${(j:|:)captured}" "alpha:$HOME/project: with spaces|beta:$HOME/override" \
+      "zwork $action completes names with path descriptions and local overrides" || return 1
+  done
+)
+
 test_static_values() {
   local -a values captured manager_values
 
@@ -723,6 +741,7 @@ main() {
   test_without_compinit || return 1
   test_registration || return 1
   test_zhelp_values || return 1
+  test_workspace_completion || return 1
   test_static_values || return 1
   test_upkg_live_dry_run_description || return 1
   test_upkg_completion_isolation || return 1

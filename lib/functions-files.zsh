@@ -1354,21 +1354,39 @@ _zwork_load() {
 zwork() {
   emulate -L zsh
   setopt extendedglob
-  local action=${1:-list} name destination
+  local action=${1:-list} name destination REPLY
+  local -a reply
   local -A workspaces local_names
   case $action in
     -h|--help)
       (( $# == 1 )) || return 2
-      print -r -- 'Usage: zwork [list] | --pick | go NAME | path NAME | run NAME COMMAND [ARG...] | save NAME | check | --help'
+      print -r -- 'Usage: zwork [list] | --pick [query ...] | go NAME | path NAME | run NAME COMMAND [ARG...] | save NAME | check | --help'
+      print -r -- 'Use --pick to filter names and paths with fzf. Clear the query to see all workspaces.'
       print -r -- 'Save this directory locally with zwork save NAME. Use go to enter it or run to stay here.'
       print -r -- 'Shared names live in ~/.config/zsh/workspaces.conf. Edit workspaces.local.conf for overrides.'
       return 0 ;;
-    list|check|--pick) (( $# <= 1 )) || { print -u2 -- 'zwork: unexpected arguments'; return 2; } ;;
+    --pick) ;;
+    list|check) (( $# <= 1 )) || { print -u2 -- 'zwork: unexpected arguments'; return 2; } ;;
     go|path|save) (( $# == 2 )) || { print -u2 -- "zwork: $action requires NAME"; return 2; } ;;
     run) (( $# >= 3 )) || { print -u2 -- 'zwork: run requires NAME COMMAND [ARG...]'; return 2; } ;;
-    *) print -u2 -r -- "zwork: unknown action: $action"; return 2 ;;
+    *)
+      _ui_safe_text_reply "$action"
+      print -u2 -r -- "zwork: unknown action: $REPLY"
+      if (( $+functions[_ui_close_matches] )) && _ui_close_matches "$action" list --pick go path run save check --help; then
+        print -u2 -r -- "Did you mean: zwork $reply[1]?"
+      fi
+      print -u2 -r -- "Run 'zwork --help' for usage."
+      return 2 ;;
   esac
   _zwork_load || return
+  local -i rich=0
+  if [[ $action == (list|check) ]] && (( $+functions[_ui_is_rich_terminal] )) && _ui_is_rich_terminal; then
+    rich=1
+    if (( ! $#workspaces )); then
+      print -r -- 'zwork: use zwork save NAME to add a workspace'
+      return 0
+    fi
+  fi
   case $action in
     save)
       name=$2
@@ -1389,37 +1407,74 @@ zwork() {
       ( umask 077; print -r -- $'\n'"$name $PWD" >> "$file" ) || return 1
       print -r -- "Saved $name. Enter with zwork go $name." ;;
     list|--pick)
-      local -a rows reply
-      local selected
-      for name in ${(ok)workspaces}; do
-        rows+=( "$name"$'\t'"${workspaces[$name]}" )
-      done
+      local -a rows
+      local selected marker query label
+      local -i name_width=0 width=0 rc
       if [[ $action == list ]]; then
-        (( $#rows )) && print -rl -- "${rows[@]}"
-        return 0
+        # Plain listings stay machine-readable and never stat workspace paths.
+        if (( ! rich )); then
+          for name in ${(ok)workspaces}; do
+            print -r -- "$name"$'\t'"${workspaces[$name]}"
+          done
+          return 0
+        fi
+        _ui_term_width_reply
+        width=$REPLY
+      else
+        (( $#workspaces )) || { print -u2 -- 'zwork: use zwork save NAME to add a workspace'; return 1; }
+        _search_pick_require zwork || return 1
       fi
-      (( $#rows )) || { print -u2 -- 'zwork: use zwork save NAME to add a workspace'; return 1; }
-      _search_pick_require zwork || return 1
+      # Workspace names are ASCII words. Keep the full path searchable in fzf.
+      for name in ${(k)workspaces}; do
+        (( ${#name} > name_width )) && name_width=${#name}
+      done
+      (( width && name_width > width / 3 )) && name_width=$(( width / 3 ))
+      for name in ${(ok)workspaces}; do
+        destination=${workspaces[$name]}
+        marker=''
+        [[ -d $destination ]] || marker='[missing] '
+        if [[ $action == list ]]; then
+          _ui_pad_reply left "$name_width" "$name"
+          label=$REPLY
+          _ui_safe_truncate_reply "$(( width - name_width - 2 - ${#marker} ))" "$destination"
+          print -r -- "$label  $marker$REPLY"
+        else
+          printf -v REPLY '%-*s  %s%s' "$name_width" "$name" "$marker" "$destination"
+          rows+=( "$REPLY" )
+        fi
+      done
+      [[ $action == list ]] && return 0
       _fzf_picker_context_args Workspaces 'Filter names or paths' 'Enter cd  Esc close' || return 1
+      shift
+      query="${(j: :)@}"
+      [[ -n $query ]] && reply+=( "--query=$query" )
       selected=$(command fzf "${reply[@]}" --no-multi --scheme=path <<< "${(F)rows}") || {
-        case $? in 1|130) return 0 ;; *) return 1 ;; esac
+        rc=$?
+        case $rc in 1|130) return 0 ;; *) return $rc ;; esac
       }
-      name=${selected%%$'\t'*}
+      name=${selected%% *}
       [[ -n $name && -n ${workspaces[$name]-} ]] || return 1
       builtin cd -- "${workspaces[$name]}" ;;
     check)
-      local -i failed=0
+      local -i missing=0
       for name in ${(ok)workspaces}; do
         if [[ ! -d ${workspaces[$name]} ]]; then
           print -u2 -r -- "zwork: $name: directory missing: ${workspaces[$name]}"
-          failed=1
+          (( ++missing ))
         fi
       done
-      return $failed ;;
+      (( rich )) && print -r -- "zwork: $(( $#workspaces - missing ))/$#workspaces directories available"
+      (( missing == 0 )) ;;
     *)
       name=$2
       if (( ! ${+workspaces[$name]} )); then
-        print -u2 -r -- "zwork: unknown workspace: $name"
+        _ui_safe_text_reply "$name"
+        print -u2 -r -- "zwork: unknown workspace: $REPLY"
+        if (( $+functions[_ui_close_matches] )) && _ui_close_matches "$name" ${(ok)workspaces}; then
+          print -u2 -r -- "Did you mean: $reply[1]?"
+        else
+          print -u2 -r -- "Run 'zwork list' to see workspace names."
+        fi
         return 1
       fi
       destination=${workspaces[$name]}

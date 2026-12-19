@@ -60,7 +60,7 @@ _zsh_help_register '....' Navigation 'Move up three directories' '....' '....' n
 _zsh_help_register '-' Navigation 'Return to the previous directory' '-' '-' none alias none
 _zsh_help_register z Navigation 'Jump with zoxide' 'z <query>' 'z projects' zoxide function zoxide
 _zsh_help_register zi Navigation 'Pick a zoxide directory' 'zi [query]' 'zi projects' 'zoxide and fzf 0.68.0+' function zoxide-fzf
-_zsh_help_register zwork Navigation 'Save, enter, or run commands in named workspaces' 'zwork [list|--pick|check|save NAME|go NAME|path NAME|run NAME COMMAND ...]' 'zwork run shell git status' none function none
+_zsh_help_register zwork Navigation 'Save, enter, or run commands in named workspaces' 'zwork [list|--pick [query ...]|check|save NAME|go NAME|path NAME|run NAME COMMAND ...]' 'zwork run shell git status' 'fzf 0.68.0+ for --pick' function none
 _zsh_help_register mkcd Navigation 'Create a directory and enter it' 'mkcd <directory>' 'mkcd new-project' none function none
 _zsh_help_register croot Navigation 'Enter the Git repository root' 'croot' 'croot' git function git
 
