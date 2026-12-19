@@ -351,13 +351,14 @@ zhelp package          # search catalogue fields
 zhelp upkg             # exact command record
 zhelp --all npkg       # include unavailable commands
 zhelp --plain file     # deterministic plain output
+zhelp -- --network     # find a flag in command usage
 zhelp --help
 ```
 
 - **Availability filtering:** By default, commands unavailable on this machine are hidden; plain listings note how many were hidden and point to `zhelp --all`. If a query matches only unavailable commands, `zhelp` names them, suggests `zhelp --all <query>`, and returns 1. Disabled global aliases report `opt-in; export ZSH_GLOBAL_ALIASES=1 before startup`.
 - **Search and ranking:** Queries match anywhere inside command names (`kill` finds `fkill`) and at word boundaries in categories, summaries, and usage strings (never examples). Exact name matches rank first, then prefix matches, name substrings, and remaining matches. Multi-word queries match as a phrase (`zhelp cgm env` finds `cgm-env`). When nothing matches, up to five `Close matches:` are suggested.
 - **Action entries:** `upkg-plan`, `npkg-remove`, `cgm-env`, `cgm-status`, and `cgm-check` expose common subcommand workflows and disappear when their parent command is unavailable (`cgm-check` additionally requires `gdbus` even when `cgm` is available).
-- **Interactive palette:** Shows aligned command, category, and summary columns. Pressing Enter places the editable example in the command buffer without executing it. A CLI query seeds the filter while keeping the full eligible catalogue browsable if you clear the search box. Ctrl+P toggles usage previews, Ctrl+/ toggles wrapping, and Escape leaves the buffer unchanged. Falls back to plain output when fzf or a terminal is unavailable.
+- **Interactive palette:** Shows aligned command, category, and summary columns. Pressing Enter places the editable example in the command buffer without executing it. A CLI query seeds the filter. When only the usage text matches, the row shows that syntax in place of the summary. Clear the search box to browse the full eligible catalogue. Ctrl+P toggles usage previews, Ctrl+/ toggles wrapping, and Escape leaves the buffer unchanged. Falls back to plain output when fzf or a terminal is unavailable.
 
 ### tips
 

@@ -24,7 +24,16 @@ _zsh_help_entry_exists() {
 
 _zsh_help_fzf_is_ready_cached() {
   (( $+functions[_fzf_is_ready_cached] )) || return 1
-  _fzf_is_ready_cached
+  # The three fzf-dependent records share a path lookup during one search.
+  # A later invocation must see PATH and integration changes immediately.
+  if (( ! ${+_help_fzf_status} )); then
+    _fzf_is_ready_cached
+    return
+  fi
+  if (( _help_fzf_status < 0 )); then
+    _fzf_is_ready_cached && _help_fzf_status=0 || _help_fzf_status=1
+  fi
+  return $_help_fzf_status
 }
 
 _zsh_help_is_available() {
@@ -155,8 +164,6 @@ _zsh_help_matches() {
   reply=()
 
   for id in "${_ZSH_HELP_ORDER[@]}"; do
-    (( include_all )) || _zsh_help_is_available "$id" || continue
-
     if [[ -z $needle ]]; then
       other+=("$id")
       continue
@@ -176,7 +183,17 @@ _zsh_help_matches() {
     fi
   done
 
-  reply=( "${exact[@]}" "${prefix[@]}" "${inname[@]}" "${other[@]}" )
+  # Match cheap text fields before probing tools. REPLY counts all hits,
+  # including unavailable entries, so plain listings need only one scan.
+  local -a ranked=( "${exact[@]}" "${prefix[@]}" "${inname[@]}" "${other[@]}" )
+  if (( include_all )); then
+    reply=( "${ranked[@]}" )
+  else
+    for id in "${ranked[@]}"; do
+      _zsh_help_is_available "$id" && reply+=("$id")
+    done
+  fi
+  REPLY=${#ranked}
 }
 
 _zsh_help_render_detail() {
@@ -194,13 +211,14 @@ _zsh_help_render_detail() {
 _zsh_help_render_list() {
   emulate -L zsh
 
-  local id summary
+  local id summary include_all=$1
+  shift
 
   printf '%-14s %-12s %s\n' 'Command' 'Category' 'Description'
   printf '%-14s %-12s %s\n' '-------' '--------' '-----------'
   for id in "$@"; do
     summary=${_ZSH_HELP_SUMMARY[$id]}
-    if ! _zsh_help_is_available "$id"; then
+    if (( include_all )) && ! _zsh_help_is_available "$id"; then
       _zsh_help_unavailable_reason "$id"
       summary+=" [$REPLY]"
     fi
@@ -242,7 +260,7 @@ _zsh_help_palette() {
   # fzf's 8-column tab stops misplaced ids and categories of 8+ cells. The
   # hidden fields keep their positions: usage {4}, example {5}, status {6}.
   integer id_width=0 category_width=0
-  local visible id_cell category_cell
+  local visible id_cell category_cell needle=${(L)query}
   for id in "${ids[@]}"; do
     _ui_display_width "$id"
     (( REPLY > id_width )) && id_width=$REPLY
@@ -255,6 +273,12 @@ _zsh_help_palette() {
     _ui_pad_reply left "$category_width" "${_ZSH_HELP_CATEGORY[$id]}"
     category_cell=$REPLY
     visible="${id_cell}  ${category_cell}  ${_ZSH_HELP_SUMMARY[$id]}"
+    # fzf searches the visible field only. Show the matching syntax when
+    # the seed occurs solely in usage, keeping examples out of the search.
+    if [[ -n $needle && ${(L)visible} != *"$needle"* ]] &&
+      _zsh_help_word_start_match "${(L)_ZSH_HELP_USAGE[$id]}" "$needle"; then
+      visible="${id_cell}  ${category_cell}  ${_ZSH_HELP_USAGE[$id]}"
+    fi
     _zsh_help_availability_label "$id"
     rows+=("${visible}"$'\t'"${id}"$'\t'"${_ZSH_HELP_SUMMARY[$id]}"$'\t'"${_ZSH_HELP_USAGE[$id]}"$'\t'"${_ZSH_HELP_EXAMPLE[$id]}"$'\t'"$REPLY")
   done
@@ -272,9 +296,12 @@ _zsh_help_palette() {
     --wrap=word
     --preview='printf "Usage:   %s\nExample: %s\nStatus:  %s\n" {4} {5} {6}'
   )
-  [[ -n $query ]] && fzf_args+=(--query="$query")
+  [[ -n $query ]] && fzf_args+=(--ignore-case --query="$query")
 
-  selection=$(print -l -- "${rows[@]}" | command fzf "${fzf_args[@]}") || return 0
+  selection=$(command fzf "${fzf_args[@]}" <<< "${(F)rows}") || {
+    local rc=$?
+    case $rc in 1|130) return 0 ;; *) return $rc ;; esac
+  }
   [[ -n $selection ]] || return 0
 
   example=$selection
@@ -328,7 +355,7 @@ zhelp() {
 
   local include_all=0 force_plain=0 query=''
   local -a query_parts matches close
-  local -i hidden_count=0
+  local -i hidden_count=0 _help_fzf_status=-1
 
   while (( $# > 0 )); do
     case $1 in
@@ -377,6 +404,7 @@ zhelp() {
 
   _zsh_help_matches "$query" "$include_all"
   matches=( "${reply[@]}" )
+  hidden_count=$(( REPLY - ${#matches} ))
   if (( ${#matches[@]} == 0 )); then
     if (( ! include_all )); then
       _zsh_help_matches "$query" 1
@@ -399,12 +427,8 @@ zhelp() {
     return $?
   fi
 
-  _zsh_help_render_list "${matches[@]}"
-  if (( ! include_all )); then
-    _zsh_help_matches "$query" 1
-    hidden_count=$(( ${#reply[@]} - ${#matches[@]} ))
-    if (( hidden_count > 0 )); then
-      print -r -- "$hidden_count unavailable command(s) hidden; run 'zhelp --all${query:+ $query}' to view requirements."
-    fi
+  _zsh_help_render_list "$include_all" "${matches[@]}"
+  if (( hidden_count > 0 )); then
+    print -r -- "$hidden_count unavailable command(s) hidden; run 'zhelp --all${query:+ $query}' to view requirements."
   fi
 }
