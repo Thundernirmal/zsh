@@ -22,7 +22,7 @@ _zsh_tip_pool=(
   "Run extract --destination DIR archive.tar.gz to unpack somewhere else"
   "Use ff --no-ignore to search .git and ignored files too"
   "Use ft --hidden --no-ignore to search hidden and ignored files"
-  "Use ft -i to ignore case or ft -F to search literal text"
+  "Use ft -w for whole words, -i to ignore case, or -F for literal text"
   "Use --help with any helper to see its usage"
   "Run mkcd <dir> to create and enter a directory"
   "Run croot to jump to the current Git repository root"

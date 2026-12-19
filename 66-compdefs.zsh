@@ -352,14 +352,16 @@ if (( $+functions[compdef] )); then
   }
 
   _zsh_find_helper() {
+    local search_root=_directories
     local -a search_flags
     search_flags=( '--pick[choose a result in fzf and open it in the editor]' '--hidden[include hidden entries]' '--no-ignore[include ignored entries]' '--follow[follow symlinks]' )
     if [[ ${words[1]} == ff ]]; then
       search_flags+=( '--no-hidden[exclude hidden entries]' '--no-follow[do not follow symlinks]' )
     else
-      search_flags+=( '--fixed-strings[match literal text]' '-F[match literal text]' '--ignore-case[ignore letter case]' '-i[ignore letter case]' )
+      search_root=_files
+      search_flags+=( '--word-regexp[match whole words]' '-w[match whole words]' '--fixed-strings[match literal text]' '-F[match literal text]' '--ignore-case[ignore letter case]' '-i[ignore letter case]' )
     fi
-    _arguments '(-h --help)'{-h,--help}'[show usage]' "${search_flags[@]}" '1:search pattern:'  '2:search root:_directories' '*: :_message "no additional arguments"'
+    _arguments '(-h --help)'{-h,--help}'[show usage]' "${search_flags[@]}" '1:search pattern:' "2:search root:$search_root" '*: :_message "no additional arguments"'
   }
 
   _zsh_dusage() {

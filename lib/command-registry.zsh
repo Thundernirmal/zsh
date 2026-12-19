@@ -77,7 +77,7 @@ _zsh_help_register bigfiles Files 'Rank files recursively by size' 'bigfiles [pa
 _zsh_help_register grep Search 'Search text with automatic colour' 'grep <pattern> [file ...]' 'grep TODO README.md' 'grep with --color=auto support' alias none
 _zsh_help_register diff Files 'Compare files with automatic colour' 'diff <file-a> <file-b>' 'diff before.txt after.txt' 'diff with --color=auto support' alias none
 _zsh_help_register ff Search 'Find files by name; --pick opens a match' 'ff [--pick] [options] <pattern> [path]' 'ff config .' 'fd, fdfind, or find; fzf 0.68.0+ for --pick' function file-search
-_zsh_help_register ft Search 'Search file contents; --pick opens a match' 'ft [--pick] [options] <pattern> [path]' 'ft TODO .' 'rg or grep; fzf 0.68.0+ for --pick' function text-search
+_zsh_help_register ft Search 'Search file contents; --pick opens a match' 'ft [--pick] [-w|--word-regexp] [options] <pattern> [path]' 'ft TODO .' 'rg or grep; fzf 0.68.0+ for --pick' function text-search
 
 # Git
 _zsh_help_register glog Git 'Graph the latest 20 commits' 'glog' 'glog' git alias git

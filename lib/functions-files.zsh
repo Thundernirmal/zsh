@@ -317,25 +317,42 @@ _search_pick_require() {
 
 # Run a --pick backend to completion before any picker opens, so an empty
 # result never shows an empty fzf. Usage: _search_pick_collect <ff|ft>
-# <pattern> <nul-to-tab:0|1> <backend ...>. On success REPLY holds the rows.
+# <pattern> <backend ...>. On success REPLY holds the rows.
 # Nothing matched prints "<command>: no matches for '<pattern>'" and returns 1;
-# a backend that failed without output returns its own status. Stderr from the
-# backend is left alone. The backend ends before fzf starts, so no shell stage
-# is still running when fzf takes over the terminal.
+# a failed backend keeps its own status and stderr even after partial output.
+# Finish collecting before starting fzf. A forked shell stage exiting after
+# fzf takes over the terminal can reset its modes and swallow keys.
 _search_pick_collect() {
   emulate -L zsh
   setopt localoptions pipefail
 
-  local command_name=$1 pattern=$2 convert=$3 rows
+  local command_name=$1 pattern=$2 rows
   local -i backend_status
-  shift 3
+  shift 2
 
-  if (( convert )); then
-    rows=$("$@" | command tr '\0' '\t')
+  if [[ $command_name == ft ]]; then
+    # Validate file<NUL>line:text before previewing it. Split off just the
+    # file and line, leaving tabs in the matching text intact and searchable.
+    rows=$("$@" | LC_ALL=C command sed -E '
+      /^[^\t\x00]+\x00[1-9][0-9]*:/!Q 65
+      s/\x00([0-9]+):/\t\1\t/
+    ')
+    backend_status=$?
+    if (( backend_status == 65 )); then
+      print -u2 -r -- 'ft: invalid search result (check for tabs or newlines in filenames)'
+      return 1
+    fi
   else
     rows=$("$@")
+    backend_status=$?
+    if (( backend_status == 0 )) && [[ -n $rows ]]; then
+      if [[ $rows == *$'\n'* || $rows != *$'\0' ]]; then
+        print -u2 -r -- 'ff: invalid search result (check for newlines in filenames)'
+        return 1
+      fi
+      rows=${(pj:\n:)${(ps:\0:)rows}}
+    fi
   fi
-  backend_status=$?
 
   if [[ -z $rows ]]; then
     # fd and find exit 0 for no match; rg and grep exit 1.
@@ -346,6 +363,7 @@ _search_pick_collect() {
     fi
     return $backend_status
   fi
+  (( backend_status == 0 )) || return $backend_status
   REPLY=$rows
 }
 
@@ -513,6 +531,7 @@ ff() {
     (( no_ignore )) || fd_args+=(--exclude .git/)
     # fd drops its colour when piped, so ask for it when we own a terminal.
     (( ! pick )) && [[ -t 1 && -z ${NO_COLOR:-} ]] && fd_args+=(--color=always)
+    (( pick )) && fd_args+=(--print0)
     fd_args+=(-- "*$pattern*" "$search_root")
     if (( pick )); then
       _ff_pick "$pattern" command "$fd_bin" "${fd_args[@]}"
@@ -521,20 +540,22 @@ ff() {
     _ff_stream command "$fd_bin" "${fd_args[@]}"
   else
     local -a find_args
+    local emit=-print
+    (( pick )) && emit=-print0
     find_args=()
     (( follow )) && find_args+=(-L)
     find_args+=("$search_root")
     (( no_ignore )) && print -u2 -r -- 'ff: find fallback has no ignore-file filtering; --no-ignore only stops skipping .git directories'
     if (( hidden )) && (( no_ignore )); then
-      find_args+=(-iname "*$pattern*")
+      find_args+=(-iname "*$pattern*" "$emit")
     elif (( hidden )); then
       # Skip Git's internals as the fd path does (ZSH-091), but never the
       # requested root itself.
-      find_args+=( \( -name .git -type d ! -path "$search_root" -prune \) -o \( -iname "*$pattern*" -print \) )
+      find_args+=( \( -name .git -type d ! -path "$search_root" -prune \) -o \( -iname "*$pattern*" "$emit" \) )
     else
       # The fallback has no hidden-file switch, so explicitly prune hidden
       # directories and exclude hidden files while retaining the requested root.
-      find_args+=( \( -name '.*' ! -path "$search_root" -prune \) -o \( ! -name '.*' -iname "*$pattern*" -print \) )
+      find_args+=( \( -name '.*' ! -path "$search_root" -prune \) -o \( ! -name '.*' -iname "*$pattern*" "$emit" \) )
     fi
     if (( pick )); then
       _ff_pick "$pattern" command find "${find_args[@]}"
@@ -553,7 +574,7 @@ _ff_pick() {
   local -a fzf_args context_args preview_args
   shift
 
-  _search_pick_collect ff "$pattern" 0 "$@" || return $?
+  _search_pick_collect ff "$pattern" "$@" || return $?
   rows=$REPLY
 
   _fzf_file_preview_command
@@ -578,13 +599,14 @@ _ff_pick() {
     *) return $rc ;;
   esac
   [[ -n $selected ]] || return 0
+  [[ $selected != *$'\n'* ]] || { print -u2 -r -- 'ff: invalid picker selection'; return 1; }
   _search_pick_open "$selected"
 }
 
 # Print the content-search options without depending on a backend.
 _ft_usage() {
-  print 'Usage: ft [--pick] [--hidden] [--no-ignore] [--follow] [--fixed-strings] [--ignore-case] <pattern> [path]'
-  print 'Search text with rg or grep; fixed-string matching is available on both backends.'
+  print 'Usage: ft [--pick] [--hidden] [--no-ignore] [--follow] [--fixed-strings] [--ignore-case] [--word-regexp] <pattern> [path]'
+  print 'Search text with rg or grep. Use -F for literal text, -i to ignore case, or -w for whole words.'
   print -r -- '--pick chooses a matching line in fzf and opens its file at that line in $VISUAL or $EDITOR.'
   print 'The grep fallback already traverses hidden files and does not read ignore files.'
 }
@@ -594,7 +616,7 @@ ft() {
   emulate -L zsh
 
   local arg pattern='' search_root='.'
-  local -i hidden=0 no_ignore=0 follow=0 fixed_strings=0 ignore_case=0 options_done=0 pick=0
+  local -i hidden=0 no_ignore=0 follow=0 fixed_strings=0 ignore_case=0 word_regexp=0 options_done=0 pick=0
   local -a operands search_args
 
   while (( $# > 0 )); do
@@ -626,6 +648,10 @@ ft() {
           ignore_case=1
           continue
           ;;
+        --word-regexp|-w)
+          word_regexp=1
+          continue
+          ;;
         --pick)
           pick=1
           continue
@@ -635,8 +661,8 @@ ft() {
           continue
           ;;
         -*)
-          _ui_usage_error ft 'ft [--pick] [--hidden] [--no-ignore] [--follow] [--fixed-strings] [--ignore-case] <pattern> [path]' \
-            "unknown option: $arg" "$arg" --pick --hidden --no-ignore --follow --fixed-strings --ignore-case --help
+          _ui_usage_error ft 'ft [--pick] [--hidden] [--no-ignore] [--follow] [--fixed-strings] [--ignore-case] [--word-regexp] <pattern> [path]' \
+            "unknown option: $arg" "$arg" --pick --hidden --no-ignore --follow --fixed-strings --ignore-case --word-regexp --help
           return 1
           ;;
       esac
@@ -662,6 +688,7 @@ ft() {
     (( follow )) && search_args+=(--follow)
     (( fixed_strings )) && search_args+=(--fixed-strings)
     (( ignore_case )) && search_args+=(--ignore-case)
+    (( word_regexp )) && search_args+=(--word-regexp)
     if (( pick )); then
       # --null ends the file name with NUL, so ":" in names cannot confuse the parse.
       search_args+=(--null --line-number --with-filename --no-heading --color=never -- "$pattern" "$search_root")
@@ -685,6 +712,7 @@ ft() {
       search_args+=(-E)
     fi
     (( ignore_case )) && search_args+=(-i)
+    (( word_regexp )) && search_args+=(-w)
     if (( pick )); then
       search_args+=(-HZ --color=never -- "$pattern" "$search_root")
       _ft_pick "$pattern" command grep "${search_args[@]}"
@@ -695,25 +723,22 @@ ft() {
   fi
 }
 
-# ft --pick: choose one matching line in fzf and open its file there. The
-# backend prints "file<NUL>line:text"; tr turns the NUL into a tab, giving rows
-# of "file<TAB>line:text". Both finish (in _search_pick_collect) before fzf
-# starts: a forked shell stage still running when fzf takes over the terminal
-# resets its modes on exit and makes fzf ignore keys.
+# ft --pick: show the entire line while returning only the file and line number.
 _ft_pick() {
   emulate -L zsh
 
-  local pattern=$1 preview selected file line rest rows color=always
+  local pattern=$1 preview selected file line rows color=always
   local -i rc
   local -a fzf_args context_args preview_args
   shift
 
-  _search_pick_collect ft "$pattern" 1 "$@" || return $?
+  _search_pick_collect ft "$pattern" "$@" || return $?
   rows=$REPLY
 
   [[ -n ${NO_COLOR:-} ]] && color=never
-  # {1} is the file and {2} is "line:text"; fzf quotes both for the shell.
-  preview='l={2}; l=${l%%:*}; s=$(( l > 6 ? l - 5 : 1 )); e=$(( l + 25 )); if command -v bat >/dev/null 2>&1; then bat --style=numbers --color='$color' --highlight-line "$l" --line-range="$s:$e" -- {1}; elif command -v batcat >/dev/null 2>&1; then batcat --style=numbers --color='$color' --highlight-line "$l" --line-range="$s:$e" -- {1}; else sed -n "${s},${e}p" -- {1}; fi'
+  # {s1} preserves whitespace in the filename. {2} contains only the line
+  # number, so even long matches stay out of the preview shell's arguments.
+  preview='l={2}; s=$(( l > 6 ? l - 5 : 1 )); e=$(( l + 25 )); if command -v bat >/dev/null 2>&1; then bat --style=numbers --color='$color' --highlight-line "$l" --line-range="$s:$e" -- {s1}; elif command -v batcat >/dev/null 2>&1; then batcat --style=numbers --color='$color' --highlight-line "$l" --line-range="$s:$e" -- {s1}; else sed -n "${s},${e}p;${e}q" -- {s1}; fi'
   _fzf_picker_context_args Matches 'Type to filter matches' 'Enter open at line  Ctrl-P preview  Ctrl-/ wrap  Esc close'
   context_args=( "${reply[@]}" )
   _fzf_picker_preview_args Context
@@ -723,8 +748,6 @@ _ft_pick() {
     "${preview_args[@]}"
     --delimiter=$'\t'
     --tabstop=2
-    --with-nth=1,2
-    --nth=1,2
     --accept-nth=1,2
     --no-multi
     "--preview=$preview"
@@ -739,8 +762,11 @@ _ft_pick() {
   esac
   [[ -n $selected ]] || return 0
   file=${selected%%$'\t'*}
-  rest=${selected#*$'\t'}
-  line=${rest%%:*}
+  line=${selected#*$'\t'}
+  if [[ -z $file || $file == "$selected" || $file == *$'\n'* || $line != <1-> ]]; then
+    print -u2 -r -- 'ft: invalid picker selection'
+    return 1
+  fi
   _search_pick_open "$file" "$line"
 }
 

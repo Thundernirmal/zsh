@@ -111,7 +111,7 @@ test_missing_arguments() {
   assert_missing_arg_usage extract 'Usage: extract [--keep] [--destination <dir>] <file>' || return 1
   assert_missing_arg_usage mkcd 'Usage: mkcd <directory>' || return 1
   assert_missing_arg_usage ff 'Usage: ff [--pick] [--hidden|--no-hidden] [--no-ignore] [--follow|--no-follow] <pattern> [path]' || return 1
-  assert_missing_arg_usage ft 'Usage: ft [--pick] [--hidden] [--no-ignore] [--follow] [--fixed-strings] [--ignore-case] <pattern> [path]' || return 1
+  assert_missing_arg_usage ft 'Usage: ft [--pick] [--hidden] [--no-ignore] [--follow] [--fixed-strings] [--ignore-case] [--word-regexp] <pattern> [path]' || return 1
   assert_missing_arg_usage headers 'Usage: headers <url>' || return 1
   assert_missing_arg_usage peek 'Usage: peek <file>' || return 1
 }
@@ -2492,6 +2492,20 @@ exit 1' > "$fakebin/du"
   assert_equals "${#leftovers[@]}" 0 'scan error capture leaves no temporary files' || return 1
 )
 
+test_ft_whole_words() {
+  emulate -L zsh
+  local fixture="$tmp_dir/words.txt" grep_only="$tmp_dir/grep-only" output
+  print -rl -- 'Port 80' 'reported' 'ports' 'port_name' > "$fixture"
+  output=$(ft -w -i -F port "$fixture") || return 1
+  # grep prefixes the line number, rg omits it when piped.
+  assert_equals "${output#1:}" 'Port 80' 'ft -w combines with case folding and literal search' || return 1
+
+  command mkdir -p -- "$grep_only"
+  command ln -s -- "${commands[grep]}" "$grep_only/grep" || return 1
+  output=$(PATH="$grep_only" ft --word-regexp --ignore-case 'po[r]t' "$fixture") || return 1
+  assert_equals "$output" '1:Port 80' 'ft --word-regexp matches whole words in the grep fallback' || return 1
+}
+
 test_search_pick_open() {
   local ed_bin="$tmp_dir/editor-bin" ed_log="$tmp_dir/editor.log" name
   command mkdir -p -- "$ed_bin"
@@ -2567,6 +2581,7 @@ main() {
   test_fbr_worktree_navigation || return 1
   test_fbr_remote_collision || return 1
   test_fbr_canonical_refs || return 1
+  test_ft_whole_words || return 1
   test_search_pick_open || return 1
 }
 

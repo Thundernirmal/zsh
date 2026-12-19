@@ -622,7 +622,12 @@ test_search_and_query_completion() (
       print -u2 -- "not ok: ${words[1]} completion offers --pick"
       return 1
     }
-    print -- "ok: ${words[1]} completion offers --pick"
+    if [[ $words[1] == ft ]]; then
+      [[ ${(j: :)captured_specs} == *'--word-regexp['*'-w['* && ${captured_specs[-2]} == '2:search root:_files' ]] || return 1
+    else
+      [[ ${(j: :)captured_specs} != *'--word-regexp['* && ${captured_specs[-2]} == '2:search root:_directories' ]] || return 1
+    fi
+    print -- "ok: ${words[1]} completion offers --pick and the correct flags and search roots"
   done
   words=(tips '')
   captured_specs=()

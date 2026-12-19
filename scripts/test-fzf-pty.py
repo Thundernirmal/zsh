@@ -749,6 +749,19 @@ def run_pick_checks(zsh_bin: str, fzf_bin: str) -> None:
             raise AssertionError(f"ft --pick with grep failed: {editor_args(log)}\n{rendered}")
         print("ok: ft --pick parses grep output the same way as rg output")
 
+        # Search by a later column, excluding the longer word on line two.
+        (fixture / "columns.tsv").write_text("item\tred\nitems\tblue\nitem\tkey\tblue\n")
+        for extra in ({}, {"PATH": str(grep_only)}):
+            log.unlink(missing_ok=True)
+            rendered = run_pick_scenario(
+                zsh_bin, fzf_bin, fixture, "ft -w --pick item .", b"columns.tsv", b"\r",
+                {**env, **extra, "EDITOR": str(vim), "FZF_DEFAULT_OPTS": "--query=blue"},
+                count_marker=b"1/2",
+            )
+            if editor_args(log) != ["+3", "./columns.tsv"]:
+                raise AssertionError(f"ft --pick lost a tabbed match: {editor_args(log)}\n{rendered}")
+        print("ok: ft --pick filters whole words and keeps text after tabs searchable")
+
         # The find fallback (no fd or fdfind on PATH) drives ff --pick end to end.
         log.unlink(missing_ok=True)
         find_only = root / "find-bin"
@@ -800,6 +813,27 @@ def run_pick_checks(zsh_bin: str, fzf_bin: str) -> None:
         if result_value(rendered.replace("\r", ""), "RESULT_RC") != "3" or "Search" in rendered:
             raise AssertionError(f"ff --pick hid a backend failure: {rendered!r}")
         print("ok: ff --pick returns a failing backend's own status without opening fzf")
+
+        # A backend can fail after returning valid matches, e.g. a read error.
+        (failing / "fd").write_text("#!/bin/sh\nprintf './note one.txt\\0'\nexit 3\n")
+        (failing / "rg").write_text("#!/bin/sh\nprintf './note one.txt\\0001:alpha\\n'\nexit 2\n")
+        (failing / "rg").chmod(0o755)
+        (failing / "sed").symlink_to(shutil.which("sed"))
+        for command, status in (("ff --pick note .", "3"), ("ft --pick alpha .", "2")):
+            rendered = run_pick_scenario(zsh_bin, fzf_bin, fixture, command, None, None,
+                                         {**env, "PATH": str(failing)})
+            if result_value(rendered, "RESULT_RC") != status or "Search" in rendered or editor_args(log):
+                raise AssertionError(f"{command} hid a partial failure: {rendered!r}")
+        print("ok: --pick preserves backend failures even after partial results")
+
+        # Never turn a fragment of a path into a preview or editor target.
+        (fixture / "broken\nname").write_text("ambiguous\n")
+        (fixture / "bad\t9:field").write_text("tabname\n")
+        for command in ("ff --pick broken .", "ft --pick ambiguous .", "ft --pick tabname ."):
+            rendered = run_pick_scenario(zsh_bin, fzf_bin, fixture, command, None, None, env)
+            if result_value(rendered, "RESULT_RC") != "1" or "invalid search result" not in rendered:
+                raise AssertionError(f"{command} accepted an ambiguous filename: {rendered!r}")
+        print("ok: --pick rejects ambiguous filenames before opening fzf")
 
 
 def run_fbr_query_checks(zsh_bin: str, fzf_bin: str) -> None:

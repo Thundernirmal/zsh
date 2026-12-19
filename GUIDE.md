@@ -585,13 +585,14 @@ Supports `.tar.gz`, `.tar.bz2`, `.tar.xz`, `.tar.zst`, `.tar.lzma`, `.tar.lz`, `
 #### ff and ft
 
 - **`ff`** prefers `fd`, then `fdfind`, then `find`. It matches case-insensitive substrings, includes hidden entries, follows symlinks, and skips `.git` directories by default (unless `.git` itself is the search path). Flags: `--hidden`/`--no-hidden`, `--follow`/`--no-follow`, `--no-ignore` (includes `.git` and ignored files on `fd`; `find` warns that it has no ignore-file filtering), and `--pick`. Output matches the path style you typed (relative vs absolute), streams without buffering, and returns 1 when nothing matches.
-- **`ft`** prefers `rg`, falling back to recursive `grep -E` (skipping binaries). `rg` excludes hidden/ignored files and does not follow symlinks by default; `grep` already searches hidden/ignored files and notes redundant flags. Flags: `--hidden`, `--no-ignore`, `--follow`, `-F`/`--fixed-strings`, `-i`/`--ignore-case`, and `--pick`. Both backends preserve native errors and exit statuses.
-- **`--pick`** runs the search to completion, then opens an fzf chooser with preview (if nothing matches, it prints `<cmd>: no matches for '<pattern>'` and returns 1 without opening fzf). Selecting a row opens it in `${VISUAL:-$EDITOR}` (printing `path` or `path:line` if neither is set). `ft --pick` jumps to the matching line for common editors (`vi`/`vim`/`nvim`/`nano`/`emacs`/`micro` with `+<line>`; `code`/`cursor`/`codium` with `--goto file:line`; `hx`/`zed`/`subl` with `file:line`, falling back to file-only if the filename contains `:`). Escape returns 0 and opens nothing. Filenames containing tabs or newlines are not supported by `--pick`.
+- **`ft`** prefers `rg`, falling back to recursive `grep -E` (skipping binaries). `rg` excludes hidden/ignored files and does not follow symlinks by default; `grep` already searches hidden/ignored files and notes redundant flags. Flags: `--hidden`, `--no-ignore`, `--follow`, `-F`/`--fixed-strings`, `-i`/`--ignore-case`, `-w`/`--word-regexp` (whole words), and `--pick`. Tab completes a file or directory as the search root. Both backends preserve native errors and exit statuses.
+- **`--pick`** runs the search to completion, then opens an fzf chooser with preview (if nothing matches, it prints `<cmd>: no matches for '<pattern>'` and returns 1 without opening fzf). Selecting a row opens it in `${VISUAL:-$EDITOR}` (printing `path` or `path:line` if neither is set). `ft --pick` jumps to the matching line for common editors (`vi`/`vim`/`nvim`/`nano`/`emacs`/`micro` with `+<line>`; `code`/`cursor`/`codium` with `--goto file:line`; `hx`/`zed`/`subl` with `file:line`, falling back to file-only if the filename contains `:`). Escape returns 0 and opens nothing. A failed search never opens partial results. Both pickers reject newlines in filenames. `ft --pick` also rejects tabs in filenames and keeps all columns of tabbed file contents searchable.
 
 ```zsh
 ff --no-ignore config .
 ff --pick config .
 ft --hidden --no-ignore -F 'a.b' src
+ft -w -i port README.md   # match Port, skip ports and report
 ft --pick TODO src
 extract --keep -- file.gz
 ```
