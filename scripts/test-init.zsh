@@ -216,6 +216,7 @@ prepare_fzf_fakebin() {
   print -r -- '#!/bin/sh
 if [ "$*" = "init zsh" ]; then
   printf "%s\n" \
+    "__zoxide_z_complete() { typeset -g ZOXIDE_COMPLETED=yes; }" \
     "__zoxide_zi() { typeset -g ZOXIDE_PICKER_CALLED=1; }" \
     "z() { :; }" \
     "zi() { __zoxide_zi \"\$@\"; }"
@@ -723,6 +724,13 @@ _zsh_help_palette "" 1 >/dev/null
 help_rc=$?
 zi >/dev/null
 zi_rc=$?
+words=( z local ); CURRENT=2
+__zoxide_z_complete
+normal=${ZOXIDE_COMPLETED-no}
+unset ZOXIDE_COMPLETED
+words=( z query "" ); CURRENT=3
+__zoxide_z_complete
+print -r -- "complete=$normal,$?,${ZOXIDE_COMPLETED-no}"
 print -r -- "plain=$explicit_rc,$automatic_rc guarded=$fkill_rc,$fbr_rc,$npkg_rc,$help_rc,$zi_rc opts=${+FZF_DEFAULT_OPTS}"' > "$script_file"
 
   HOME="$tmp_home" \
@@ -737,10 +745,11 @@ print -r -- "plain=$explicit_rc,$automatic_rc guarded=$fkill_rc,$fbr_rc,$npkg_rc
   diagnostics=$(file_contents "$stderr_file")
 
   assert_status "$cmd_status" 0 'blocked runtime guard fixture completes' || return 1
+  assert_contains "$output" 'complete=yes,1,no' 'zoxide guards Space-Tab but leaves local directory Tab alone' || return 1
   assert_contains "$output" 'plain=0,0 guarded=1,1,1,1,1 opts=0' 'plain modes work while every direct fuzzy entry point fails closed' || return 1
   assert_contains "$(file_contents "$explicit_plain")" 'Command        Category' 'zhelp --plain works without invoking blocked fzf' || return 1
   assert_contains "$(file_contents "$automatic_plain")" 'Command        Category' 'zhelp automatic plain mode works without invoking blocked fzf' || return 1
-  assert_matching_lines "$diagnostics" 'zsh config: fzf 0.68.0 or newer is required (found: 0.67.9).' 5 'every blocked explicit picker reports the shared diagnostic' || return 1
+  assert_matching_lines "$diagnostics" 'zsh config: fzf 0.68.0 or newer is required (found: 0.67.9).' 6 'every blocked explicit picker reports the shared diagnostic' || return 1
   assert_equals "$(file_contents "$log_file")" $'plain-finished\n'"$case_dir/bin/fzf:--version" 'plain help never probes fzf and guarded pickers share one cached version probe' || return 1
   assert_equals "$(file_contents "$widget_log")" '' 'blocked direct entry points never reach a picker implementation' || return 1
 

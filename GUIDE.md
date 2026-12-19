@@ -466,11 +466,12 @@ When `zoxide` is installed, `30-zoxide.zsh` initializes `z` and `zi`:
 ```zsh
 z projects
 z myapp src
-z -l
+zoxide query -l        # list remembered directories
 zi projects
 ```
 
 - `z` jumps to ranked directories; `zi` opens zoxide's interactive picker behind the shared fzf version gate and shared directory theme (`_ZO_FZF_OPTS`).
+- With zoxide completion active, `z pro` followed by Tab completes local directory names. Type `z projects`, a space, then Tab for the interactive picker. It uses the same fzf version check and layout refresh as `zi`.
 - Managed `_ZO_FZF_OPTS` preserves zoxide's picker defaults (`--exact`, `--no-sort`, `--keep-right`, `--exit-0`, Tab/Shift-Tab navigation, and a width-fitted directory preview toggled with Ctrl+P) followed by inherited `FZF_DEFAULT_OPTS`, `ZSH_FZF_EXTRA_OPTS`, and inherited `_ZO_FZF_OPTS`.
 - Generated integration is syntax-checked (`zsh -fn`) and cached in `${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zoxide/` (keyed by binary metadata, `_ZO_ECHO`, `_ZO_RESOLVE_SYMLINKS`, and Zsh version), with cache files older than 30 days pruned on publish. Startup is safe under `NO_UNSET` and rolls back hooks cleanly on failure.
 

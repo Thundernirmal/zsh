@@ -281,15 +281,31 @@ if (( $+commands[zoxide] )); then
   # while routing every interactive invocation through the shared fzf gate.
   if (( _zsh_zoxide_init_status == 0 && $+functions[__zoxide_zi] )); then
     functions[_zsh_zoxide_generated_zi]=${functions[__zoxide_zi]}
-    __zoxide_zi() {
+    _zsh_zoxide_require_picker() {
       _zsh_zoxide_refresh_fzf_opts || return 1
       if (( ! $+functions[_fzf_require_ready] )); then
         print -u2 -r -- "zsh config: fzf ${_FZF_MIN_VERSION:-0.68.0} or newer is required (found: configuration guard unavailable). Upgrade fzf and restart the shell."
         return 1
       fi
-      _fzf_require_ready || return 1
+      _fzf_require_ready
+    }
+    __zoxide_zi() {
+      _zsh_zoxide_require_picker || return 1
       _zsh_zoxide_generated_zi "$@"
     }
+
+    # zoxide also opens a picker for "z query <Tab>". Only wrap a newly
+    # installed completion, leaving ordinary directory completion untouched.
+    if (( $+functions[__zoxide_z_complete] )) &&
+      [[ ${functions[__zoxide_z_complete]} != "${_zsh_zoxide_saved_functions[__zoxide_z_complete]-}" ]]; then
+      functions[_zsh_zoxide_generated_complete]=${functions[__zoxide_z_complete]}
+      __zoxide_z_complete() {
+        if (( CURRENT == $#words && CURRENT > 2 )) && [[ -z ${words[-1]} ]]; then
+          _zsh_zoxide_require_picker || return 1
+        fi
+        _zsh_zoxide_generated_complete "$@"
+      }
+    fi
   fi
 
   unset _zsh_zoxide_init_output _zsh_zoxide_init_status _zsh_zoxide_path \
