@@ -1063,6 +1063,10 @@ test_fbr_worktree_navigation() {
 
   _fbr_format_entry worktree-test '21 hours ago' $'Tabbed\tsubject' '/tmp/work tree' '' '' 16 12 refs/heads/worktree-test
   assert_equals "$REPLY" $'[WT] work...test  21 hours ago  Tabbed\\tsubject\tworktree-test Tabbed\\tsubject\tworktree-test\t/tmp/work tree\trefs/heads/worktree-test' 'fbr aligns and sanitizes worktree rows while preserving the raw branch' || return 1
+  _fbr_format_entry long-name now subject '' '<' '>' 8 4 refs/heads/long-name '' '' refs/heads/long-name
+  assert_equals "$REPLY" $'<*> l...me  now   subject\tlong-name subject\tlong-name\t\trefs/heads/long-name' 'fbr colors only the current marker and keeps the full searchable branch and ref' || return 1
+  _fbr_format_entry long-name now subject '' '' '' 4 4 refs/heads/long-name '' '' refs/heads/long-name
+  assert_equals "${REPLY%%$'\t'*}" '* lo  now   subject' 'fbr keeps the current marker in a narrow plain list' || return 1
 
   _fbr_format_entry 'unicode-λ-雪' 'now' $'control-\e[31m' '' '' '' 18 8 refs/heads/unicode-λ-雪
   assert_equals "$REPLY" $'unicode-λ-雪        now       control-\\e[31m\tunicode-λ-雪 control-\\e[31m\tunicode-λ-雪\t\trefs/heads/unicode-λ-雪' 'fbr pads CJK rows by terminal cells while sanitizing controls byte-for-byte' || return 1
@@ -1153,7 +1157,7 @@ test_fbr_worktree_navigation() {
     return 1
   }
 
-  local empty_repo="$tmp_dir/fbr-empty-repo" empty_err
+  local empty_repo="$tmp_dir/fbr-empty-repo" pty_result
   command mkdir -p -- "$empty_repo"
   command git -C "$empty_repo" init -q || {
     builtin cd -- "$original_dir"
@@ -1168,10 +1172,9 @@ test_fbr_worktree_navigation() {
     # fbr runs `command fzf`, which bypasses shell functions, so the stub
     # must be an executable on PATH to catch an unexpected launch.
     print -r -- '#!/bin/sh
-echo fzf-should-not-run >&2
-exit 99' > "$pty_bin/fzf"
+exit "${FBR_TEST_EXIT:-99}"' > "$pty_bin/fzf"
     command chmod +x -- "$pty_bin/fzf"
-    empty_err=$(python3 -c '
+    local pty_script='
 import errno, os, pty, select, subprocess, sys
 master, slave = pty.openpty()
 cmd = ["zsh", "-dfc",
@@ -1199,11 +1202,17 @@ os.close(master)
 rc = p.wait()
 text = out.decode("utf-8", "replace").strip()
 sys.stdout.write(f"rc={rc} out={text}")
-' "$pty_home" "$empty_repo" "$pty_bin")
-    assert_equals "$empty_err" 'rc=1 out=fbr: no branches found' 'fbr reports no branches found in a real PTY without launching fzf' || {
+'
+    pty_result=$(python3 -c "$pty_script" "$pty_home" "$empty_repo" "$pty_bin")
+    assert_equals "$pty_result" 'rc=1 out=fbr: no branches found' 'fbr reports no branches found in a real PTY without launching fzf' || {
       builtin cd -- "$original_dir"
       return 1
     }
+    local picker_rc expected_rc
+    for picker_rc expected_rc in 1 0 130 0 2 2; do
+      pty_result=$(FBR_TEST_EXIT=$picker_rc python3 -c "$pty_script" "$pty_home" "$fixture_repo" "$pty_bin")
+      assert_equals "$pty_result" "rc=$expected_rc out=" "fbr handles fzf exit $picker_rc without switching branches" || return 1
+    done
   fi
 
   builtin cd -- "$original_dir"
@@ -1290,7 +1299,7 @@ test_fbr_canonical_refs() (
   local fixture_repo="$tmp_dir/fbr-canonical" worktree_dir="$tmp_dir/fbr canonical worktree"
   local base_branch local_oid remote_oid rows row selected worktree_branch worktree_path
   local -A worktree_paths row_by_ref
-  local -a fields
+  local -a fields marked_refs
   command git init -q "$fixture_repo" || return 1
   builtin cd -- "$fixture_repo" || return 1
   command git -c user.name='Zsh Tests' -c user.email='zsh-tests@example.invalid' commit --allow-empty -qm initial || return 1
@@ -1320,7 +1329,9 @@ test_fbr_canonical_refs() (
   for row in ${(f)rows}; do
     fields=("${(@ps:\t:)row}")
     row_by_ref[$fields[5]]=$row
+    [[ ${fields[1]} == '* '* ]] && marked_refs+=("${fields[5]}")
   done
+  assert_equals "${(j: :)marked_refs}" "refs/heads/$base_branch" 'fbr marks only the current branch even when multiple refs share its commit' || return 1
   assert_equals "${row_by_ref[refs/remotes/origin/HEAD]-}" '' 'fbr omits only symbolic remote HEAD aliases' || return 1
   assert_contains "$rows" 'refs/heads/actual/HEAD' 'fbr retains a local branch ending in HEAD' || return 1
   assert_contains "$rows" 'refs/remotes/origin/actual/HEAD' 'fbr retains a nonsymbolic remote branch ending in HEAD' || return 1

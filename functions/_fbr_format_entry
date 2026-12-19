@@ -1,7 +1,7 @@
 emulate -L zsh
 
 # Usage: _fbr_format_entry <branch> <relative> <subject> <worktree> <badge-color>
-#   <badge-reset> <branch-width> <relative-width> <ref> [row-width] [search-gap]
+#   <badge-reset> <branch-width> <relative-width> <ref> [row-width] [search-gap] [current-ref]
 # REPLY is one tab-separated fbr row (ZSH-087):
 #   1  what the row shows: branch, date, and subject, padded and cut by terminal
 #      cells to fit ROW-WIDTH; with no row-width the subject is kept whole
@@ -19,13 +19,21 @@ local badge_color=$5 badge_reset=$6 row_width=${10-}
 integer branch_width=${7:-32} relative_width=${8:-14} used room
 local branch_field relative_field safe_branch safe_subject safe_worktree visible subject_field
 
-# A worktree badge stays whole; only the branch name is cut to fit beside it.
+# Keep markers out of the search text and canonical ref. The current-branch
+# star fits even the narrowest branch column, unlike the worktree badge.
+local badge=''
+if [[ $identity == "${12-}" ]]; then
+  badge='*'
+elif [[ -n $worktree_path ]]; then
+  badge='[WT]'
+fi
 _ui_safe_text_reply "$branch"
-if [[ -n $worktree_path ]] && (( branch_width > 8 )); then
-  _ui_pad_reply left "$(( branch_width - 5 ))" "$REPLY"
-  branch_field="[WT] $REPLY"
+safe_branch=$REPLY
+if [[ $badge == '*' || ( -n $badge && $branch_width -gt 8 ) ]]; then
+  _ui_pad_reply left "$(( branch_width - ${#badge} - 1 ))" "$safe_branch"
+  branch_field="$badge $REPLY"
 else
-  [[ -n $worktree_path ]] && REPLY="[WT] $REPLY"
+  [[ -n $badge ]] && REPLY="$badge $safe_branch"
   _ui_pad_reply left "$branch_width" "$REPLY"
   branch_field=$REPLY
 fi
@@ -34,8 +42,6 @@ _ui_pad_reply left "$relative_width" "$REPLY"
 relative_field=$REPLY
 _ui_safe_text_reply "$subject"
 safe_subject=$REPLY
-_ui_safe_text_reply "$branch"
-safe_branch=$REPLY
 _ui_safe_text_reply "$worktree_path"
 safe_worktree=$REPLY
 
@@ -61,8 +67,8 @@ else
     visible+=$subject_field
   fi
 fi
-if [[ -n $worktree_path && -n $badge_color ]]; then
-  visible="${badge_color}[WT]${badge_reset}${visible[5,-1]}"
+if [[ -n $badge && -n $badge_color && $visible == "$badge"* ]]; then
+  visible="${badge_color}${badge}${badge_reset}${visible#"$badge"}"
 fi
 
 REPLY="${visible}${11-}"$'\t'"$safe_branch $safe_subject"$'\t'"$safe_branch"$'\t'"$safe_worktree"$'\t'"$identity"

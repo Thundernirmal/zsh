@@ -73,7 +73,7 @@ if [[ ${_FZF_STATE:-blocked} == ready ]] && [[ -o interactive ]] && [[ -z ${ZSH_
     "Run fbr <query> to filter branches and press Ctrl-P to toggle the log preview"
     "Run ff --pick <pattern> to choose a match and open it in your editor"
     "Run ft --pick <pattern> to open a matching line at its line number"
-    "Use [WT] in fbr to spot branches checked out in another worktree"
+    "Use * in fbr to spot the current branch and [WT] for other worktrees"
   )
 
   if (( $+commands[zoxide] )); then

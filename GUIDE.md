@@ -629,7 +629,7 @@ fkill 9
 fkill --all 15
 ```
 
-- **`fbr [query]`** lists local and remote branches by recent commit with a log preview (Ctrl+P toggles it), optionally seeded with `<query>`. Returns 1 without opening fzf in repos with no branches yet. Local branches checked out in another Git worktree show a `[WT]` badge and `cd` into that worktree on selection (selecting a remote branch enters that worktree only if the local branch tracks it). Otherwise, selecting a local branch switches to it, and selecting a remote branch creates a tracking branch when no same-named local branch exists; if a same-named local branch tracks something else, `fbr` refuses and prints the three safe `git switch` alternatives. Symbolic remote `HEAD` aliases are omitted while real `*/HEAD` branches remain selectable.
+- **`fbr [query]`** lists local and remote branches by recent commit with a log preview (Ctrl+P toggles it), optionally seeded with `<query>`. Returns 1 without opening fzf in repos with no branches yet. The current branch has a `*` marker. Local branches checked out in another Git worktree show a `[WT]` badge and `cd` into that worktree on selection (selecting a remote branch enters that worktree only if the local branch tracks it). Otherwise, selecting a local branch switches to it, and selecting a remote branch creates a tracking branch when no same-named local branch exists; if a same-named local branch tracks something else, `fbr` refuses and prints the three safe `git switch` alternatives. Symbolic remote `HEAD` aliases are omitted while real `*/HEAD` branches remain selectable.
 
 ## Credential manager: cgm
 
