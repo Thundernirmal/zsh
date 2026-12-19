@@ -322,15 +322,17 @@ Global completion styles (`50-completion.zsh`) stay intentionally minimal for sp
 
 Heavy menu selection, grouped listings, and global colored completion lists are omitted to keep Tab fast.
 
-Command-specific completions (`66-compdefs.zsh`) cover all 24 public commands:
+Command-specific completions (`66-compdefs.zsh`) cover all 26 public commands:
 
 ```zsh
 upkg      npkg       cgm        ztheme     zhelp      zdoctor
 tips      extract    peek       mkcd       ff         ft
 headers   dusage     bigfiles   fkill      fbr        croot
 path      ports      myip       weather    gitcount   fanprofile
+zwork     zmachine
 ```
 
+- `zwork` completes workspace names from both files and offers commands after `run NAME`. `zmachine compare` completes filenames.
 - `npkg` and `cgm` completions register only when their commands are defined.
 - No-argument helpers (`croot`, `path`, `myip`, `weather`, `gitcount`, `fanprofile`) show a `no arguments` hint on Tab; type `-` first to complete `-h`/`--help`.
 - `upkg --only` and `--skip` offer only managers detected on this machine (marking active managers vs alternates `available via --only`).
@@ -499,6 +501,45 @@ Every fuzzy workflow requires stable `fzf` 0.68.0 or newer. On the first interac
 
 ## Function reference
 
+### Working across machines
+
+Use the same short project name on every machine. From a project checkout on each computer, run `zwork save app` once. Then try these from another directory.
+
+```zsh
+zwork list                 # names and absolute paths, separated by a tab
+zwork run app git status   # stay in the current directory
+zwork run app make test    # run the project's test target if it has one
+zwork go app               # enter the checkout
+zwork --pick               # filter by name or path, Enter to switch, Esc to cancel
+zwork path app             # print just the path, even if the directory is missing
+zwork check                # report missing directories and return 1 if any are missing
+```
+
+`zwork` defaults to `list`. The picker requires an interactive terminal and [supported fzf](#fzf-requirement-and-startup). The other actions work without fzf. `run` passes the command and arguments directly to a subshell after changing directory and returns the command's status. Quote arguments as usual. The parent shell expands globs and handles redirections before the command runs. Only run builds in checkouts you trust.
+
+For projects with a common layout, add lines to [workspaces.conf](./workspaces.conf) and commit them to your shared config. The included `shell` entry points to this repository.
+
+```text
+shell .config/zsh
+app projects/My App
+```
+
+Each line has a name, whitespace and a literal path. Names start with an ASCII letter or digit and may also contain dots, underscores and hyphens. Paths are absolute or relative to the home directory. Leave spaces unquoted. Shell variables, tildes and command substitutions stay literal. Blank lines and lines starting with `#` are ignored. A malformed record blocks loading and reports its location.
+
+`zwork save NAME` appends the current directory to the Git-ignored `~/.config/zsh/workspaces.local.conf`. This file loads last, so a local entry overrides a shared name. Within each file the last definition wins. Save refuses to overwrite a local name or append through a symlink. Edit the local file to move or remove a mapping. Changes take effect on the next call. These files map existing directories, so clone or transfer the projects separately.
+
+To compare setups, save a snapshot on one machine and transfer it to the other using your usual file transfer tool.
+
+```zsh
+zmachine snapshot > ~/laptop.txt
+# On the other machine
+zmachine compare ~/laptop.txt
+```
+
+`zmachine` or `zmachine show` summarizes the OS type, architecture, Zsh version, config Git revision, active UI and fzf themes, and available or missing tools. Alternatives such as `fd` and `fdfind` are listed separately. The revision tracks HEAD, excluding local edits. Use [zdoctor](#zdoctor) for integration checks.
+
+`zmachine snapshot` emits sorted `key=value` records without hostnames, workspace paths or secrets. It checks command availability locally without probing tool versions or contacting other machines. Review the software inventory before sharing it. `zmachine compare FILE` prints saved values with `-` and current values with `+`. It returns 0 for a match, 1 for differences and 2 for invalid input, including incompatible snapshot formats.
+
 ### General helpers
 
 | Command | Purpose |
@@ -523,7 +564,7 @@ Every fuzzy workflow requires stable `fzf` 0.68.0 or newer. On the first interac
 | `zdoctor [--network] [--secrets]` | Diagnose setup and integration status |
 
 **Shared CLI conventions:**
-- All helpers support `-h`/`--help` and return 1 on usage errors. Errors are prefixed with the lowercase command name (shared fzf guard errors use `zsh config:`).
+- All helpers support `-h`/`--help` and generally return 1 on usage errors. `zwork` and `zmachine` return 2 for usage errors. Errors are prefixed with the lowercase command name (shared fzf guard errors use `zsh config:`).
 - Unknown options to `extract`, `ff`, `ft`, `fkill`, `fbr`, `zhelp`, `zdoctor`, and `tips` print a short error with optional `Did you mean:` suggestions, a `Usage:` line, and a `--help` pointer. `ztheme`, `npkg`, and `cgm` with no arguments print usage on stdout and return 0.
 - Use `--` to end option parsing in `extract`, `ff`, and `ft`.
 - Network helpers (`headers`, `myip`, `weather`) use 5s connect / 15s total timeouts. Override with positive integer `ZSH_HTTP_CONNECT_TIMEOUT` and `ZSH_HTTP_MAX_TIME`.

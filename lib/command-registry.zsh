@@ -60,6 +60,7 @@ _zsh_help_register '....' Navigation 'Move up three directories' '....' '....' n
 _zsh_help_register '-' Navigation 'Return to the previous directory' '-' '-' none alias none
 _zsh_help_register z Navigation 'Jump with zoxide' 'z <query>' 'z projects' zoxide function zoxide
 _zsh_help_register zi Navigation 'Pick a zoxide directory' 'zi [query]' 'zi projects' 'zoxide and fzf 0.68.0+' function zoxide-fzf
+_zsh_help_register zwork Navigation 'Save, enter, or run commands in named workspaces' 'zwork [list|--pick|check|save NAME|go NAME|path NAME|run NAME COMMAND ...]' 'zwork run shell git status' none function none
 _zsh_help_register mkcd Navigation 'Create a directory and enter it' 'mkcd <directory>' 'mkcd new-project' none function none
 _zsh_help_register croot Navigation 'Enter the Git repository root' 'croot' 'croot' git function git
 
@@ -113,6 +114,7 @@ _zsh_help_register H Meta 'Pipe command output to head' '<command> H' 'git log -
 _zsh_help_register T Meta 'Pipe command output to tail' '<command> T' 'git log --oneline T' tail alias tail
 _zsh_help_register NE Meta 'Suppress stderr for one command' '<command> NE' 'optional-command NE' none alias none
 _zsh_help_register NUL Meta 'Suppress stdout and stderr for one command' '<command> NUL' 'noisy-command NUL' none alias none
+_zsh_help_register zmachine Meta 'Compare shell setup across machines' 'zmachine [show|snapshot|compare FILE]' 'zmachine show' none function none
 _zsh_help_register zdoctor Meta 'Diagnose setup and integration status' 'zdoctor [--network] [--secrets]' 'zdoctor' none function none
 _zsh_help_register tips Meta 'Print a random tip, list them all, or search them' 'tips [--all | <query>]' 'tips git' none function none
 _zsh_help_register ztheme Meta 'Inspect or switch shared terminal themes' 'ztheme <list|current|show|use|reset|export> [theme]' 'ztheme use nord' none function none
@@ -132,7 +134,7 @@ for _zsh_registry_id in "${_ZSH_HELP_ORDER[@]}"; do
   esac
   case $_zsh_registry_id in
     extract|mkcd|gpr|gun|fkill|npkg-remove) _ZSH_COMMAND_MUTATION[$_zsh_registry_id]=write ;;
-    cgm|upkg|npkg) _ZSH_COMMAND_MUTATION[$_zsh_registry_id]=mixed ;;
+    cgm|upkg|npkg|zwork) _ZSH_COMMAND_MUTATION[$_zsh_registry_id]=mixed ;;
     ..|...|....|-|z|zi|croot|fbr|cgm-env|ztheme) _ZSH_COMMAND_MUTATION[$_zsh_registry_id]=session ;;
   esac
 done

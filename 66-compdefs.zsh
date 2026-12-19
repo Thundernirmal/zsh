@@ -416,6 +416,36 @@ if (( $+functions[compdef] )); then
       '*:additional search term:'
   }
 
+  _zsh_zwork() {
+    local -A workspaces local_names
+    local -a actions=(
+      '--pick:Choose a workspace with fzf' 'list:List workspace paths' 'save:Save this directory locally'
+      'go:Enter a workspace' 'path:Print a workspace path'
+      'run:Run a command in a workspace' 'check:Find missing directories'
+      '--help:Show usage'
+    )
+    if (( CURRENT == 2 )); then
+      _describe 'workspace action' actions
+    elif (( CURRENT == 3 )) && [[ $words[2] == (go|path|run) ]]; then
+      _zsh_functions_load files && _zwork_load 2>/dev/null || return 1
+      compadd -- ${(ok)workspaces}
+    elif (( CURRENT == 4 )) && [[ $words[2] == run ]]; then
+      _command_names
+    fi
+  }
+
+  _zsh_zmachine() {
+    local -a actions=(
+      'show:Summarize this shell' 'snapshot:Print a portable snapshot'
+      'compare:Compare a snapshot with this shell' '--help:Show usage'
+    )
+    if (( CURRENT == 2 )); then
+      _describe 'machine action' actions
+    elif (( CURRENT == 3 )) && [[ $words[2] == compare ]]; then
+      _files
+    fi
+  }
+
   _zsh_zdoctor() {
     _arguments \
       '(-h --help)'{-h,--help}'[show zdoctor usage]' \
@@ -483,6 +513,8 @@ if (( $+functions[compdef] )); then
   compdef _zsh_headers headers
   compdef _zsh_ports ports
   compdef _zsh_zhelp zhelp
+  compdef _zsh_zwork zwork
+  compdef _zsh_zmachine zmachine
   compdef _zsh_zdoctor zdoctor
   compdef _zsh_ztheme ztheme
   compdef _zsh_tips tips
