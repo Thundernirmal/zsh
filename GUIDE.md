@@ -289,7 +289,7 @@ cd ~1
 popd
 ```
 
-Because `AUTO_PUSHD` is on, ordinary `cd` populates this stack automatically.
+With `AUTO_PUSHD`, ordinary `cd`, `mkcd`, `croot`, `zwork go`, `zwork --pick` and `fbr` worktree jumps keep a directory stack without duplicate paths. Use `dirs -v` to find the index, then `cd ~2` to revisit entry 2.
 
 ### History
 
@@ -332,7 +332,7 @@ path      ports      myip       weather    gitcount   fanprofile
 zwork     zmachine
 ```
 
-- `zwork` completes workspace names from both files and offers commands after `run NAME`. `zmachine compare` completes filenames.
+- `zwork` completes names with paths from both files after `go`, `path`, `run`, or `--pick` and offers commands after `run NAME`. `zmachine compare` completes filenames.
 - `npkg` and `cgm` completions register only when their commands are defined.
 - No-argument helpers (`croot`, `path`, `myip`, `weather`, `gitcount`, `fanprofile`) show a `no arguments` hint on Tab; type `-` first to complete `-h`/`--help`.
 - `upkg --only` and `--skip` offer only managers detected on this machine (marking active managers vs alternates `available via --only`).
@@ -351,13 +351,14 @@ zhelp package          # search catalogue fields
 zhelp upkg             # exact command record
 zhelp --all npkg       # include unavailable commands
 zhelp --plain file     # deterministic plain output
+zhelp -- --network     # find a flag in command usage
 zhelp --help
 ```
 
 - **Availability filtering:** By default, commands unavailable on this machine are hidden; plain listings note how many were hidden and point to `zhelp --all`. If a query matches only unavailable commands, `zhelp` names them, suggests `zhelp --all <query>`, and returns 1. Disabled global aliases report `opt-in; export ZSH_GLOBAL_ALIASES=1 before startup`.
 - **Search and ranking:** Queries match anywhere inside command names (`kill` finds `fkill`) and at word boundaries in categories, summaries, and usage strings (never examples). Exact name matches rank first, then prefix matches, name substrings, and remaining matches. Multi-word queries match as a phrase (`zhelp cgm env` finds `cgm-env`). When nothing matches, up to five `Close matches:` are suggested.
 - **Action entries:** `upkg-plan`, `npkg-remove`, `cgm-env`, `cgm-status`, and `cgm-check` expose common subcommand workflows and disappear when their parent command is unavailable (`cgm-check` additionally requires `gdbus` even when `cgm` is available).
-- **Interactive palette:** Shows aligned command, category, and summary columns. Pressing Enter places the editable example in the command buffer without executing it. A CLI query seeds the filter while keeping the full eligible catalogue browsable if you clear the search box. Ctrl+P toggles usage previews, Ctrl+/ toggles wrapping, and Escape leaves the buffer unchanged. Falls back to plain output when fzf or a terminal is unavailable.
+- **Interactive palette:** Shows aligned command, category, and summary columns. Pressing Enter places the editable example in the command buffer without executing it. A CLI query seeds the filter. When only the usage text matches, the row shows that syntax in place of the summary. Clear the search box to browse the full eligible catalogue. Ctrl+P toggles usage previews, Ctrl+/ toggles wrapping, and Escape leaves the buffer unchanged. Falls back to plain output when fzf or a terminal is unavailable.
 
 ### tips
 
@@ -465,11 +466,12 @@ When `zoxide` is installed, `30-zoxide.zsh` initializes `z` and `zi`:
 ```zsh
 z projects
 z myapp src
-z -l
+zoxide query -l        # list remembered directories
 zi projects
 ```
 
 - `z` jumps to ranked directories; `zi` opens zoxide's interactive picker behind the shared fzf version gate and shared directory theme (`_ZO_FZF_OPTS`).
+- With zoxide completion active, `z pro` followed by Tab completes local directory names. Type `z projects`, a space, then Tab for the interactive picker. It uses the same fzf version check and layout refresh as `zi`.
 - Managed `_ZO_FZF_OPTS` preserves zoxide's picker defaults (`--exact`, `--no-sort`, `--keep-right`, `--exit-0`, Tab/Shift-Tab navigation, and a width-fitted directory preview toggled with Ctrl+P) followed by inherited `FZF_DEFAULT_OPTS`, `ZSH_FZF_EXTRA_OPTS`, and inherited `_ZO_FZF_OPTS`.
 - Generated integration is syntax-checked (`zsh -fn`) and cached in `${XDG_CACHE_HOME:-$HOME/.cache}/zsh/zoxide/` (keyed by binary metadata, `_ZO_ECHO`, `_ZO_RESOLVE_SYMLINKS`, and Zsh version), with cache files older than 30 days pruned on publish. Startup is safe under `NO_UNSET` and rolls back hooks cleanly on failure.
 
@@ -497,7 +499,7 @@ Every fuzzy workflow requires stable `fzf` 0.68.0 or newer. On the first interac
 
 - **Previews:** Ctrl+T previews directories with `lsd`, `tree`, or `ls`, and files with `bat`/`batcat` or the first 200 lines via `sed`. Ctrl+R previews the full command. Every preview picker binds Ctrl+P to toggle previews and Ctrl+/ to toggle word wrapping (keeping `?` free for searching).
 - **`**<Tab>` completions:** `FZF_COMPLETION_OPTS`, `FZF_COMPLETION_PATH_OPTS`, and `FZF_COMPLETION_DIR_OPTS` apply matching labels and themes without changing completion semantics.
-- **Shared picker behavior:** `fkill`, `fbr`, `zi`, `zhelp`, `ff --pick`, `ft --pick`, and interactive `npkg` pickers share the same frame, 100-column preview split, and terminal-fitted footers (narrow windows drop secondary hints before `Esc close`; reopen after a resize to refit). Escape and Ctrl+C are always non-destructive.
+- **Shared picker behavior:** `fkill`, `fbr`, `zi`, `zhelp`, `ff --pick`, `ft --pick`, and interactive `npkg` pickers share the same frame, 100-column preview split, and terminal-fitted footers (narrow windows drop secondary hints before `Esc close`; reopen after a resize to refit). Escape and Ctrl+C are always non-destructive. The shell's own command pickers ignore inherited `--print-query`, `--expect`, `--read0` and `--print0` to keep selections separate from other output. An empty selection or cancellation returns success. Other fzf failures propagate to the caller.
 
 ## Function reference
 
@@ -506,16 +508,18 @@ Every fuzzy workflow requires stable `fzf` 0.68.0 or newer. On the first interac
 Use the same short project name on every machine. From a project checkout on each computer, run `zwork save app` once. Then try these from another directory.
 
 ```zsh
-zwork list                 # names and absolute paths, separated by a tab
+zwork list                 # inspect paths and spot missing directories
 zwork run app git status   # stay in the current directory
 zwork run app make test    # run the project's test target if it has one
 zwork go app               # enter the checkout
-zwork --pick               # filter by name or path, Enter to switch, Esc to cancel
+zwork --pick app           # start with a name or path fragment
 zwork path app             # print just the path, even if the directory is missing
 zwork check                # report missing directories and return 1 if any are missing
 ```
 
-`zwork` defaults to `list`. The picker requires an interactive terminal and [supported fzf](#fzf-requirement-and-startup). The other actions work without fzf. `run` passes the command and arguments directly to a subshell after changing directory and returns the command's status. Quote arguments as usual. The parent shell expands globs and handles redirections before the command runs. Only run builds in checkouts you trust.
+`zwork` defaults to `list`. Rich terminals show aligned names, mark missing paths with `[missing]`, and show an availability count for `check`. Piped or plain listings keep the full name and absolute path separated by a tab. Try `zwork path NAME` for a long path. A mistyped action or name can suggest a close match.
+
+Use `zwork --pick` to browse all workspaces. Optional words seed the search. Clear the query with Ctrl+U, press Enter to switch or Esc to stay put. The picker requires an interactive terminal and [supported fzf](#fzf-requirement-and-startup). The other actions work without fzf. `run` passes the command and arguments directly to a subshell after changing directory and returns the command's status. Quote arguments as usual. The parent shell expands globs and handles redirections before the command runs. Only run builds in checkouts you trust.
 
 For projects with a common layout, add lines to [workspaces.conf](./workspaces.conf) and commit them to your shared config. The included `shell` entry points to this repository.
 
@@ -582,13 +586,14 @@ Supports `.tar.gz`, `.tar.bz2`, `.tar.xz`, `.tar.zst`, `.tar.lzma`, `.tar.lz`, `
 #### ff and ft
 
 - **`ff`** prefers `fd`, then `fdfind`, then `find`. It matches case-insensitive substrings, includes hidden entries, follows symlinks, and skips `.git` directories by default (unless `.git` itself is the search path). Flags: `--hidden`/`--no-hidden`, `--follow`/`--no-follow`, `--no-ignore` (includes `.git` and ignored files on `fd`; `find` warns that it has no ignore-file filtering), and `--pick`. Output matches the path style you typed (relative vs absolute), streams without buffering, and returns 1 when nothing matches.
-- **`ft`** prefers `rg`, falling back to recursive `grep -E` (skipping binaries). `rg` excludes hidden/ignored files and does not follow symlinks by default; `grep` already searches hidden/ignored files and notes redundant flags. Flags: `--hidden`, `--no-ignore`, `--follow`, `-F`/`--fixed-strings`, `-i`/`--ignore-case`, and `--pick`. Both backends preserve native errors and exit statuses.
-- **`--pick`** runs the search to completion, then opens an fzf chooser with preview (if nothing matches, it prints `<cmd>: no matches for '<pattern>'` and returns 1 without opening fzf). Selecting a row opens it in `${VISUAL:-$EDITOR}` (printing `path` or `path:line` if neither is set). `ft --pick` jumps to the matching line for common editors (`vi`/`vim`/`nvim`/`nano`/`emacs`/`micro` with `+<line>`; `code`/`cursor`/`codium` with `--goto file:line`; `hx`/`zed`/`subl` with `file:line`, falling back to file-only if the filename contains `:`). Escape returns 0 and opens nothing. Filenames containing tabs or newlines are not supported by `--pick`.
+- **`ft`** prefers `rg`, falling back to recursive `grep -E` (skipping binaries). `rg` excludes hidden/ignored files and does not follow symlinks by default; `grep` already searches hidden/ignored files and notes redundant flags. Flags: `--hidden`, `--no-ignore`, `--follow`, `-F`/`--fixed-strings`, `-i`/`--ignore-case`, `-w`/`--word-regexp` (whole words), and `--pick`. Tab completes a file or directory as the search root. Both backends preserve native errors and exit statuses.
+- **`--pick`** runs the search to completion, then opens an fzf chooser with preview (if nothing matches, it prints `<cmd>: no matches for '<pattern>'` and returns 1 without opening fzf). Selecting a row opens it in `${VISUAL:-$EDITOR}` (printing `path` or `path:line` if neither is set). `ft --pick` jumps to the matching line for common editors (`vi`/`vim`/`nvim`/`nano`/`emacs`/`micro` with `+<line>`; `code`/`cursor`/`codium` with `--goto file:line`; `hx`/`zed`/`subl` with `file:line`, falling back to file-only if the filename contains `:`). Escape returns 0 and opens nothing. A failed search never opens partial results. Both pickers reject newlines in filenames. `ft --pick` also rejects tabs in filenames and keeps all columns of tabbed file contents searchable.
 
 ```zsh
 ff --no-ignore config .
 ff --pick config .
 ft --hidden --no-ignore -F 'a.b' src
+ft -w -i port README.md   # match Port, skip ports and report
 ft --pick TODO src
 extract --keep -- file.gz
 ```
@@ -628,7 +633,7 @@ fkill 9
 fkill --all 15
 ```
 
-- **`fbr [query]`** lists local and remote branches by recent commit with a log preview (Ctrl+P toggles it), optionally seeded with `<query>`. Returns 1 without opening fzf in repos with no branches yet. Local branches checked out in another Git worktree show a `[WT]` badge and `cd` into that worktree on selection (selecting a remote branch enters that worktree only if the local branch tracks it). Otherwise, selecting a local branch switches to it, and selecting a remote branch creates a tracking branch when no same-named local branch exists; if a same-named local branch tracks something else, `fbr` refuses and prints the three safe `git switch` alternatives. Symbolic remote `HEAD` aliases are omitted while real `*/HEAD` branches remain selectable.
+- **`fbr [query]`** lists local and remote branches by recent commit with a log preview (Ctrl+P toggles it), optionally seeded with `<query>`. Returns 1 without opening fzf in repos with no branches yet. The current branch has a `*` marker. Local branches checked out in another Git worktree show a `[WT]` badge and `cd` into that worktree on selection (selecting a remote branch enters that worktree only if the local branch tracks it). Otherwise, selecting a local branch switches to it, and selecting a remote branch creates a tracking branch when no same-named local branch exists; if a same-named local branch tracks something else, `fbr` refuses and prints the three safe `git switch` alternatives. Symbolic remote `HEAD` aliases are omitted while real `*/HEAD` branches remain selectable.
 
 ## Credential manager: cgm
 

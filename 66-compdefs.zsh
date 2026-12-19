@@ -352,14 +352,16 @@ if (( $+functions[compdef] )); then
   }
 
   _zsh_find_helper() {
+    local search_root=_directories
     local -a search_flags
     search_flags=( '--pick[choose a result in fzf and open it in the editor]' '--hidden[include hidden entries]' '--no-ignore[include ignored entries]' '--follow[follow symlinks]' )
     if [[ ${words[1]} == ff ]]; then
       search_flags+=( '--no-hidden[exclude hidden entries]' '--no-follow[do not follow symlinks]' )
     else
-      search_flags+=( '--fixed-strings[match literal text]' '-F[match literal text]' '--ignore-case[ignore letter case]' '-i[ignore letter case]' )
+      search_root=_files
+      search_flags+=( '--word-regexp[match whole words]' '-w[match whole words]' '--fixed-strings[match literal text]' '-F[match literal text]' '--ignore-case[ignore letter case]' '-i[ignore letter case]' )
     fi
-    _arguments '(-h --help)'{-h,--help}'[show usage]' "${search_flags[@]}" '1:search pattern:'  '2:search root:_directories' '*: :_message "no additional arguments"'
+    _arguments '(-h --help)'{-h,--help}'[show usage]' "${search_flags[@]}" '1:search pattern:' "2:search root:$search_root" '*: :_message "no additional arguments"'
   }
 
   _zsh_dusage() {
@@ -426,9 +428,14 @@ if (( $+functions[compdef] )); then
     )
     if (( CURRENT == 2 )); then
       _describe 'workspace action' actions
-    elif (( CURRENT == 3 )) && [[ $words[2] == (go|path|run) ]]; then
+    elif (( CURRENT == 3 )) && [[ $words[2] == (go|path|run|--pick) ]]; then
       _zsh_functions_load files && _zwork_load 2>/dev/null || return 1
-      compadd -- ${(ok)workspaces}
+      local name
+      local -a targets
+      for name in ${(ok)workspaces}; do
+        targets+=( "$name:${workspaces[$name]}" )
+      done
+      _describe -t workspaces 'workspace' targets
     elif (( CURRENT == 4 )) && [[ $words[2] == run ]]; then
       _command_names
     fi

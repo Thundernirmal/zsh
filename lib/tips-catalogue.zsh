@@ -22,7 +22,7 @@ _zsh_tip_pool=(
   "Run extract --destination DIR archive.tar.gz to unpack somewhere else"
   "Use ff --no-ignore to search .git and ignored files too"
   "Use ft --hidden --no-ignore to search hidden and ignored files"
-  "Use ft -i to ignore case or ft -F to search literal text"
+  "Use ft -w for whole words, -i to ignore case, or -F for literal text"
   "Use --help with any helper to see its usage"
   "Run mkcd <dir> to create and enter a directory"
   "Run croot to jump to the current Git repository root"
@@ -67,13 +67,14 @@ if [[ ${_FZF_STATE:-blocked} == ready ]] && [[ -o interactive ]] && [[ -z ${ZSH_
     "Press Ctrl+T to insert a selected file path"
     "Press Alt+C to select and enter a directory"
       "Press Ctrl+P in a picker to hide its preview; Ctrl+/ toggles wrapping"
+    "Run zwork --pick app to filter workspaces, then Ctrl+U to see them all"
     "Run fkill TERM to stop selected processes; use fkill 9 only to force"
     "Run fkill --all to include processes from all users"
     "Run fbr to pick a branch and check it out or enter its worktree"
     "Run fbr <query> to filter branches and press Ctrl-P to toggle the log preview"
     "Run ff --pick <pattern> to choose a match and open it in your editor"
     "Run ft --pick <pattern> to open a matching line at its line number"
-    "Use [WT] in fbr to spot branches checked out in another worktree"
+    "Use * in fbr to spot the current branch and [WT] for other worktrees"
   )
 
   if (( $+commands[zoxide] )); then

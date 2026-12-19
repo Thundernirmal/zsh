@@ -3,6 +3,7 @@
 # Jump to the root of the current git repository
 croot() {
   emulate -L zsh
+  setopt auto_pushd pushd_ignore_dups pushd_silent
 
   case ${1:-} in
     -h|--help)
@@ -83,6 +84,7 @@ _fbr_worktree_entries() {
 # Enter a branch's worktree, or check out the branch when it has none.
 _fbr_activate() {
   emulate -L zsh
+  setopt auto_pushd pushd_ignore_dups pushd_silent
 
   local branch=$1 worktree_path=${2-} local_branch upstream
 
@@ -132,11 +134,14 @@ _fbr_ref_rows() {
   shift 2
   local -A worktree_paths=( "$@" )
   local ref_line ref details symbolic relative subject display_branch worktree_path label
+  local current_ref=''
   local -a refs relatives subjects branches
   integer index row_width available branch_width relative_width=0 branch_max=0
   # Collect first: column widths depend on the longest branch and date shown.
   while IFS= read -r ref_line; do
-    ref=${ref_line%%$'\t'*}
+    # %(HEAD) is one character, '*' for the current branch and a space otherwise.
+    ref=${ref_line[2,-1]%%$'\t'*}
+    [[ ${ref_line[1]} == '*' ]] && current_ref=$ref
     details=${ref_line#*$'\t'}
     symbolic=${details%%$'\t'*}
     # Exclude remote symbolic aliases, without hiding branches named */HEAD.
@@ -151,7 +156,11 @@ _fbr_ref_rows() {
     esac
     refs+=("$ref") relatives+=("$relative") subjects+=("$subject") branches+=("$display_branch")
     label=$display_branch
-    [[ -n ${worktree_paths[$ref]-} ]] && label="[WT] $label"
+    if [[ $ref == "$current_ref" ]]; then
+      label="* $label"
+    elif [[ -n ${worktree_paths[$ref]-} ]]; then
+      label="[WT] $label"
+    fi
     _ui_safe_text_reply "$label"
     _ui_display_width "$REPLY"
     (( REPLY > branch_max )) && branch_max=$REPLY
@@ -160,7 +169,7 @@ _fbr_ref_rows() {
     (( REPLY > relative_width )) && relative_width=$REPLY
   done < <(
     command git for-each-ref --sort=-committerdate \
-      --format=$'%(refname)\t%(symref)\t%(committerdate:relative)\t%(subject)' \
+      --format=$'%(HEAD)%(refname)\t%(symref)\t%(committerdate:relative)\t%(subject)' \
       refs/heads refs/remotes
   )
   (( ${#refs} )) || return 0
@@ -189,7 +198,7 @@ _fbr_ref_rows() {
   for (( index = 1; index <= ${#refs}; index++ )); do
     ref=${refs[index]}
     _fbr_format_entry "${branches[index]}" "${relatives[index]}" "${subjects[index]}" "${worktree_paths[$ref]-}" \
-      "$badge_color" "$badge_reset" "$branch_width" "$relative_width" "$ref" "$row_width" "$search_gap" || return $?
+      "$badge_color" "$badge_reset" "$branch_width" "$relative_width" "$ref" "$row_width" "$search_gap" "$current_ref" || return $?
     print -r -- "$REPLY"
   done
 }
@@ -205,6 +214,7 @@ fbr() {
     -h|--help)
       print 'Usage: fbr [query]'
       print 'Pick a local or remote branch and enter its worktree or check it out.'
+      print '* marks the current branch. [WT] marks another worktree.'
       print 'Any words after fbr start the picker with that query.'
       return 0
       ;;
@@ -278,7 +288,13 @@ fbr() {
     return 1
   fi
 
-  selection=$(command fzf "${fzf_args[@]}" <<< "$rows") || return 0
+  selection=$(command fzf "${fzf_args[@]}" <<< "$rows") || {
+    local rc=$?
+    case $rc in
+      1|130) return 0 ;;
+      *) return $rc ;;
+    esac
+  }
 
   branch=$selection
 

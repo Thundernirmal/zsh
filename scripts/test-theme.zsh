@@ -270,7 +270,8 @@ print -r -- "$REPLY|${reply[2]}"')
       args+=( "${reply[@]}" '--preview=printf %s {}' )
       _fzf_picker_multi_args add
       args+=( "${reply[@]}" )
-      print -r -- alpha | command fzf --filter alpha "${args[@]}" >/dev/null
+      result=$(print -r -- alpha | FZF_DEFAULT_OPTS='--print-query --expect=ctrl-x --read0 --print0' command fzf --filter alpha "${args[@]}")
+      [[ $result == alpha ]] || exit 1
       projected=$(print -r -- $'visible\tmetadata\tdetail\traw-value' |
         command fzf --filter visible --delimiter=$'\t' --accept-nth=4)
       [[ $projected == raw-value ]]
