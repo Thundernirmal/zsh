@@ -31,8 +31,8 @@ _zsh_functions_dispatch() {
 
   local domain
   case $command_name in
-    extract|mkcd|ff|ft|peek|dusage|bigfiles) domain=files ;;
-    fkill|headers|fanprofile|ports|weather|myip|path|zdoctor) domain=system ;;
+    zwork|extract|mkcd|ff|ft|peek|dusage|bigfiles) domain=files ;;
+    zmachine|fkill|headers|fanprofile|ports|weather|myip|path|zdoctor) domain=system ;;
     croot|gitcount|fbr) domain=git ;;
     upkg) domain=upkg ;;
     npkg|_npkg_cache_dir|_npkg_cache_dir_reply) domain=nix ;;
@@ -46,6 +46,8 @@ _zsh_functions_dispatch() {
 }
 
 if (( ! _ZSH_FUNCTIONS_CATALOGUE_LOADED )); then
+  zwork() { _zsh_functions_dispatch zwork "$@"; }
+  zmachine() { _zsh_functions_dispatch zmachine "$@"; }
   extract() { _zsh_functions_dispatch extract "$@"; }
   mkcd() { _zsh_functions_dispatch mkcd "$@"; }
   ff() { _zsh_functions_dispatch ff "$@"; }

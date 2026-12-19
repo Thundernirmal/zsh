@@ -1318,3 +1318,115 @@ bigfiles() {
   (( incomplete_status == 0 )) || return $incomplete_status
 }
 
+# Read data only: configuration never runs as shell code. The caller owns workspaces.
+_zwork_load() {
+  emulate -L zsh
+  setopt extendedglob
+  local file line name destination rest
+  local -i line_number
+  local -A loaded
+  for file in "$HOME/.config/zsh/workspaces.conf" "$HOME/.config/zsh/workspaces.local.conf"; do
+    [[ -e $file || -L $file ]] || continue
+    if [[ ! -f $file || ! -r $file ]]; then
+      print -u2 -r -- "zwork: cannot read configuration: $file"
+      return 1
+    fi
+    line_number=0
+    while IFS= read -r line || [[ -n $line ]]; do
+      (( ++line_number ))
+      rest=${line##[[:space:]]#}
+      [[ -z $rest || $rest == \#* ]] && continue
+      name=${rest%%[[:space:]]*}
+      destination=${rest#"$name"}
+      destination=${destination##[[:space:]]#}
+      if [[ $name != [a-zA-Z0-9][a-zA-Z0-9._-]# || -z $destination || $destination == *[[:cntrl:]]* ]]; then
+        print -u2 -r -- "zwork: invalid workspace at $file:$line_number"
+        return 1
+      fi
+      [[ $destination == /* ]] || destination="$HOME/$destination"
+      loaded[$name]=$destination
+      if [[ $file == *.local.conf ]]; then local_names[$name]=1; fi
+    done < "$file" || return 1
+  done
+  workspaces=( "${(@kv)loaded}" )
+}
+
+zwork() {
+  emulate -L zsh
+  setopt extendedglob
+  local action=${1:-list} name destination
+  local -A workspaces local_names
+  case $action in
+    -h|--help)
+      (( $# == 1 )) || return 2
+      print -r -- 'Usage: zwork [list] | --pick | go NAME | path NAME | run NAME COMMAND [ARG...] | save NAME | check | --help'
+      print -r -- 'Save this directory locally with zwork save NAME. Use go to enter it or run to stay here.'
+      print -r -- 'Shared names live in ~/.config/zsh/workspaces.conf. Edit workspaces.local.conf for overrides.'
+      return 0 ;;
+    list|check|--pick) (( $# <= 1 )) || { print -u2 -- 'zwork: unexpected arguments'; return 2; } ;;
+    go|path|save) (( $# == 2 )) || { print -u2 -- "zwork: $action requires NAME"; return 2; } ;;
+    run) (( $# >= 3 )) || { print -u2 -- 'zwork: run requires NAME COMMAND [ARG...]'; return 2; } ;;
+    *) print -u2 -r -- "zwork: unknown action: $action"; return 2 ;;
+  esac
+  _zwork_load || return
+  case $action in
+    save)
+      name=$2
+      local file="$HOME/.config/zsh/workspaces.local.conf"
+      if [[ $name != [a-zA-Z0-9][a-zA-Z0-9._-]# || $PWD != /* || $PWD == *[[:cntrl:]]* ]]; then
+        print -u2 -- 'zwork: invalid workspace name or current directory'
+        return 1
+      fi
+      if [[ -L $file ]]; then
+        print -u2 -- 'zwork: refusing symlink configuration'
+        return 1
+      fi
+      if (( ${+local_names[$name]} )); then
+        print -u2 -r -- "zwork: $name already has a local override; edit $file"
+        return 1
+      fi
+      # Separate the new record even when the existing file lacks a final newline.
+      ( umask 077; print -r -- $'\n'"$name $PWD" >> "$file" ) || return 1
+      print -r -- "Saved $name. Enter with zwork go $name." ;;
+    list|--pick)
+      local -a rows reply
+      local selected
+      for name in ${(ok)workspaces}; do
+        rows+=( "$name"$'\t'"${workspaces[$name]}" )
+      done
+      if [[ $action == list ]]; then
+        (( $#rows )) && print -rl -- "${rows[@]}"
+        return 0
+      fi
+      (( $#rows )) || { print -u2 -- 'zwork: use zwork save NAME to add a workspace'; return 1; }
+      _search_pick_require zwork || return 1
+      _fzf_picker_context_args Workspaces 'Filter names or paths' 'Enter cd  Esc close' || return 1
+      selected=$(command fzf "${reply[@]}" --no-multi --scheme=path <<< "${(F)rows}") || {
+        case $? in 1|130) return 0 ;; *) return 1 ;; esac
+      }
+      name=${selected%%$'\t'*}
+      [[ -n $name && -n ${workspaces[$name]-} ]] || return 1
+      builtin cd -- "${workspaces[$name]}" ;;
+    check)
+      local -i failed=0
+      for name in ${(ok)workspaces}; do
+        if [[ ! -d ${workspaces[$name]} ]]; then
+          print -u2 -r -- "zwork: $name: directory missing: ${workspaces[$name]}"
+          failed=1
+        fi
+      done
+      return $failed ;;
+    *)
+      name=$2
+      if (( ! ${+workspaces[$name]} )); then
+        print -u2 -r -- "zwork: unknown workspace: $name"
+        return 1
+      fi
+      destination=${workspaces[$name]}
+      case $action in
+        path) print -r -- "$destination" ;;
+        go) builtin cd -- "$destination" ;;
+        run) ( builtin cd -- "$destination" || exit; shift 2; "$@" ) ;;
+      esac ;;
+  esac
+}

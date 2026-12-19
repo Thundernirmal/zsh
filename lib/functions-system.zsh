@@ -1056,3 +1056,94 @@ zdoctor() {
     (( $+functions[_zdoctor_report] )) && unfunction _zdoctor_report
   }
 }
+
+# A deliberately small, non-identifying machine comparison format.
+_zmachine_snapshot() {
+  emulate -L zsh
+  setopt extendedglob
+  local LC_ALL=C key value tool revision=unknown
+  local -A fields
+  if command -v git >/dev/null 2>&1; then
+    revision=$(command git -C "${_ZSH_FUNCTIONS_MODULE_DIR:-${HOME:-}/.config/zsh}" rev-parse --verify HEAD 2>/dev/null) || revision=unknown
+    [[ $revision == [0-9a-f]## && ( ${#revision} == 40 || ${#revision} == 64 ) ]] || revision=unknown
+  fi
+  fields=(format 1 config.revision "$revision" zsh.version "$ZSH_VERSION"
+    os "${OSTYPE:-unknown}" arch "${MACHTYPE:-unknown}"
+    theme.ui "${_ZSH_UI_ACTIVE_THEME:-terminal}" theme.fzf "${_ZSH_FZF_ACTIVE_THEME:-terminal}")
+  for tool in zsh git curl ss lsd zoxide fzf bat batcat tree fd fdfind rg jq secret-tool gdbus setsid nix nix-collect-garbage checkupdates fakeroot; do
+    value=missing
+    command -v "$tool" >/dev/null 2>&1 && value=available
+    fields[tool.$tool]=$value
+  done
+  for key in ${(ok)fields}; do
+    value=$fields[$key]
+    # Never emit paths, control characters or arbitrary theme setting contents.
+    [[ -n $value && $value != *[^a-zA-Z0-9._+-]* ]] || value=unknown
+    print -r -- "$key=$value"
+  done
+}
+
+_zmachine_usage() {
+  print -r -- 'Usage: zmachine [show] | snapshot | compare FILE | --help'
+  print -r -- 'Show local machine facts, save a plain snapshot, or compare one with this shell.'
+  print -r -- 'Compare: - saved, + current; exit 0 same, 1 different, 2 invalid input.'
+}
+
+zmachine() {
+  emulate -L zsh
+  setopt extendedglob
+  local action=${1:-show} line key value current
+  local -A saved now
+  local -i changed=0 count=0
+  case $action in
+    -h|--help) (( $# == 1 )) || { _zmachine_usage >&2; return 2; }; _zmachine_usage; return 0 ;;
+    show|snapshot) (( $# <= 1 )) || { _zmachine_usage >&2; return 2; } ;;
+    compare) (( $# == 2 )) && [[ -f $2 && -r $2 ]] || { print -u2 -r -- 'zmachine: compare requires a readable regular snapshot file'; return 2; } ;;
+    *) _zmachine_usage >&2; return 2 ;;
+  esac
+  current=$(_zmachine_snapshot) || return 2
+  for line in "${(@f)current}"; do
+    now[${line%%=*}]=${line#*=}
+  done
+  if [[ $action == snapshot ]]; then
+    print -r -- "$current"
+  elif [[ $action == show ]]; then
+    print -r -- 'Machine summary'
+    print -r -- "OS / architecture: $now[os] / $now[arch]"
+    print -r -- "Zsh: $now[zsh.version]"
+    print -r -- "Config revision: $now[config.revision]"
+    print -r -- "Themes: UI $now[theme.ui], fzf $now[theme.fzf]"
+    local -a available missing
+    for key in ${(ok)now}; do
+      [[ $key == tool.* ]] || continue
+      if [[ $now[$key] == available ]]; then
+        available+=( "${key#tool.}" )
+      else
+        missing+=( "${key#tool.}" )
+      fi
+    done
+    print -r -- "Available: ${available[*]:-none}"
+    print -r -- "Missing (including alternatives): ${missing[*]:-none}"
+    return 0
+  else
+    while IFS= read -r line || [[ -n $line ]]; do
+      (( ++count > 100 )) && { print -u2 -r -- 'zmachine: invalid snapshot'; return 2; }
+      key=${line%%=*}; value=${line#*=}
+      if [[ $line != *=* || -z $value || $value == *[^a-zA-Z0-9._+-]* || -z ${now[$key]-} || -n ${saved[$key]-} ]]; then
+        print -u2 -r -- 'zmachine: invalid snapshot'; return 2
+      fi
+      saved[$key]=$value
+    done < "$2"
+    if (( ${#saved} != ${#now} )) || [[ ${saved[format]-} != 1 ]]; then
+      print -u2 -r -- 'zmachine: invalid snapshot schema'; return 2
+    fi
+    for key in ${(ok)now}; do
+      if [[ $saved[$key] != $now[$key] ]]; then
+        print -rl -- "- $key=$saved[$key]" "+ $key=$now[$key]"
+        changed=1
+      fi
+    done
+    (( changed )) || print -r -- 'zmachine: snapshots match'
+    return $changed
+  fi
+}

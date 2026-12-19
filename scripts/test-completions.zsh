@@ -94,6 +94,8 @@ test_registration() {
     fkill _zsh_fkill
     headers _zsh_headers
     zhelp _zsh_zhelp
+    zwork _zsh_zwork
+    zmachine _zsh_zmachine
     zdoctor _zsh_zdoctor
     ztheme _zsh_ztheme
     cgm _zsh_cgm

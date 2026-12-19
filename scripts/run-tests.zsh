@@ -46,6 +46,7 @@ fi
 zsh ./scripts/test-theme.zsh
 zsh ./scripts/test-theme-rgb.zsh
 zsh ./scripts/test-functions.zsh
+zsh ./scripts/test-workspaces.zsh
 zsh ./scripts/test-command-ux.zsh
 zsh ./scripts/test-domains.zsh
 zsh ./scripts/test-cgm.zsh
