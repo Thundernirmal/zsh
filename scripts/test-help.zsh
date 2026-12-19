@@ -346,6 +346,12 @@ command cat > "$ZSH_HELP_ROWS_LOG"
 exit 1' >"$fakebin/fzf"
   functions[_fzf_require_ready]='return 0'
   ZSH_HELP_ROWS_LOG=$row_log PATH="$fakebin:$PATH" _zsh_help_palette '' 1 >/dev/null 2>&1
+  (
+    local -i _help_fzf_status=1
+    fbr() { :; }
+    ZSH_HELP_ROWS_LOG="$row_log.ready" PATH="$fakebin:$PATH" _zsh_help_palette git 0 >/dev/null 2>&1
+    assert_contains "$(<"$row_log.ready")" $'\tfbr\t' 'successful validation refreshes finder availability before rendering'
+  ) || return 1
   ZSH_HELP_ROWS_LOG="$row_log.seed" PATH="$fakebin:$PATH" _zsh_help_palette --NETWORK 1 >/dev/null 2>&1
   assert_contains "$(cut -f1 "$row_log.seed")" 'zdoctor [--network]' 'a usage-only seed is visible to the picker' || return 1
   PATH=$old_path

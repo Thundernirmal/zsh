@@ -248,6 +248,9 @@ _zsh_help_palette() {
     return 1
   fi
   _fzf_require_ready || return 1
+  # Validation can make a newly installed fzf available after the initial
+  # text search. Use that result when rebuilding the browsable catalogue.
+  local -i _help_fzf_status=0
 
   # Seed the picker's query but keep the whole eligible catalogue browsable:
   # clearing the query must broaden results instead of trapping the user in
