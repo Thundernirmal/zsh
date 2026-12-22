@@ -753,10 +753,12 @@ zmachine compare ~/laptop.txt
 
 `extract` supports these file types:
 
-- `.tar.gz`, `.tar.bz2`, `.tar.xz`, `.tar.zst`, `.tar.lzma`, `.tar.lz` and `.tar`
-- `.tbz`, `.tbz2`, `.tgz`, `.txz` and `.tzst`
-- `.zip`, `.rar` and `.7z`
-- `.gz`, `.bz2`, `.xz`, `.lzma`, `.zst` and `.Z`
+```text
+.tar.gz  .tar.bz2  .tar.xz  .tar.zst  .tar.lzma  .tar.lz  .tar
+.tbz  .tbz2  .tgz  .txz  .tzst
+.zip  .rar  .7z
+.gz  .bz2  .xz  .lzma  .zst  .Z
+```
 
 The letter case of the suffix is not important. The exception is `.Z`, which must be uppercase.
 
@@ -772,36 +774,40 @@ The letter case of the suffix is not important. The exception is `.Z`, which mus
 
 **`ff`** uses `fd`, then `fdfind`, then `find`. It looks for the pattern in all parts of a name and ignores letter case. By default, it includes hidden entries and follows symlinks. It does not search `.git` directories, unless the search path is `.git`.
 
-| Option of `ff` | Effect |
-|---|---|
-| `--hidden` / `--no-hidden` | Include or do not include hidden entries |
-| `--follow` / `--no-follow` | Follow or do not follow symlinks |
-| `--no-ignore` | Include `.git` directories. With `fd`, also include ignored files. `find` prints a message, because it does not read ignore files. |
-| `--pick` | Select a match in a picker |
+```text
+--hidden, --no-hidden   Include or do not include hidden entries
+--follow, --no-follow   Follow or do not follow symlinks
+--no-ignore             Include .git directories. With fd, also include ignored files
+--pick                  Select a match in a picker
+```
 
-The output has the same path type that you typed, relative or absolute. `ff` prints each result immediately. If there is no match, it returns 1.
+If `ff` uses `find`, `--no-ignore` prints a message, because `find` does not read ignore files. The output has the same path type that you typed, relative or absolute. `ff` prints each result immediately. If there is no match, it returns 1.
 
 **`ft`** uses `rg`. If `rg` is not installed, it uses recursive `grep -E`, which does not search binary files. By default, `rg` does not search hidden or ignored files and does not follow symlinks. `grep` always searches hidden and ignored files, and prints a message if an option has no effect.
 
-| Option of `ft` | Effect |
-|---|---|
-| `--hidden` | Include hidden files |
-| `--no-ignore` | Include ignored files |
-| `--follow` | Follow symlinks |
-| `-F`, `--fixed-strings` | Use the pattern as literal text |
-| `-i`, `--ignore-case` | Ignore letter case |
-| `-w`, `--word-regexp` | Find whole words only |
-| `--pick` | Select a match in a picker |
+```text
+--hidden             Include hidden files
+--no-ignore          Include ignored files
+--follow             Follow symlinks
+-F, --fixed-strings  Use the pattern as literal text
+-i, --ignore-case    Ignore letter case
+-w, --word-regexp    Find whole words only
+--pick               Select a match in a picker
+```
 
 Tab completes a file or a directory as the search path. Without `--pick`, the errors and the exit status come directly from `rg` or `grep`.
 
 **`--pick`** completes the search first. Then it opens a picker with a preview. If there is no match, it prints `<cmd>: no matches for '<pattern>'` and returns 1. In that case, it does not open fzf.
 
 - The selected file opens in `$VISUAL`, or in `$EDITOR` if `$VISUAL` is not set. If no editor is set, the command prints `path` or `path:line`.
-- `ft --pick` opens the file at the correct line in these editors:
-  - `vi`, `vim`, `nvim`, `nano`, `emacs` and `micro` get `+<line>`.
-  - `code`, `cursor` and `codium` get `--goto file:line`.
-  - `hx`, `zed` and `subl` get `file:line`. If the file name contains `:`, they get only the file name.
+- `ft --pick` opens the file at the correct line. The argument depends on the editor:
+
+```text
+vi, vim, nvim, nano, emacs, micro   +<line>
+code, cursor, codium                --goto file:line
+hx, zed, subl                       file:line (only the file name, if it contains ":")
+```
+
 - Escape opens no file and returns 0.
 - `ft --pick` ignores the messages of `rg` about binary files. It keeps the matches with a line number, also those that come before a NUL byte. If there is only a message, the result is "no matches".
 - The two pickers do not accept a newline in a file name. `ft --pick` also does not accept a tab in a file name. Tabs in the text of a file are permitted, and you can search all columns.
