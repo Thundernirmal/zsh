@@ -159,32 +159,32 @@ These items stay on your machine after you delete the directory:
 
 ## Module layout
 
-`init.zsh` sets shared shell options, then sources modules in numeric order:
+`init.zsh` sets the shared shell options. Then it sources the modules in the sequence of their numbers:
 
-| Module | Responsibility |
+| Module | Function |
 |---|---|
-| `10-history.zsh` | Shared 100,000-entry history |
-| `20-aliases.zsh` | Navigation, file, and Git aliases |
-| `25-theme.zsh` | Semantic palette registry, color depth, glyphs, and fzf styling |
-| `30-zoxide.zsh` | Guarded zoxide initialization and `zi` fzf gate |
-| `40-fzf.zsh` | fzf validation, integration cache, previews, and bindings |
-| `50-completion.zsh` | Lightweight global completion styles |
-| `55-ui-helpers.zsh` | Rich terminal rendering and plain fallbacks |
-| `60-functions.zsh` | Lazy registration for general helpers, `ztheme`, `upkg`, optional `npkg`, and `zdoctor` |
-| `62-cgm.zsh` | Optional Secret Service credential manager |
+| `10-history.zsh` | Shared history with 100,000 entries |
+| `20-aliases.zsh` | Aliases for navigation, files and Git |
+| `25-theme.zsh` | Semantic palette registry, color depth, glyphs and fzf styles |
+| `30-zoxide.zsh` | Guarded zoxide start and the fzf check for `zi` |
+| `40-fzf.zsh` | fzf validation, integration cache, previews and key bindings |
+| `50-completion.zsh` | Small global completion styles |
+| `55-ui-helpers.zsh` | Rich output and the plain output that replaces it |
+| `60-functions.zsh` | Lazy registration of the general commands, `ztheme`, `upkg`, optional `npkg` and `zdoctor` |
+| `62-cgm.zsh` | Optional credential manager for Secret Service |
 | `65-help.zsh` | Lazy loader for `zhelp` |
-| `66-compdefs.zsh` | Command-specific completions (no-op without `compdef`) |
-| `70-globals.zsh` | Opt-in global pipe and redirection aliases |
-| `80-tips.zsh` | Lazy loader for hook-free, on-demand `tips` |
+| `66-compdefs.zsh` | Completions for each command. Without `compdef`, it does nothing. |
+| `70-globals.zsh` | Optional global aliases for pipes and redirections |
+| `80-tips.zsh` | Lazy loader for `tips`, without hooks |
 
-Heavy implementations live in fixed repo-local lazy helpers under `lib/` and `functions/` and are parsed on first use:
+The large implementations are in fixed files below `lib/` and `functions/`. Zsh parses them on first use:
 
-- `functions/ztheme` and `functions/_fbr_format_entry` (autoloaded)
-- `lib/functions-*.zsh` (domain loaders for files, system, Git, `upkg`, and `npkg`, plus shared fallbacks)
-- `lib/theme-*.zsh`, `lib/ui-width-data.zsh`, `lib/command-registry.zsh`, `lib/help-catalogue.zsh`, and `lib/tips-catalogue.zsh`
-- `lib/query-supervisor.zsh` (isolated process supervisor for captured package queries)
+- `functions/ztheme` and `functions/_fbr_format_entry` use autoload.
+- `lib/functions-*.zsh` contain the domain loaders for files, system, Git, `upkg` and `npkg`. They also contain the shared fallbacks.
+- `lib/theme-*.zsh`, `lib/ui-width-data.zsh`, `lib/command-registry.zsh`, `lib/help-catalogue.zsh` and `lib/tips-catalogue.zsh` contain data and catalogues.
+- `lib/query-supervisor.zsh` controls the isolated processes of captured package queries.
 
-`lib/upkg-registry.zsh` is a small declarative manager list sourced at startup by `60-functions.zsh` and reused by `66-compdefs.zsh`.
+`lib/upkg-registry.zsh` is a small list of package managers. `60-functions.zsh` sources it at startup, and `66-compdefs.zsh` uses it again.
 
 ## Dependencies
 
