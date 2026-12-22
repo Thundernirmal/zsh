@@ -96,15 +96,14 @@ git -C "$HOME/.config/zsh" status
 **For a release tag**, the first line is `HEAD detached at v...` or `Not currently on any branch.` A clone of a tag has no active branch. Thus `git pull` does not operate. Select the new tag:
 
 ```sh
-cd "$HOME/.config/zsh"
-git fetch --tags
-git tag --list 'v*' --sort=-v:refname | head -n 1
+git -C "$HOME/.config/zsh" fetch --tags
+git -C "$HOME/.config/zsh" tag --list 'v*' --sort=-v:refname | head -n 1
 ```
 
 The last command prints the newest tag. Use that tag in this command:
 
 ```sh
-git checkout v2026.12.22
+git -C "$HOME/.config/zsh" checkout v2026.12.22
 ```
 
 **For the `master` branch**, the first line is `On branch master`. Pull the new commits:
