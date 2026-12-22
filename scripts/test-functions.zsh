@@ -1325,7 +1325,9 @@ test_fbr_canonical_refs() (
   while IFS= read -r -d '' worktree_branch && IFS= read -r -d '' worktree_path; do
     worktree_paths[$worktree_branch]=$worktree_path
   done < <(_fbr_worktree_entries "$fixture_repo")
-  rows=$(_fbr_ref_rows '' '' "${(@kv)worktree_paths}") || return 1
+  # These checks cover ref mapping, not column fitting. Pin the width so a
+  # terminal just past the 100-column preview split cannot shorten the names.
+  rows=$(COLUMNS=120 _fbr_ref_rows '' '' "${(@kv)worktree_paths}") || return 1
   for row in ${(f)rows}; do
     fields=("${(@ps:\t:)row}")
     row_by_ref[$fields[5]]=$row
