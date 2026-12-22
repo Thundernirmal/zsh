@@ -1,6 +1,9 @@
 #!/usr/bin/env zsh
 emulate -L zsh
 setopt NO_UNSET
+
+# These checks read non-ASCII text. Use a UTF-8 locale if the caller has none.
+[[ ${(L)${LC_ALL:-${LC_CTYPE:-${LANG:-}}}} == *utf(-|)8* ]] || export LC_ALL=C.UTF-8
 command -v jq >/dev/null 2>&1 || { print 'skip: Nix decode checks require jq'; exit 0; }
 typeset -r repo_dir=${0:A:h:h} jq_binary=${commands[jq]}
 typeset scratch=$(command mktemp -d) || exit 1

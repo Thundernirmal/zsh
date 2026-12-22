@@ -2,6 +2,9 @@
 
 set -u
 
+# These checks read non-ASCII text. Use a UTF-8 locale if the caller has none.
+[[ ${(L)${LC_ALL:-${LC_CTYPE:-${LANG:-}}}} == *utf(-|)8* ]] || export LC_ALL=C.UTF-8
+
 repo_dir=${0:A:h:h}
 tmp_dir=$(mktemp -d) || { print -u2 -- 'fatal: mktemp failed'; exit 1; }
 [ -n "$tmp_dir" ] || { print -u2 -- 'fatal: mktemp returned an empty path'; exit 1; }
@@ -2379,6 +2382,10 @@ cat -- "$RANK_RAW"' > "$fakebin/du"
 # and rich bigfiles shows paths relative to the target as typed.
 test_usage_bars_and_relative_paths() (
   local fixture="$tmp_dir/usage-bars" output big_row small_row
+  # The locale selects the bar character, so do not use the locale of the caller.
+  local LC_ALL=C.UTF-8 NO_NERD_FONT=1 REPLY
+  local _ZSH_UI_GLYPH_TIER
+  _zsh_theme_resolve_glyph_tier auto && _ZSH_UI_GLYPH_TIER=$REPLY
   local saved_plain=${functions[_ui_plain_mode]} saved_width=${functions[_ui_term_width_reply]}
   setopt localoptions extendedglob
   command mkdir -p -- "$fixture/sub" || return 1
@@ -2397,6 +2404,19 @@ test_usage_bars_and_relative_paths() (
   assert_status "$?" 0 'bigfiles bars differ for files of clearly different sizes' || { print -u2 -r -- "$output"; return 1; }
   [[ $big_row == '│ '?' big.bin '* && $small_row == '│ '?' sub/small.bin '* ]]
   assert_status "$?" 0 'bigfiles . shows paths relative to the target' || { print -u2 -r -- "$output"; return 1; }
+
+  # Without a UTF-8 locale, the bars use #.
+  LC_ALL=C
+  _zsh_theme_resolve_glyph_tier auto && _ZSH_UI_GLYPH_TIER=$REPLY
+  output=$(builtin cd -- "$fixture" && bigfiles . 3 2>&1)
+  output=${output//$'\e'\[[0-9;]##m/}
+  big_row=${${(M)${(f)output}:#*big.bin*}[1]}
+  small_row=${${(M)${(f)output}:#*small.bin*}[1]}
+  [[ $big_row == *'#'(#c16)* && $small_row == *' #'[^#]* && $output != *'█'* ]]
+  assert_status "$?" 0 'bigfiles uses # bars without a UTF-8 locale' || { print -u2 -r -- "$output"; return 1; }
+  LC_ALL=C.UTF-8
+  _zsh_theme_resolve_glyph_tier auto && _ZSH_UI_GLYPH_TIER=$REPLY
+
   output=$(builtin cd -- "$tmp_dir" && bigfiles usage-bars/ 1 2>&1)
   assert_contains "$output" 'usage-bars/big.bin' 'bigfiles shows paths under the target as typed' || return 1
 
