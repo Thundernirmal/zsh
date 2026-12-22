@@ -147,36 +147,35 @@ fkill() {
     --header-label=Signal
     "--preview=$preview_command"
   )
+  local -a ps_args
   if (( all_users )); then
-    selected=$(
-      command ps -eo pid,user,etime,args | command sed 1d | command awk '
-        {
-          pid = $1
-          user = $2
-          etime = $3
-          $1 = $2 = $3 = ""
-          sub(/^ +/, "")
-          print pid "\t" user "\t" etime "\t" $0
-        }
-      ' | command fzf "${fzf_args[@]}"
-    ) || return 0
+    ps_args=( -e )
   else
-    selected=$(
-      command ps -u "$current_user" -o pid=,user=,etime=,args= | command awk '
-        {
-          pid = $1
-          user = $2
-          etime = $3
-          $1 = $2 = $3 = ""
-          sub(/^ +/, "")
-          print pid "\t" user "\t" etime "\t" $0
-        }
-      ' | command fzf "${fzf_args[@]}"
-    ) || return 0
+    ps_args=( -u "$current_user" )
   fi
+  selected=$(
+    command ps "${ps_args[@]}" -o pid=,user=,etime=,args= | command awk '
+      {
+        pid = $1
+        user = $2
+        etime = $3
+        $1 = $2 = $3 = ""
+        sub(/^ +/, "")
+        print pid "\t" user "\t" etime "\t" $0
+      }
+    ' | command fzf "${fzf_args[@]}"
+  ) || {
+    local rc=$?
+    case $rc in 1|130) return 0 ;; *) return $rc ;; esac
+  }
 
   while IFS= read -r pid; do
-    [ -n "$pid" ] && pids+=("$pid")
+    [[ -n $pid ]] || continue
+    if [[ $pid != <1-> ]]; then
+      print -u2 -r -- 'fkill: invalid picker selection; no signal sent'
+      return 1
+    fi
+    pids+=("$pid")
   done <<< "$selected"
 
   (( ${#pids[@]} > 0 )) || return 0

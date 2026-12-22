@@ -664,6 +664,42 @@ def editor_args(log: Path) -> list[str]:
     return [line[4:-1] for line in log.read_text().splitlines()]
 
 
+def run_picker_contract_checks(zsh_bin: str, fzf_bin: str) -> None:
+    with tempfile.TemporaryDirectory(prefix="zsh-contract-") as tmp:
+        fixture = Path(tmp)
+        options = {"FZF_DEFAULT_OPTS": "--print-query --expect=ctrl-x --print0 --read0"}
+        rendered = run_pick_scenario(
+            zsh_bin, fzf_bin, fixture,
+            'source "$1/65-help.zsh"; zhelp --all -- --NETWORK && read -z queued && print -r -- "QUEUE=$queued"',
+            b"zdoctor", b"\r", options, count_marker=b"Usage:",
+        )
+        if result_value(rendered, "QUEUE") != "zdoctor":
+            raise AssertionError(f"zhelp queued the wrong example: {rendered}")
+        rendered = run_pick_scenario(
+            zsh_bin, fzf_bin, fixture,
+            'mkdir -p "$HOME/.config/zsh" "$HOME/appsecond"; '
+            'print -rl -- "app $HOME" "appsecond $HOME/appsecond" > "$HOME/.config/zsh/workspaces.conf"; '
+            'zwork --pick app second && print -r -- "DEST=${PWD:t}"',
+            b"appsecond", b"\r", options, count_marker=b"1/2",
+        )
+        if result_value(rendered, "DEST") != "appsecond":
+            raise AssertionError(f"zwork selected the query instead of the row: {rendered}")
+        print("ok: usage and workspace searches ignore inherited output flags")
+
+        # Use a failing stand-in with no output. No signal can be selected.
+        picker = fixture / "fzf"
+        picker.write_text("#!/bin/sh\ncat >/dev/null\nexit 2\n")
+        picker.chmod(0o755)
+        for scope in ("", "--all"):
+            rendered = run_pick_scenario(
+                zsh_bin, fzf_bin, fixture,
+                f'_fzf_require_ready() {{ return 0; }}; PATH="$PWD:$PATH" fkill {scope}', None, None,
+            )
+            if result_value(rendered, "RESULT_RC") != "2":
+                raise AssertionError(f"fkill hid a picker error: {rendered}")
+        print("ok: fkill reports picker errors in both scopes")
+
+
 def run_pick_checks(zsh_bin: str, fzf_bin: str) -> None:
     with tempfile.TemporaryDirectory(prefix="zsh-pick-fixture-") as temporary:
         root = Path(temporary)
@@ -749,6 +785,19 @@ def run_pick_checks(zsh_bin: str, fzf_bin: str) -> None:
             raise AssertionError(f"ft --pick with grep failed: {editor_args(log)}\n{rendered}")
         print("ok: ft --pick parses grep output the same way as rg output")
 
+        # Search by a later column, excluding the longer word on line two.
+        (fixture / "columns.tsv").write_text("item\tred\nitems\tblue\nitem\tkey\tblue\n")
+        for extra in ({}, {"PATH": str(grep_only)}):
+            log.unlink(missing_ok=True)
+            rendered = run_pick_scenario(
+                zsh_bin, fzf_bin, fixture, "ft -w --pick item .", b"columns.tsv", b"\r",
+                {**env, **extra, "EDITOR": str(vim), "FZF_DEFAULT_OPTS": "--query=blue"},
+                count_marker=b"1/2",
+            )
+            if editor_args(log) != ["+3", "./columns.tsv"]:
+                raise AssertionError(f"ft --pick lost a tabbed match: {editor_args(log)}\n{rendered}")
+        print("ok: ft --pick filters whole words and keeps text after tabs searchable")
+
         # The find fallback (no fd or fdfind on PATH) drives ff --pick end to end.
         log.unlink(missing_ok=True)
         find_only = root / "find-bin"
@@ -800,6 +849,71 @@ def run_pick_checks(zsh_bin: str, fzf_bin: str) -> None:
         if result_value(rendered.replace("\r", ""), "RESULT_RC") != "3" or "Search" in rendered:
             raise AssertionError(f"ff --pick hid a backend failure: {rendered!r}")
         print("ok: ff --pick returns a failing backend's own status without opening fzf")
+
+        # ff keeps its failure status even after partial output.
+        (failing / "fd").write_text("#!/bin/sh\nprintf './note one.txt\\0'\nexit 3\n")
+        failed_env = {**env, "EDITOR": str(vim), "PATH": str(failing)}
+        rendered = run_pick_scenario(zsh_bin, fzf_bin, fixture, "ff --pick note .", None, None, failed_env)
+        if result_value(rendered, "RESULT_RC") != "3" or "Search" in rendered or editor_args(log):
+            raise AssertionError(f"ff --pick hid a partial failure: {rendered!r}")
+
+        # A dangling symlink reliably causes a partial search even as root.
+        (fixture / "broken-link").symlink_to("missing-target")
+        for extra, key, expected in (({}, b"\r", ["+1", "./note one.txt"]),
+                                     ({"PATH": str(grep_only)}, b"\x1b", [])):
+            log.unlink(missing_ok=True)
+            rendered = run_pick_scenario(
+                zsh_bin, fzf_bin, fixture, "ft --pick --follow alpha .", b"note one", key,
+                {**env, "EDITOR": str(vim), **extra},
+            )
+            if "broken-link" not in rendered or "ft: warning: search incomplete" not in rendered:
+                raise AssertionError(f"ft --pick hid a partial search error: {rendered}")
+            if result_value(rendered, "RESULT_RC") != "0" or editor_args(log) != expected:
+                raise AssertionError(f"ft --pick mishandled partial results: {rendered}")
+        (fixture / "broken-link").unlink()
+        (failing / "sed").symlink_to(shutil.which("sed"))
+        for output, status in (("", 2), ("./note one.txt\\0001:alpha\\n", 130)):
+            (failing / "rg").write_text(f"#!/bin/sh\nprintf '{output}'\nexit {status}\n")
+            (failing / "rg").chmod(0o755)
+            rendered = run_pick_scenario(zsh_bin, fzf_bin, fixture, "ft --pick alpha .", None, None, failed_env)
+            if result_value(rendered, "RESULT_RC") != str(status) or "Search" in rendered or editor_args(log):
+                raise AssertionError(f"ft --pick hid an empty failure or interruption: {rendered!r}")
+        print("ok: ft --pick warns on partial results and stops on cancellation or failure without matches")
+
+        # Never turn a fragment of a path into a preview or editor target.
+        (fixture / "broken\nname").write_text("ambiguous\n")
+        (fixture / "bad\t9:field").write_text("tabname\n")
+        (fixture / "prefix: binary file matches (found data)\nother.md").write_text("disguised\n")
+        for command in ("ff --pick broken .", "ft --pick ambiguous .", "ft --pick tabname .",
+                        "ft --pick disguised ."):
+            rendered = run_pick_scenario(zsh_bin, fzf_bin, fixture, command, None, None, env)
+            if result_value(rendered, "RESULT_RC") != "1" or "invalid search result" not in rendered:
+                raise AssertionError(f"{command} accepted an ambiguous filename: {rendered!r}")
+        print("ok: --pick rejects ambiguous filenames before opening fzf")
+
+        # Exercise both rg notices even on CI hosts with only grep installed.
+        # Notice-like text inside a numbered record is still a valid match.
+        notice = r'binary file matches (found "\0" byte around offset 0)'
+        warning = r'WARNING: stopped searching binary file after match (found "\0" byte around offset 100013)'
+        (failing / "rg").write_text(
+            "#!/bin/sh\n"
+            f"printf '%s\\n' './blob.dat: {warning}'\n"
+            f"printf './we:ird.txt\\0003:%s\\n' 'text: {notice}'\n"
+            f"printf '%s\\n' './direct.dat: {notice}'\n"
+        )
+        rendered = run_pick_scenario(
+            zsh_bin, fzf_bin, fixture, "ft --pick matches .", b"we:ird", b"\r",
+            failed_env,
+        )
+        if editor_args(log) != ["+3", "./we:ird.txt"] or "invalid search result" in rendered:
+            raise AssertionError(f"ft --pick lost a valid match among binary notices: {rendered}")
+        log.unlink(missing_ok=True)
+        (failing / "rg").write_text(f"#!/bin/sh\nprintf '%s\\n' './direct.dat: {notice}'\n")
+        rendered = run_pick_scenario(zsh_bin, fzf_bin, fixture, "ft --pick matches direct.dat",
+                                     None, None, failed_env)
+        if result_value(rendered, "RESULT_RC") != "1" or "no matches for 'matches'" not in rendered or editor_args(log):
+            raise AssertionError(f"ft --pick treated a binary notice as a match: {rendered}")
+        print("ok: ft --pick ignores binary notices but preserves matching text and line numbers")
 
 
 def run_fbr_query_checks(zsh_bin: str, fzf_bin: str) -> None:
@@ -931,6 +1045,7 @@ def main() -> int:
             print(f"ok: {case.name} no-preview exported defaults and measured frame")
     check_host_finder_isolation(zsh_bin, fzf_bin)
     run_fbr_query_checks(zsh_bin, fzf_bin)
+    run_picker_contract_checks(zsh_bin, fzf_bin)
     run_pick_checks(zsh_bin, fzf_bin)
     run_ff_status_checks(zsh_bin, fzf_bin)
     return 0

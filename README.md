@@ -45,7 +45,7 @@ Fuzzy pickers share a themed, responsive frame with Ctrl+P to toggle previews an
 
 ## What it provides
 
-- [Named workspaces and machine comparisons](./GUIDE.md#working-across-machines) with `zwork` and `zmachine`. Try `zwork run shell git status` from any directory.
+- [Named workspaces and machine comparisons](./GUIDE.md#working-across-machines) with `zwork` and `zmachine`. Try `zwork --pick shell` to jump there or `zwork run shell git status` to stay put.
 - Shared history, directory-stack navigation, explicit dotfile globbing, and lightweight Tab completion.
 - Guarded `zoxide` and `fzf` integration with validated caches and Ctrl+R, Ctrl+T, Alt+C, and `zi` pickers.
 - Pipe-friendly file, search, Git, network, disk-usage, and process helpers, including interactive [`ff --pick` and `ft --pick`](./GUIDE.md#ff-and-ft). Native `cat`, `mkdir`, `cp`, `mv`, and `rm` behavior is left unchanged.

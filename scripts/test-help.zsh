@@ -264,6 +264,9 @@ test_hidden_matches_and_reasons() {
 
   # A command hidden only because it is unavailable must not read as "no match".
   _zsh_help_register test-hidden-kill Meta 'Hidden killer fixture' 'test-hidden-kill' 'test-hidden-kill' 'a missing tool' function none
+  _zsh_help_register test-hidden-option Meta 'Hidden option fixture' 'test-hidden-option --probe-only' 'test-hidden-option' 'a missing tool' function none
+  output=$(zhelp --plain -- --probe-only 2>&1)
+  assert_contains "$output" "Run 'zhelp --all -- --probe-only'" 'retry hints preserve option-like queries' || return 1
   output=$(zhelp --plain hidden-kill 2>&1)
   rc=$?
   assert_status "$rc" 1 'a query matching only unavailable commands still fails' || return 1
@@ -343,6 +346,14 @@ command cat > "$ZSH_HELP_ROWS_LOG"
 exit 1' >"$fakebin/fzf"
   functions[_fzf_require_ready]='return 0'
   ZSH_HELP_ROWS_LOG=$row_log PATH="$fakebin:$PATH" _zsh_help_palette '' 1 >/dev/null 2>&1
+  (
+    local -i _help_fzf_status=1
+    fbr() { :; }
+    ZSH_HELP_ROWS_LOG="$row_log.ready" PATH="$fakebin:$PATH" _zsh_help_palette git 0 >/dev/null 2>&1
+    assert_contains "$(<"$row_log.ready")" $'\tfbr\t' 'successful validation refreshes finder availability before rendering'
+  ) || return 1
+  ZSH_HELP_ROWS_LOG="$row_log.seed" PATH="$fakebin:$PATH" _zsh_help_palette --NETWORK 1 >/dev/null 2>&1
+  assert_contains "$(cut -f1 "$row_log.seed")" 'zdoctor [--network]' 'a usage-only seed is visible to the picker' || return 1
   PATH=$old_path
   unfunction _fzf_require_ready
   local row visible row_id rest
@@ -368,6 +379,20 @@ exit 1' >"$fakebin/fzf"
   done
   assert_equals "$misaligned:$(( ${#rows} > 10 ))" '0:1' 'zhelp rows align ids, categories, and summaries in fixed columns' || return 1
 }
+
+test_availability_cost() (
+  local -i probes=0
+  fbr() { :; }
+  fkill() { :; }
+  ports() { :; }
+  _fzf_is_ready_cached() { (( ++probes )); return 0; }
+  zhelp --plain port >/dev/null || return 1
+  assert_equals "$probes" 0 'unrelated hits skip finder lookups' || return 1
+  zhelp --plain >/dev/null || return 1
+  assert_equals "$probes" 1 'one finder lookup covers the full listing' || return 1
+  zhelp --plain >/dev/null || return 1
+  assert_equals "$probes" 2 'finder lookup is refreshed on the next invocation'
+)
 
 test_palette_queue_and_cancel() {
   local fakebin="$tmp_dir/palette-fakebin"
@@ -418,6 +443,10 @@ exit 130' > "$fakebin/fzf"
   _zsh_help_palette '' 1
   rc=$?
   read -z queued
+  print -r -- '#!/bin/sh
+exit 2' > "$fakebin/fzf"
+  _zsh_help_palette '' 1
+  assert_status "$?" 2 'palette errors are distinct from cancellation' || return 1
   PATH=$old_path
   unset ZSH_HELP_TEST_ID
   unfunction _fzf_require_ready
@@ -601,6 +630,7 @@ main() {
   test_plain_rendering_and_availability || return 1
   test_hidden_matches_and_reasons || return 1
   test_action_entries_and_browsing || return 1
+  test_availability_cost || return 1
   test_palette_queue_and_cancel || return 1
   test_source_has_no_subprocesses || return 1
   test_lazy_catalogue_paths || return 1

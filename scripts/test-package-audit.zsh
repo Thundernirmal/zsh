@@ -158,9 +158,16 @@ if command -v jq >/dev/null 2>&1; then
       PATH="$scratch:$original_path"
       command rm -f -- "$scratch/jq"
       npkg remove >/dev/null 2>&1
+      assert test "$?" -eq 0
       candidate_text=$(<"$AUDIT_CANDIDATES")
       assert test "${candidate_text#*inactive}" = "$candidate_text"
       assert test -n "$candidate_text"
+      _npkg_attr_index() { print -r -- "$AUDIT_CANDIDATES"; }
+      write_fake fzf 'cat >/dev/null; exit 2'
+      for action in add remove; do
+        npkg "$action" >/dev/null 2>&1
+        assert test "$?" -eq 2
+      done
     done
   ) || exit 1
   print 'ok: inactive object/array Nix elements are excluded from checks and removal'

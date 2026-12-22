@@ -281,6 +281,9 @@ _fzf_picker_context_args() {
 
   local list_label=$1 ghost=$2 footer=$3
   _zsh_theme_fzf_context_args "$list_label" "$ghost" "$footer" || return 1
+  # These callers parse newline-separated selections. Never treat a user's
+  # query, an --expect key or a NUL separator as a path, PID or package.
+  reply+=( --no-print-query --no-expect --no-read0 --no-print0 )
 }
 
 _fzf_picker_preview_args() {
