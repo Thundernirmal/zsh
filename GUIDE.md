@@ -93,7 +93,7 @@ The correct steps are different for a release tag and for the `master` branch. T
 git -C "$HOME/.config/zsh" status
 ```
 
-**For a release tag**, the first line is `HEAD detached at v...` or `Not currently on any branch.` A clone of a tag has no active branch, so `git pull` does not operate. Select the new tag:
+**For a release tag**, the first line is `HEAD detached at v...` or `Not currently on any branch.` A clone of a tag has no active branch. Thus `git pull` does not operate. Select the new tag:
 
 ```sh
 cd "$HOME/.config/zsh"
@@ -701,7 +701,7 @@ These rules apply to each line:
 - `zwork` ignores empty lines and lines that start with `#`.
 - If a line is not valid, `zwork` stops and shows its location.
 
-`zwork save NAME` adds the current directory to `~/.config/zsh/workspaces.local.conf`. Git ignores this file. `zwork` loads it last, so a local name has priority over a shared name. In one file, the last definition has priority.
+`zwork save NAME` adds the current directory to `~/.config/zsh/workspaces.local.conf`. Git ignores this file. `zwork` loads it last. Thus a local name has priority over a shared name. In one file, the last definition has priority.
 
 `save` does not replace a local name and does not write through a symlink. To change or remove a local name, edit the file. The next `zwork` command uses the change. These files contain only names for directories that exist. You must clone or copy the projects separately.
 
