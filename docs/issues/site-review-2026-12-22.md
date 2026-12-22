@@ -2,7 +2,7 @@
 
 | Field | Value |
 | --- | --- |
-| Status | Open |
+| Status | Repaired on the branch `docs/site-review-fixes`. The merge, the release and the site update are not complete. |
 | Audit date | 2026-12-22 |
 | Audited baseline | `e0aa7ec` (release `v2026.12.22`) |
 | Affected surface | Command data, tips, help text, documentation, release procedure |
@@ -159,8 +159,8 @@ README.md
 
 Acceptance criteria:
 
-- [ ] `_ZSH_COMMAND_MUTATION[fbr]` is `write`, and a test checks it.
-- [ ] The other commands on that line stay in the `session` class.
+- [x] `_ZSH_COMMAND_MUTATION[fbr]` is `write`, and a test checks it.
+- [x] The other commands on that line stay in the `session` class.
 
 ### ZSH-104: Three tips are incorrect or not consistent
 
@@ -176,9 +176,9 @@ Finder footers also use "Ctrl-P". Tests check these footers and their width. Do 
 
 Acceptance criteria:
 
-- [ ] Each tip is correct on a default installation.
-- [ ] If the `custom` tip is conditional, tests cover the two conditions.
-- [ ] If the `custom` tip is conditional, the PR description tells the site to add the condition to its extractor.
+- [x] Each tip is correct on a default installation.
+- [x] If the `custom` tip is conditional, tests cover the two conditions. (Not applicable: the tip is not conditional.)
+- [x] If the `custom` tip is conditional, the PR description tells the site to add the condition to its extractor. (Not applicable.)
 
 ### ZSH-105: The credential example uses an unusual name
 
@@ -189,7 +189,7 @@ Acceptance criteria:
 
 Acceptance criteria:
 
-- [ ] No example in the registry or tips uses `OPENAI_KEY`.
+- [x] No example in the registry or tips uses `OPENAI_KEY`.
 
 ### ZSH-106: Command summaries do not give sufficient information
 
@@ -209,9 +209,9 @@ Acceptance criteria:
 
 Acceptance criteria:
 
-- [ ] Each summary explains the command to a user who does not know it.
-- [ ] `zhelp untar`, or an equivalent usual word, finds `extract` if the matching rules permit it.
-- [ ] `scripts/test-help.zsh` passes, including its search order tests.
+- [x] Each summary explains the command to a user who does not know it.
+- [x] `zhelp untar`, or an equivalent usual word, finds `extract` if the matching rules permit it.
+- [x] `scripts/test-help.zsh` passes, including its search order tests.
 
 ### ZSH-107: There are no update or removal instructions
 
@@ -240,9 +240,9 @@ The configuration also writes these items. Tell the user which items stay after 
 
 Acceptance criteria:
 
-- [ ] A test in an isolated `HOME` can install, update and remove the configuration with only these instructions.
-- [ ] After removal, a new shell starts with no error.
-- [ ] The site sync accepts the new headings.
+- [x] A test in an isolated `HOME` can install, update and remove the configuration with only these instructions.
+- [x] After removal, a new shell starts with no error.
+- [x] The site sync accepts the new headings.
 
 ### ZSH-108: The site uses the newest commit, not the latest release
 
@@ -262,9 +262,9 @@ The site repository changes its extractor, workflow and `shell-sync` skill in pa
 
 Acceptance criteria:
 
-- [ ] No rule tells an agent to sync an unreleased commit.
-- [ ] The release procedure is in `AGENTS.md`.
-- [ ] The documents and the site give the same install command.
+- [x] No rule tells an agent to sync an unreleased commit.
+- [x] The release procedure is in `AGENTS.md`.
+- [ ] The documents and the site give the same install command. (The documents are complete. The site must change its command.)
 
 ### ZSH-109: The text does not use one writing standard
 
@@ -281,10 +281,10 @@ This is an owner request.
 
 Acceptance criteria:
 
-- [ ] An instruction has a maximum of 20 words. A description has a maximum of 25 words.
-- [ ] Each item has one name in all documents, help text and tips.
-- [ ] All links and anchors in `GUIDE.md` operate.
-- [ ] A second reader compares the old and new text and finds no lost facts.
+- [x] An instruction has a maximum of 20 words. A description has a maximum of 25 words.
+- [x] Each item has one name in all documents, help text and tips.
+- [x] All links and anchors in `GUIDE.md` operate.
+- [ ] A second reader compares the old and new text and finds no lost facts. (The author compared all text and found no lost facts. A different reader must do this again.)
 
 ### ZSH-110: Usage text does not explain each option
 
@@ -296,9 +296,9 @@ Acceptance criteria:
 
 Acceptance criteria:
 
-- [ ] Each option that the parser accepts is in the help text, and each option in the help text is accepted.
-- [ ] `extract --help` explains which inputs are removed and what `--keep` does.
-- [ ] Output without color stays readable in an 80-column terminal.
+- [x] Each option that the parser accepts is in the help text, and each option in the help text is accepted.
+- [x] `extract --help` explains which inputs are removed and what `--keep` does.
+- [x] Output without color stays readable in an 80-column terminal.
 
 ### ZSH-111: A test fails without a UTF-8 locale
 
@@ -310,8 +310,8 @@ Acceptance criteria:
 
 Acceptance criteria:
 
-- [ ] `scripts/test-functions.zsh` passes with no locale and with `LC_ALL=C.UTF-8`.
-- [ ] A test checks the `#` bars without a UTF-8 locale.
+- [x] `scripts/test-functions.zsh` passes with no locale and with `LC_ALL=C.UTF-8`.
+- [x] A test checks the `#` bars without a UTF-8 locale.
 
 ## Start text for an agent
 
