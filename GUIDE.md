@@ -537,7 +537,7 @@ Each line starts with `ok:`, `warning:`, `fail:` or `note:`. Rich output adds co
 
 ### Navigation
 
-| Alias | Expansion |
+| Alias | Command |
 |---|---|
 | `..` | `cd ..` |
 | `...` | `cd ../..` |
@@ -549,45 +549,45 @@ Each line starts with `ok:`, `warning:`, `fail:` or `note:`. Rich output adds co
 | Alias | Behavior |
 |---|---|
 | `ls` | `lsd`, or `command ls --color=auto` |
-| `ll` | Long listing including hidden entries and human-readable sizes |
-| `la` | Listing including hidden entries |
-| `lt` | Three-level tree; defined only with `lsd` or `tree` |
-| `bcat` | `bat`/`batcat --style=numbers --paging=never`; defined only when `bat` or `batcat` is installed. GNU-only `cat` flags (`-v`, `-e`, `-E`, `-T`, `-b`, `-t`, `-s`, `--show-ends`, etc.) delegate to real `cat` |
+| `ll` | Long list with hidden entries and sizes that are easy to read |
+| `la` | List with hidden entries |
+| `lt` | Directory tree with a maximum of three levels. It is defined only with `lsd` or `tree`. |
+| `bcat` | `bat` or `batcat` with `--style=numbers --paging=never`. It is defined only when one of these tools is installed. For the options that only GNU `cat` has (`-v`, `-e`, `-E`, `-T`, `-b`, `-t`, `-s`, `--show-ends` and similar options), it runs the usual `cat`. |
 | `grep` | Adds `--color=auto` |
 | `diff` | Adds `--color=auto` |
 
-Native `cat`, `mkdir`, `cp`, `mv`, and `rm` are never redefined.
+The configuration does not change `cat`, `mkdir`, `cp`, `mv` or `rm`.
 
 ### Git extras
 
-| Alias | Expansion |
+| Alias | Command |
 |---|---|
 | `glog` | `git log --oneline --graph --decorate -20` |
 | `gpr` | `git pull --rebase` |
 | `gun` | `git reset HEAD~1 --soft` |
-| `gcount` | `gitcount` (overrides Oh My Zsh's conflicting alias when sourced afterward) |
+| `gcount` | `gitcount`. It replaces a different alias from Oh My Zsh if you source this configuration later. |
 
 ### Weather
 
-`weather` is a lazy shell function rather than an alias—see [General helpers](#general-helpers):
+`weather` is a lazy shell function, not an alias. Refer to [General helpers](#general-helpers).
 
 ```zsh
 weather
 ```
 
-It fetches the default concise forecast from `https://wttr.in` over HTTPS (HTTP/1.1) and takes no location argument (`weather --help` prints usage without making a request).
+It gets the short default forecast from `https://wttr.in` through HTTPS (HTTP/1.1). You cannot give a location. `weather --help` prints the usage text and does not send a request.
 
 ### Global aliases
 
-Global aliases are **disabled by default** because unquoted tokens like `H` or `G` expand anywhere on a command line (turning `echo H` into `echo | head`). Enable them explicitly before sourcing `init.zsh`:
+Global aliases are **disabled by default**. Zsh replaces a global alias at each position on the command line, if it has no quotes. For example, `echo H` becomes `echo | head`. To enable the global aliases, add this line before the line that sources `init.zsh`:
 
 ```zsh
-export ZSH_GLOBAL_ALIASES=1  # in ~/.zshrc, before sourcing init.zsh
+export ZSH_GLOBAL_ALIASES=1  # in ~/.zshrc, before init.zsh
 ```
 
-Quote a token to keep it literal (`echo 'H'`). When disabled, `zhelp` marks them unavailable.
+To type the name as text, use quotes, for example `echo 'H'`. When the global aliases are disabled, `zhelp` shows them as not available.
 
-| Alias | Expansion | Example |
+| Alias | Replacement | Example |
 |---|---|---|
 | `G` | `\| grep` | `git log G fix` |
 | `L` | `\| less` | `git diff L` |
