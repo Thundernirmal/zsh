@@ -1160,28 +1160,31 @@ upkg clean --sudo --only=apt
 
 ## Gotchas and safety boundaries
 
-1. **Fixed install path:** `init.zsh` loads `$HOME/.config/zsh/*.zsh`. Move or symlink there, and verify with `zdoctor`.
-2. **Source order matters:** Source this layer after Oh My Zsh or other frameworks when shared aliases should win.
-3. **Native file semantics:** `cat`, `mkdir`, `cp`, `mv`, and `rm` are never redefined; use `bcat` for highlighted viewing.
-4. **Dotfiles in globs:** Ordinary globs exclude dotfiles (`GLOB_DOTS` is off; use `*(D)` explicitly), whereas `ff` and `dusage` include hidden entries by design (`ff` still skips `.git` unless given `--no-ignore`).
-5. **History spacing is not secret storage:** Leading-space history (`HIST_IGNORE_SPACE`) avoids saving a line locally but does not hide process arguments or terminal capture.
-6. **Global aliases are opt-in:** Undefined unless `ZSH_GLOBAL_ALIASES=1` is exported before startup. Once enabled, quote literal tokens like `'H'` or `'G'`.
-7. **Empty `PATH` entries:** `path` preserves empty components because Zsh resolves them as the current directory.
-8. **Completion requires `compinit`:** Without `compdef`, custom completions stay silent; `zdoctor` flags this.
-9. **fzf floor is 0.68.0+:** Older or prerelease builds disable all fuzzy pickers (plain `zhelp` still works).
-10. **Session-only theme switching:** `ztheme use` affects only the current shell and `ztheme export` never edits `~/.zshrc`. Prompts, tmux, editors, `bat`, Git, and `LS_COLORS` are not themed here.
-11. **Non-destructive pickers:** Ctrl+R and `zhelp` insert into the command buffer for editing; Escape/Ctrl+C never mutates state.
-12. **`fkill` defaults to `SIGTERM`:** Use `fkill 9` only when graceful termination fails.
-13. **CGM is startup-optional and shell-scoped:** Installing `secret-tool` mid-session requires restarting the shell. `cgm env`/`unset`/`delete` must run directly in the shell (not in a subshell or pipe), and deleting a secret cannot revoke copies already inherited by running children.
-14. **Package previews can touch caches/network:** `upkg` inventories, searches, plans, and `--dry-run` previews never install or remove packages, but native queries may contact the network or write metadata.
-15. **`--sudo` never auto-confirms:** Native package-manager and polkit prompts remain authoritative.
-16. **Inventory vs transaction:** APT and Paru inventories read cached metadata; native upgrades resolve actual transactions. `npkg outdated` compares output identity, not version numbers.
-17. **Partial package results return nonzero:** Any partial, failed, or blocked `upkg` backend—or any `unknown` `npkg` row—returns nonzero.
-18. **Rich output is for humans:** Pipe output, set `NO_COLOR=1`, or use `--plain` for scripts.
-19. **GNU/Linux only:** `ss`, GNU flags, Linux `/proc`, and sysfs paths are required; macOS and BSD are unsupported.
-20. **External network endpoints:** `weather` contacts `wttr.in`, `myip` contacts `ifconfig.me`, and `headers` contacts the given URL.
-21. **Non-interactive automation:** Aliases and functions are interactive features; scripts should call binaries directly or explicitly source `init.zsh` inside Zsh.
-22. **Clean streams & leading dashes:** Errors stay on stderr; file, directory, and search helpers safely handle leading-dash inputs (use `--` to end options).
+1. **Fixed install path:** `init.zsh` loads `$HOME/.config/zsh/*.zsh`. Move the repository there or make a symlink there. Then run `zdoctor`.
+2. **Sequence in `~/.zshrc`:** Source this configuration after Oh My Zsh or a different framework. Then its aliases have priority.
+3. **Native file commands:** The configuration does not change `cat`, `mkdir`, `cp`, `mv` or `rm`. To see a file with syntax colors, use `bcat`.
+4. **Dotfiles in globs:** A usual glob does not include dotfiles, because `GLOB_DOTS` is off. Use `*(D)` to include them. `ff` and `dusage` include hidden entries. But `ff` includes `.git` only with `--no-ignore`.
+5. **A space does not hide a credential:** If a command starts with a space, Zsh does not save it in the history (`HIST_IGNORE_SPACE`). But other processes can see its arguments, and a record of the terminal can contain it.
+6. **Global aliases are off by default:** They are defined only if you export `ZSH_GLOBAL_ALIASES=1` before startup. Then put quotes around text such as `'H'` or `'G'`.
+7. **Empty `PATH` entries:** `path` shows empty entries, because Zsh reads them as the current directory.
+8. **Completion uses `compinit`:** Without `compdef`, the completions of this configuration are not available and there is no message. `zdoctor` reports this condition.
+9. **Minimum fzf version 0.68.0:** With an older version or a prerelease, all pickers are disabled. Plain `zhelp` continues to operate.
+10. **Themes change only the session:** `ztheme use` changes only the current shell, and `ztheme export` does not edit `~/.zshrc`. The themes do not change prompts, tmux, editors, `bat`, Git or `LS_COLORS`.
+11. **Pickers do not run commands:** Ctrl+R and `zhelp` put text on the command line, where you can edit it. Escape and Ctrl+C change nothing.
+12. **`fkill` sends `SIGTERM` by default:** Use `fkill 9` only if the process does not stop after `SIGTERM`.
+13. **`cgm` is optional and applies to one shell:**
+    - If you install `secret-tool` during a session, restart the shell.
+    - Run `cgm env`, `cgm unset` and `cgm delete` directly in the shell, not in a subshell or a pipe.
+    - If you delete a credential, child processes that already run keep their copies.
+14. **Package previews can use the network and caches:** `upkg` checks, searches, plans and `--dry-run` previews do not install or remove packages. But the package managers can connect to the network or write metadata.
+15. **`--sudo` does not confirm a question:** You must answer the questions of the package manager and polkit.
+16. **A list of updates is not the full upgrade:** The APT and Paru checks read cached metadata. The native upgrade command calculates the full change. `npkg outdated` compares outputs, not version numbers.
+17. **A partial result is a failure:** If one `upkg` manager is partial, failed or blocked, the exit status is not zero. This is also true if one `npkg` row is `unknown`.
+18. **Rich output is for people:** In a script, use a pipe, `NO_COLOR=1` or `--plain`.
+19. **GNU/Linux only:** The configuration uses `ss`, GNU options, Linux `/proc` and sysfs paths. It does not support macOS or BSD.
+20. **External network endpoints:** `weather` connects to `wttr.in`. `myip` connects to `ifconfig.me`. `headers` connects to the URL that you give.
+21. **Scripts and automation:** Aliases and functions are for interactive use. In a script, call the programs directly, or source `init.zsh` in Zsh.
+22. **Error output and names that start with `-`:** Errors go to standard error. The file, directory and search commands accept names that start with `-`. Use `--` to end the options.
 
 ## Maintenance and verification
 
