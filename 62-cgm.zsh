@@ -352,42 +352,42 @@ _cgm_usage() {
     _ui_section_break
     _ui_panel_kv 'Usage' 'cgm <command> [credential ...]' muted text
     _ui_section_break
-    _ui_panel_kv 'set <name>' 'Securely store or replace one credential' accent text
-    _ui_panel_kv 'list' 'List saved names without retrieving values' accent text
-    _ui_panel_kv 'status' 'Show saved names and current-shell loaded state' accent text
-    _ui_panel_kv 'check' 'Check Secret Service availability without retrieving values' accent text
+    _ui_panel_kv 'set <name>' 'Store or replace one credential' accent text
+    _ui_panel_kv 'list' 'Show the saved names; does not read the values' accent text
+    _ui_panel_kv 'status' 'Show which saved names are exported in this shell' accent text
+    _ui_panel_kv 'check' 'Make sure that Secret Service responds; reads no values' accent text
     _ui_panel_kv 'env <name ...>' 'Load selected credentials into this shell' accent text
-    _ui_panel_kv 'env --all' 'Load every saved credential into this shell' accent text
+    _ui_panel_kv 'env --all' 'Load all saved credentials into this shell' accent text
     _ui_panel_kv 'unset <name ...>' 'Remove selected variables from this shell' accent text
-    _ui_panel_kv 'delete <name ...>' 'Delete stored credentials and unset them here' accent text
+    _ui_panel_kv 'delete <name ...>' 'Delete stored credentials and remove them from this shell' accent text
     _ui_panel_kv 'help' 'Show this help text' accent text
     _ui_section_break
-    _ui_panel_kv 'Storage' 'Linux Secret Service via secret-tool' muted text
-    _ui_panel_kv 'Scope' 'The current shell and child processes started after loading' muted text
-    _ui_panel_kv 'Values' 'Never shown by cgm list, help, or completion' muted text
-    _ui_panel_kv 'Delete' 'Returns nonzero if a current-shell variable cannot be unset' muted text
+    _ui_panel_kv 'Storage' 'Linux Secret Service through secret-tool' muted text
+    _ui_panel_kv 'Scope' 'This shell and the child processes that start later' muted text
+    _ui_panel_kv 'Values' 'cgm and completion do not show them' muted text
+    _ui_panel_kv 'Delete' 'The exit status is not zero if a variable stays in this shell' muted text
     return 0
   fi
 
   print 'Usage: cgm <command> [credential ...]'
   print ''
   print 'Commands:'
-  print '  set <name>          Securely store or replace one credential'
-  print '  list                List saved names without retrieving values'
-  print '  status              Show saved names and current-shell loaded state'
-  print '  check               Check Secret Service availability without retrieving values'
+  print '  set <name>          Store or replace one credential'
+  print '  list                Show the saved names; does not read the values'
+  print '  status              Show which saved names are exported in this shell'
+  print '  check               Make sure that Secret Service responds; reads no values'
   print '  env <name ...>      Load selected credentials into this shell'
-  print '  env --all           Load every saved credential into this shell'
+  print '  env --all           Load all saved credentials into this shell'
   print '  unset <name ...>    Remove selected variables from this shell'
-  print '  delete <name ...>   Delete stored credentials and unset them here'
+  print '  delete <name ...>   Delete stored credentials and remove them from this shell'
   print '  help                Show this help text'
   print ''
   print 'Notes:'
-  print '  Secrets are stored by Linux Secret Service through secret-tool.'
-  print '  cgm list and completion use credential names only; values stay hidden.'
-  print '  cgm env changes this shell and child processes started afterward.'
-  print '  Other open shells and already-running processes are not changed.'
-  print '  cgm delete returns nonzero if a current-shell variable cannot be unset.'
+  print '  Linux Secret Service stores the credentials. cgm uses secret-tool to get them.'
+  print '  cgm list and completion use only the names. They do not show the values.'
+  print '  cgm env changes this shell and the child processes that start later.'
+  print '  It does not change other shells or processes that already run.'
+  print '  If a variable stays in this shell, the exit status of cgm delete is not zero.'
 }
 
 _cgm_render_saved() {

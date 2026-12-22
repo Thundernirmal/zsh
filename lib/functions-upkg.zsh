@@ -7,21 +7,21 @@ _upkg_usage() {
     _ui_section_break
     _ui_panel_kv 'Usage' 'upkg [command] [args] [--only <list>] [--skip <list>] [--sudo] [--dry-run] [--parallel]' muted text
     _ui_section_break
-    _ui_panel_kv 'outdated / check / list' 'Show outdated packages across detected managers' accent text
-    _ui_panel_kv 'search <query>' 'Search package names across detected managers' accent text
-    _ui_panel_kv 'upgrade / up / update' 'Run upgrades across selected managers' accent text
-    _ui_panel_kv 'plan' 'Inventory available updates without resolving transactions' accent text
-    _ui_panel_kv 'clean' 'Remove unused packages and manager-owned caches' accent text
-    _ui_panel_kv 'managers' 'Show detected managers and alternates' accent text
+    _ui_panel_kv 'outdated / check / list' 'Show the available updates' accent text
+    _ui_panel_kv 'search <query>' 'Search for packages in all detected managers' accent text
+    _ui_panel_kv 'upgrade / up / update' 'Upgrade the packages of the selected managers' accent text
+    _ui_panel_kv 'plan' 'Show the available updates and install no packages' accent text
+    _ui_panel_kv 'clean' 'Remove unused packages and the caches of the managers' accent text
+    _ui_panel_kv 'managers' 'Show the active and the alternate managers' accent text
     _ui_panel_kv 'help' 'Show this help text' accent text
     _ui_section_break
-    _ui_panel_kv '--only <list>' 'Include comma-separated manager IDs' muted text
-    _ui_panel_kv '--skip <list>' 'Exclude comma-separated manager IDs' muted text
-    _ui_panel_kv '--sudo' 'Authorize privileged upgrade and cleanup backends' muted text
-    _ui_panel_kv '--dry-run' 'Inventory updates or preview cleanup without changing packages' muted text
-    _ui_panel_kv '--parallel' 'Run outdated, plan, and search queries at the same time' muted text
+    _ui_panel_kv '--only <list>' 'Use only these manager IDs; put commas between them' muted text
+    _ui_panel_kv '--skip <list>' 'Do not use these manager IDs; put commas between them' muted text
+    _ui_panel_kv '--sudo' 'Authorize upgrades and cleanup with root privileges' muted text
+    _ui_panel_kv '--dry-run' 'Show the updates or preview the cleanup; change no packages' muted text
+    _ui_panel_kv '--parallel' 'Check or search all managers at the same time' muted text
     _ui_section_break
-    _ui_panel_kv 'Timing' 'Summaries show elapsed time per manager and in total' muted text
+    _ui_panel_kv 'Timing' 'The summary shows the time for each manager and the total time' muted text
     _ui_panel_kv 'Managers' 'apt, dnf, pacman, paru, brew, flatpak, nix, npm' muted text
     _ui_panel_kv 'Preview' 'upkg plan --only brew,npm' muted text
     _ui_panel_kv 'Upgrade' 'upkg upgrade --sudo --only apt' muted text
@@ -32,50 +32,49 @@ _upkg_usage() {
   print 'Usage: upkg [command] [args] [--only <list>] [--skip <list>] [--sudo] [--dry-run] [--parallel]'
   print ''
   print 'Commands:'
-  print '  outdated            Show outdated packages across detected managers'
+  print '  outdated            Show the available updates (default)'
   print '  check               Alias for outdated'
   print '  list                Alias for outdated'
-  print '  search <query>      Search package names across detected managers'
-  print '  upgrade             Run upgrades across selected managers'
+  print '  search <query>      Search for packages in all detected managers'
+  print '  upgrade             Upgrade the packages of the selected managers'
   print '  up                  Alias for upgrade'
   print '  update              Alias for upgrade'
-  print '  plan                Inventory available updates without resolving transactions'
-  print '  clean               Remove unused packages and manager-owned caches'
-  print '  managers            Show detected managers and alternates'
+  print '  plan                Show the available updates and install no packages'
+  print '  clean               Remove unused packages and the caches of the managers'
+  print '  managers            Show the active and the alternate managers'
   print '  help                Show this help text'
   print ''
-  print 'Flags:'
-  print '  --only <list>       Comma-separated manager IDs to include'
-  print '  --skip <list>       Comma-separated manager IDs to exclude'
-  print '  --sudo              Authorize privileged upgrade and cleanup backends'
-  print '  --dry-run           Inventory updates or preview cleanup without changing packages'
-  print '  --parallel          Run outdated, plan, and search queries at the same time'
+  print 'Options:'
+  print '  --only <list>       Use only these manager IDs. Put commas between them'
+  print '  --skip <list>       Do not use these manager IDs. Put commas between them'
+  print '  --sudo              Authorize upgrades and cleanup with root privileges'
+  print '  --dry-run           Show the updates or preview the cleanup. Change no packages'
+  print '  --parallel          Check or search all managers at the same time'
+  print '  -h, --help          Show this help text'
   print ''
   print 'Supported manager IDs:'
   print '  apt, dnf, pacman, paru, brew, flatpak, nix, npm'
   print ''
   print 'Examples:'
-  print '  upkg                                  # check for outdated packages'
-  print '  upkg search ripgrep                  # compare package search matches'
-  print '  upkg --only brew,npm                 # check selected managers'
-  print '  upkg plan                            # inventory updates'
-  print '  upkg upgrade --dry-run --only npm    # preview selected upgrades'
-  print '  upkg upgrade --sudo --only apt       # run a privileged backend'
-  print '  upkg clean --dry-run --only brew,npm # preview manager-owned cleanup'
+  print '  upkg                                 # show the available updates'
+  print '  upkg search ripgrep                  # search all detected managers'
+  print '  upkg --only brew,npm                 # check only Homebrew and npm'
+  print '  upkg plan                            # show the updates; install nothing'
+  print '  upkg upgrade --dry-run --only npm    # preview the npm upgrades'
+  print '  upkg upgrade --sudo --only apt       # upgrade the APT packages'
+  print '  upkg clean --dry-run --only brew,npm # preview the cleanup'
   print '  upkg clean --sudo --only apt         # remove unused APT data'
-  print '  upkg managers --only npm,flatpak     # inspect selected order'
+  print '  upkg managers --only npm,flatpak     # show the sequence of the managers'
   print ''
   print 'Notes:'
-  print '  - upkg with no command defaults to outdated'
-  print '  - search prints one compact table with a manager column'
-  print '  - plan and upgrade --dry-run inventory updates without installing packages'
-  print '  - queries and previews may contact the network and write caches'
-  print '  - clean mutates manager state; clean --dry-run previews without removing packages or caches'
-  print '  - summaries show elapsed time per manager and in total, including prompt waits'
-  print '  - upgrades never inject sudo automatically'
-  print '  - paru upgrades require explicit --sudo opt-in but still run unprefixed'
-  print '  - brew upgrades run unprefixed and stay in Homebrew user space'
-  print '  - npm upgrades stay user-space only; upkg will not recommend sudo npm'
+  print '  - search shows the results of all managers in one table'
+  print '  - plan and upgrade --dry-run show the updates but install no packages'
+  print '  - Checks, searches, and previews can use the network and write caches'
+  print '  - clean removes packages and caches. clean --dry-run removes nothing'
+  print '  - The summary time includes the time that a manager waits for your answer'
+  print '  - upkg uses sudo only if you give --sudo'
+  print '  - For paru, --sudo only gives permission. paru runs sudo itself'
+  print '  - brew and npm upgrades always run without sudo'
 }
 
 _upkg_search_usage() {
