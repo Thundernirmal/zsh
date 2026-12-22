@@ -334,8 +334,12 @@ _search_pick_collect() {
   if [[ $command_name == ft ]]; then
     # Validate file<NUL>line:text before previewing it. Split off just the
     # file and line, leaving tabs in the matching text intact and searchable.
+    # rg can append an unnumbered binary notice even after valid matches.
     rows=$("$@" | LC_ALL=C command sed -E '
-      /^[^\t\x00]+\x00[1-9][0-9]*:/!Q 65
+      /^[^\t\x00]+\x00[1-9][0-9]*:/!{
+        /^[^\x00]*: (WARNING: stopped searching binary file after match|binary file matches) \(found .*\)$/d
+        Q 65
+      }
       s/\x00([0-9]+):/\t\1\t/
     ')
     backend_status=$?

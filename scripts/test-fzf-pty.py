@@ -871,6 +871,30 @@ def run_pick_checks(zsh_bin: str, fzf_bin: str) -> None:
                 raise AssertionError(f"{command} accepted an ambiguous filename: {rendered!r}")
         print("ok: --pick rejects ambiguous filenames before opening fzf")
 
+        # Exercise both rg notices even on CI hosts with only grep installed.
+        # Notice-like text inside a numbered record is still a valid match.
+        notice = r'binary file matches (found "\0" byte around offset 0)'
+        warning = r'WARNING: stopped searching binary file after match (found "\0" byte around offset 100013)'
+        (failing / "rg").write_text(
+            "#!/bin/sh\n"
+            f"printf '%s\\n' './blob.dat: {warning}'\n"
+            f"printf './we:ird.txt\\0003:%s\\n' 'text: {notice}'\n"
+            f"printf '%s\\n' './direct.dat: {notice}'\n"
+        )
+        rendered = run_pick_scenario(
+            zsh_bin, fzf_bin, fixture, "ft --pick matches .", b"we:ird", b"\r",
+            {**env, "EDITOR": str(vim), "PATH": str(failing)},
+        )
+        if editor_args(log) != ["+3", "./we:ird.txt"] or "invalid search result" in rendered:
+            raise AssertionError(f"ft --pick lost a valid match among binary notices: {rendered}")
+        log.unlink(missing_ok=True)
+        (failing / "rg").write_text(f"#!/bin/sh\nprintf '%s\\n' './direct.dat: {notice}'\n")
+        rendered = run_pick_scenario(zsh_bin, fzf_bin, fixture, "ft --pick matches direct.dat",
+                                     None, None, {**env, "PATH": str(failing)})
+        if result_value(rendered, "RESULT_RC") != "1" or "no matches for 'matches'" not in rendered or editor_args(log):
+            raise AssertionError(f"ft --pick treated a binary notice as a match: {rendered}")
+        print("ok: ft --pick ignores binary notices but preserves matching text and line numbers")
+
 
 def run_fbr_query_checks(zsh_bin: str, fzf_bin: str) -> None:
     """fbr starts with the given words as its query; Enter takes the filtered row."""
