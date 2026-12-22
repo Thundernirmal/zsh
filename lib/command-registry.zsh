@@ -133,9 +133,9 @@ for _zsh_registry_id in "${_ZSH_HELP_ORDER[@]}"; do
     npkg-remove) _ZSH_COMMAND_CANONICAL[$_zsh_registry_id]=npkg ;;
   esac
   case $_zsh_registry_id in
-    extract|mkcd|gpr|gun|fkill|npkg-remove) _ZSH_COMMAND_MUTATION[$_zsh_registry_id]=write ;;
+    extract|mkcd|gpr|gun|fbr|fkill|npkg-remove) _ZSH_COMMAND_MUTATION[$_zsh_registry_id]=write ;;
     cgm|upkg|npkg|zwork) _ZSH_COMMAND_MUTATION[$_zsh_registry_id]=mixed ;;
-    ..|...|....|-|z|zi|croot|fbr|cgm-env|ztheme) _ZSH_COMMAND_MUTATION[$_zsh_registry_id]=session ;;
+    ..|...|....|-|z|zi|croot|cgm-env|ztheme) _ZSH_COMMAND_MUTATION[$_zsh_registry_id]=session ;;
   esac
 done
 unset _zsh_registry_id

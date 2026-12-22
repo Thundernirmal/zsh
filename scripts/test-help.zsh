@@ -112,6 +112,11 @@ test_catalogue() {
   assert_equals "${_ZSH_COMMAND_CANONICAL[gcount]}" gitcount 'alias metadata points to its canonical command' || return 1
   assert_equals "${_ZSH_COMMAND_CANONICAL[upkg-plan]}" upkg 'action metadata names its parent command' || return 1
   assert_equals "${_ZSH_COMMAND_MUTATION[fkill]}" write 'process signals carry a write category' || return 1
+  assert_equals "${_ZSH_COMMAND_MUTATION[fbr]}" write 'a branch checkout carries a write category' || return 1
+  for id in .. ... .... - z zi croot cgm-env ztheme; do
+    [[ ${_ZSH_COMMAND_MUTATION[$id]-} == session ]] || { print -u2 -- "not ok: $id keeps the session category"; return 1; }
+  done
+  print -- 'ok: commands that change only the shell keep the session category'
   assert_equals "${_ZSH_COMMAND_MUTATION[upkg]}" mixed 'package metadata does not mislabel all actions as read-only' || return 1
 
   before_count=${#_ZSH_HELP_ORDER[@]}
