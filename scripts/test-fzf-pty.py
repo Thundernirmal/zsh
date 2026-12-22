@@ -850,17 +850,35 @@ def run_pick_checks(zsh_bin: str, fzf_bin: str) -> None:
             raise AssertionError(f"ff --pick hid a backend failure: {rendered!r}")
         print("ok: ff --pick returns a failing backend's own status without opening fzf")
 
-        # A backend can fail after returning valid matches, e.g. a read error.
+        # ff keeps its failure status even after partial output.
         (failing / "fd").write_text("#!/bin/sh\nprintf './note one.txt\\0'\nexit 3\n")
-        (failing / "rg").write_text("#!/bin/sh\nprintf './note one.txt\\0001:alpha\\n'\nexit 2\n")
-        (failing / "rg").chmod(0o755)
+        failed_env = {**env, "EDITOR": str(vim), "PATH": str(failing)}
+        rendered = run_pick_scenario(zsh_bin, fzf_bin, fixture, "ff --pick note .", None, None, failed_env)
+        if result_value(rendered, "RESULT_RC") != "3" or "Search" in rendered or editor_args(log):
+            raise AssertionError(f"ff --pick hid a partial failure: {rendered!r}")
+
+        # A dangling symlink reliably causes a partial search even as root.
+        (fixture / "broken-link").symlink_to("missing-target")
+        for extra, key, expected in (({}, b"\r", ["+1", "./note one.txt"]),
+                                     ({"PATH": str(grep_only)}, b"\x1b", [])):
+            log.unlink(missing_ok=True)
+            rendered = run_pick_scenario(
+                zsh_bin, fzf_bin, fixture, "ft --pick --follow alpha .", b"note one", key,
+                {**env, "EDITOR": str(vim), **extra},
+            )
+            if "broken-link" not in rendered or "ft: warning: search incomplete" not in rendered:
+                raise AssertionError(f"ft --pick hid a partial search error: {rendered}")
+            if result_value(rendered, "RESULT_RC") != "0" or editor_args(log) != expected:
+                raise AssertionError(f"ft --pick mishandled partial results: {rendered}")
+        (fixture / "broken-link").unlink()
         (failing / "sed").symlink_to(shutil.which("sed"))
-        for command, status in (("ff --pick note .", "3"), ("ft --pick alpha .", "2")):
-            rendered = run_pick_scenario(zsh_bin, fzf_bin, fixture, command, None, None,
-                                         {**env, "PATH": str(failing)})
-            if result_value(rendered, "RESULT_RC") != status or "Search" in rendered or editor_args(log):
-                raise AssertionError(f"{command} hid a partial failure: {rendered!r}")
-        print("ok: --pick preserves backend failures even after partial results")
+        for output, status in (("", 2), ("./note one.txt\\0001:alpha\\n", 130)):
+            (failing / "rg").write_text(f"#!/bin/sh\nprintf '{output}'\nexit {status}\n")
+            (failing / "rg").chmod(0o755)
+            rendered = run_pick_scenario(zsh_bin, fzf_bin, fixture, "ft --pick alpha .", None, None, failed_env)
+            if result_value(rendered, "RESULT_RC") != str(status) or "Search" in rendered or editor_args(log):
+                raise AssertionError(f"ft --pick hid an empty failure or interruption: {rendered!r}")
+        print("ok: ft --pick warns on partial results and stops on cancellation or failure without matches")
 
         # Never turn a fragment of a path into a preview or editor target.
         (fixture / "broken\nname").write_text("ambiguous\n")
@@ -883,14 +901,14 @@ def run_pick_checks(zsh_bin: str, fzf_bin: str) -> None:
         )
         rendered = run_pick_scenario(
             zsh_bin, fzf_bin, fixture, "ft --pick matches .", b"we:ird", b"\r",
-            {**env, "EDITOR": str(vim), "PATH": str(failing)},
+            failed_env,
         )
         if editor_args(log) != ["+3", "./we:ird.txt"] or "invalid search result" in rendered:
             raise AssertionError(f"ft --pick lost a valid match among binary notices: {rendered}")
         log.unlink(missing_ok=True)
         (failing / "rg").write_text(f"#!/bin/sh\nprintf '%s\\n' './direct.dat: {notice}'\n")
         rendered = run_pick_scenario(zsh_bin, fzf_bin, fixture, "ft --pick matches direct.dat",
-                                     None, None, {**env, "PATH": str(failing)})
+                                     None, None, failed_env)
         if result_value(rendered, "RESULT_RC") != "1" or "no matches for 'matches'" not in rendered or editor_args(log):
             raise AssertionError(f"ft --pick treated a binary notice as a match: {rendered}")
         print("ok: ft --pick ignores binary notices but preserves matching text and line numbers")

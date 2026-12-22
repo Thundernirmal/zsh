@@ -320,13 +320,11 @@ _search_pick_require() {
 # result never shows an empty fzf. Usage: _search_pick_collect <ff|ft>
 # <pattern> <backend ...>. On success REPLY holds the rows.
 # Nothing matched prints "<command>: no matches for '<pattern>'" and returns 1;
-# a failed backend keeps its own status and stderr even after partial output.
+# ft can still offer validated rows after a search error (status 2).
 # Finish collecting before starting fzf. A forked shell stage exiting after
 # fzf takes over the terminal can reset its modes and swallow keys.
 _search_pick_collect() {
   emulate -L zsh
-  setopt localoptions pipefail
-
   local command_name=$1 pattern=$2 rows
   local -i backend_status
   shift 2
@@ -335,18 +333,23 @@ _search_pick_collect() {
     # Validate file<NUL>line:text before previewing it. Split off just the
     # file and line, leaving tabs in the matching text intact and searchable.
     # rg can append an unnumbered binary notice even after valid matches.
-    rows=$("$@" | LC_ALL=C command sed -E '
-      /^[^\t\x00]+\x00[1-9][0-9]*:/!{
-        /^[^\x00]*: (WARNING: stopped searching binary file after match|binary file matches) \(found .*\)$/d
-        Q 65
-      }
-      s/\x00([0-9]+):/\t\1\t/
-    ')
-    backend_status=$?
-    if (( backend_status == 65 )); then
+    "$@" | {
+      rows=$(LC_ALL=C command sed -E '
+        /^[^\t\x00]+\x00[1-9][0-9]*:/!{
+          /^[^\x00]*: (WARNING: stopped searching binary file after match|binary file matches) \(found .*\)$/d
+          Q 65
+        }
+        s/\x00([0-9]+):/\t\1\t/
+      ')
+    }
+    # Only the search may fail partially. Never use a failed parser's output.
+    local -a stages=( "${pipestatus[@]}" )
+    if (( stages[2] == 65 )); then
       print -u2 -r -- 'ft: invalid search result (check for tabs or newlines in filenames)'
       return 1
     fi
+    (( stages[2] == 0 )) || return ${stages[2]}
+    backend_status=${stages[1]}
   else
     rows=$("$@")
     backend_status=$?
@@ -368,7 +371,11 @@ _search_pick_collect() {
     fi
     return $backend_status
   fi
-  (( backend_status == 0 )) || return $backend_status
+  if [[ $command_name == ft && $backend_status == 2 ]]; then
+    print -u2 -r -- 'ft: warning: search incomplete; showing available matches'
+  elif (( backend_status != 0 )); then
+    return $backend_status
+  fi
   REPLY=$rows
 }
 
@@ -613,6 +620,7 @@ _ft_usage() {
   print 'Usage: ft [--pick] [--hidden] [--no-ignore] [--follow] [--fixed-strings] [--ignore-case] [--word-regexp] <pattern> [path]'
   print 'Search text with rg or grep. Use -F for literal text, -i to ignore case, or -w for whole words.'
   print -r -- '--pick chooses a matching line in fzf and opens its file at that line in $VISUAL or $EDITOR.'
+  print -r -- 'If some paths cannot be searched, --pick warns and shows the matches it found.'
   print 'The grep fallback already traverses hidden files and does not read ignore files.'
 }
 
