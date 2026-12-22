@@ -24,39 +24,138 @@ The configuration is for GNU/Linux. The `~/.zshrc` file of each machine sources 
 
 ## Setup and scope
 
-The repository is expected at `~/.config/zsh` because `init.zsh` loads modules from that fixed location:
+Read [Before you start](#before-you-start) first. Then do these steps:
+
+1. Clone a release into `~/.config/zsh`. `init.zsh` loads its modules from that fixed location.
+
+   ```sh
+   git clone --branch v2026.12.22 https://github.com/Thundernirmal/zsh.git "$HOME/.config/zsh"
+   ```
+
+   This command installs release `v2026.12.22`. For the newest tag, refer to the [latest release](https://github.com/Thundernirmal/zsh/releases/latest) and use its tag in the command.
+
+2. Add this block near the end of `~/.zshrc`:
+
+   ```zsh
+   # Only without Oh My Zsh or a different framework that runs compinit.
+   autoload -Uz compinit && compinit -i
+
+   if [ -r "$HOME/.config/zsh/init.zsh" ]; then
+     source "$HOME/.config/zsh/init.zsh"
+   fi
+   ```
+
+   - With Oh My Zsh, put the block after the line that sources `oh-my-zsh.sh`. Then the aliases and functions of this configuration have priority. Remove the `compinit` line, because Oh My Zsh runs `compinit`.
+   - Without a framework, keep the `compinit` line. It must run before `init.zsh`, or Tab completion does not know the commands.
+
+3. Start the shell again and examine the setup:
+
+   ```zsh
+   exec zsh
+   $HOME/.config/zsh/scripts/check-deps.sh
+   zdoctor
+   ```
+
+**This repository controls these items:**
+
+- Zsh options and history defaults
+- Aliases and functions
+- The integrations with zoxide, fzf, Nix and Secret Service, each with a guard
+- Small completion settings and the completions of the commands
+- The code that draws terminal output, `zhelp` and `tips`
+
+**These items stay in `~/.zshrc`:** frameworks, plugins, prompts, `PATH` and `compinit`. The configuration does not support shells other than Zsh.
+
+`init.zsh` skips a module that it cannot read, and it does not show a message. It also skips `62-cgm.zsh` if `secret-tool` is not installed at startup. If a function is missing, run `zdoctor`.
+
+### Before you start
+
+- The configuration operates only on GNU/Linux. It does not support macOS or BSD.
+- The minimum fzf version is 0.68.0. Some distributions supply an older version. In that case, install a version from the [fzf releases](https://github.com/junegunn/fzf/releases).
+- Install the other [required tools](#required-for-the-intended-setup).
+
+The configuration changes these items in your shell:
+
+| Item | Change |
+|---|---|
+| Aliases | It replaces `ls`, `ll`, `la`, `lt`, `grep` and `diff`. It also adds the other names in [Aliases](#aliases). |
+| History | It uses `~/.zsh_history` and shares the history between all open shells. To use a different file, set `ZSH_HISTFILE`. Refer to [History](#history). |
+| Keys | fzf uses Ctrl+T, Ctrl+R and Alt+C. Refer to [Keybindings](#keybindings). |
+| Shell options | It sets the options in [Options set by init.zsh](#options-set-by-initzsh). |
+
+If `~/.config/zsh` contains your own files, move them to a different location before you clone.
+
+### Update
+
+The correct steps are different for a release tag and for the `master` branch. To see which one you have, run this command:
 
 ```sh
-git clone https://github.com/Thundernirmal/zsh.git "$HOME/.config/zsh"
+git -C "$HOME/.config/zsh" status
 ```
 
-Source it near the end of `~/.zshrc`:
+**For a release tag**, the first line is `HEAD detached at v...` or `Not currently on any branch.` A clone of a tag has no active branch, so `git pull` does not operate. Select the new tag:
 
-```zsh
-if [ -r "$HOME/.config/zsh/init.zsh" ]; then
-  source "$HOME/.config/zsh/init.zsh"
-fi
+```sh
+cd "$HOME/.config/zsh"
+git fetch --tags
+git tag --list 'v*' --sort=-v:refname | head -n 1
 ```
 
-Source it after Oh My Zsh so these aliases and functions take precedence. Without a framework, run `compinit` first so Tab completion registers:
+The last command prints the newest tag. Use that tag in this command:
 
-```zsh
-autoload -Uz compinit && compinit -i
+```sh
+git checkout v2026.12.22
 ```
 
-Reload and verify:
+**For the `master` branch**, the first line is `On branch master`. Pull the new commits:
+
+```sh
+git -C "$HOME/.config/zsh" pull --ff-only
+```
+
+Then start the shell again and examine the setup:
 
 ```zsh
 exec zsh
-$HOME/.config/zsh/scripts/check-deps.sh
 zdoctor
 ```
 
-**Managed here:** Zsh options and history defaults, aliases and functions, guarded zoxide/fzf/Nix/Secret Service integrations, lightweight completion tuning and command completions, terminal UI helpers, `zhelp`, and `tips`.
+An update does not change `workspaces.local.conf`, the history or the credentials. If you changed other files in the directory, Git can stop the update. Then commit or stash your changes and try again.
 
-**Left in `~/.zshrc`:** frameworks/plugins, prompts, `PATH`, `compinit`, and non-Zsh shells.
+### Remove
 
-Unreadable modules are skipped quietly, and `62-cgm.zsh` is skipped whenever `secret-tool` is absent at startup. Run `zdoctor` if a feature is silently missing.
+1. Copy `~/.config/zsh/workspaces.local.conf` to a different location if you want to keep your workspace names.
+2. If you used `cgm`, delete the credentials that you do not want to keep. You cannot do this with `cgm` after you remove the configuration.
+
+   ```zsh
+   cgm list
+   cgm delete <name ...>
+   ```
+
+3. Remove the source block from `~/.zshrc`. Also remove the `ZSH_*` settings of this configuration. If you added the `compinit` line only for this configuration, you can also remove it.
+4. Start the shell again:
+
+   ```zsh
+   exec zsh
+   ```
+
+5. Delete the directory. This also deletes `workspaces.local.conf` and all other local changes in it.
+
+   ```sh
+   rm -rf "$HOME/.config/zsh"
+   ```
+
+6. Close the open terminals. They can contain functions and fzf settings of the configuration until you open them again.
+
+These items stay on your machine after you delete the directory:
+
+| Item | Location | What you can do |
+|---|---|---|
+| fzf and zoxide caches | `${XDG_CACHE_HOME:-~/.cache}/zsh/` | Delete the directory. |
+| `npkg` cache | `${XDG_CACHE_HOME:-~/.cache}/npkg/` | Delete the directory. |
+| Names of the `cgm` credentials | `${XDG_DATA_HOME:-~/.local/share}/cgm/` | Delete the directory after you delete the credentials. |
+| Values of the `cgm` credentials | Secret Service | Use `cgm delete <name ...>` before you remove the configuration. |
+| History | `~/.zsh_history`, or the `ZSH_HISTFILE` location | Keep the file. It contains your command history, and Zsh continues to use it. |
 
 ## Module layout
 
