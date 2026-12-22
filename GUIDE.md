@@ -188,7 +188,7 @@ The large implementations are in fixed files below `lib/` and `functions/`. Zsh 
 
 ## Dependencies
 
-Check tool availability at any time:
+You can find the missing tools at any time:
 
 ```sh
 $HOME/.config/zsh/scripts/check-deps.sh
@@ -196,36 +196,40 @@ $HOME/.config/zsh/scripts/check-deps.sh
 
 ### Required for the intended setup
 
-| Command | Used for |
+| Tool | Use |
 |---|---|
 | `zsh` | Shell and module syntax |
-| `git` | Git helpers and `fbr` |
-| `curl` | `weather`, `headers`, and `myip` |
+| `git` | Git commands and `fbr` |
+| `curl` | `weather`, `headers` and `myip` |
 | `ss` | `ports` |
-| `lsd` | Preferred file listing |
-| `zoxide` | `z` and `zi` navigation |
-| `fzf` 0.68.0+ | Keybindings and every fuzzy picker |
+| `lsd` | Preferred file lists |
+| `zoxide` | Navigation with `z` and `zi` |
+| `fzf` 0.68.0+ | Key bindings and all pickers |
 
-`fzf` must report a stable numeric version of at least `0.68.0`. Missing, prerelease, malformed, or older builds fail the check and disable fuzzy workflows (there is no reduced UI for older versions). If your distro ships an older build, upgrade from a newer package source or follow the [official fzf installation instructions](https://github.com/junegunn/fzf#installation), then restart the shell.
+`fzf` must report a stable numeric version of `0.68.0` or newer. If the version is missing, older, a prerelease or not valid, the check fails and all pickers are disabled. There is no smaller picker for older versions.
+
+If your distribution supplies an older version, use a newer package source or the [official fzf installation instructions](https://github.com/junegunn/fzf#installation). Then restart the shell.
 
 ### Optional integrations and fallbacks
 
-| Command | Effect when present | Fallback or absence behavior |
+| Tool | Effect when it is installed | Behavior when it is not installed |
 |---|---|---|
-| `bat` / `batcat` | Highlighted `bcat`, `peek`, and file previews | `bcat` is undefined; `peek` and previews use `sed` |
-| `tree` | `lt` and directory previews without `lsd` | Previews use `ls`; `lt` is undefined without `lsd` or `tree` |
-| `fd` / `fdfind` | Faster `ff` search | GNU `find` |
-| `rg` | Faster `ft` content search | Recursive `grep` |
-| `checkupdates` (`pacman-contrib`) + `fakeroot` | Fresh Pacman inventories via a private database | Falls back to labelled cached `pacman -Qu`; if `checkupdates` is installed but fails, the check fails rather than switching to cached data |
-| `setsid` (`util-linux`) | Isolated captured package queries | Captured queries report a missing prerequisite |
-| `jq` | `npkg refresh`, `npkg outdated`, compact `npkg list`, and Nix pickers | Those workflows are unavailable; basic Nix commands still work |
-| `secret-tool` | Enables `cgm` at startup | `62-cgm.zsh` is skipped |
-| `gdbus` | `cgm check` and `zdoctor --secrets` health probe | Health probe explains missing tool; storage and loading still work |
-| `nix` | Enables `npkg` and the `upkg` Nix backend | Nix commands stay undefined |
-| `nix-collect-garbage` | `upkg clean --only nix` | Nix cleanup reports a failure |
-| `unzip`, `unrar`, `7z`/`7zz`/`7za`, `unxz`, `unzstd`, etc. | Format-specific archive extraction | `extract` reports the missing tool on use |
+| `bat` / `batcat` | Syntax colors in `bcat`, `peek` and file previews | `bcat` is not defined. `peek` and the previews use `sed`. |
+| `tree` | `lt` and directory previews without `lsd` | The previews use `ls`. `lt` is not defined without `lsd` or `tree`. |
+| `fd` / `fdfind` | Faster `ff` search | `ff` uses GNU `find`. |
+| `rg` | Faster `ft` search | `ft` uses recursive `grep`. |
+| `checkupdates` (`pacman-contrib`) and `fakeroot` | Current Pacman updates from a private database | `upkg` uses cached `pacman -Qu` and shows the label "cached". If `checkupdates` is installed but fails, the check fails. It does not change to cached data. |
+| `setsid` (`util-linux`) | Isolated captured package queries | These queries report that the tool is missing. |
+| `jq` | `npkg refresh`, `npkg outdated`, the compact `npkg list` and the Nix pickers | These functions are not available. The basic Nix commands continue to operate. |
+| `secret-tool` | `cgm` at startup | `init.zsh` skips `62-cgm.zsh`. |
+| `gdbus` | The Secret Service check in `cgm check` and `zdoctor --secrets` | The check tells you that the tool is missing. You can store and load credentials without it. |
+| `nix` | `npkg` and the Nix part of `upkg` | The Nix commands are not defined. |
+| `nix-collect-garbage` | `upkg clean --only nix` | The Nix cleanup reports a failure. |
+| `unzip`, `unrar`, `7z`/`7zz`/`7za`, `unxz`, `unzstd` and similar tools | `extract` for the related archive type | `extract` tells you which tool is missing. |
 
-On Arch, install fresh Pacman inventory support with `sudo pacman -S pacman-contrib fakeroot`. On Debian and Ubuntu, `batcat` and `fdfind` are detected automatically—no wrappers are needed. Package managers (`apt`, `dnf`, `pacman`, `paru`, `brew`, `flatpak`, `nix`, `npm`) are detected at runtime rather than treated as setup dependencies.
+On Arch, use `sudo pacman -S pacman-contrib fakeroot` to get current Pacman updates in `upkg`. On Debian and Ubuntu, the configuration finds `batcat` and `fdfind` automatically. You do not have to make a link or a wrapper.
+
+The package managers are not setup dependencies. `upkg` finds `apt`, `dnf`, `pacman`, `paru`, `brew`, `flatpak`, `nix` and `npm` when it runs.
 
 ## Terminal output modes
 
