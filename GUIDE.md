@@ -233,58 +233,62 @@ The package managers are not setup dependencies. `upkg` finds `apt`, `dnf`, `pac
 
 ## Terminal output modes
 
-Dashboards use the rich themed renderer only when all five conditions hold:
+A command uses rich output only when all five conditions are true:
 
-- stdout is a terminal
-- `TERM` is set and not `dumb`
-- locale is UTF-8
-- terminal width is at least 60 columns
-- `NO_COLOR` is unset
+- Standard output is a terminal.
+- `TERM` is set and is not `dumb`.
+- The locale is UTF-8.
+- The terminal has a minimum width of 60 columns.
+- `NO_COLOR` is not set.
 
-Otherwise output falls back to deterministic plain text. Rich output is for humans—pipe a command, set `NO_COLOR=1`, or pass `--plain` (where supported) when scripting.
+If one condition is false, the command uses plain output. Plain output is always the same for the same data. Rich output is for people. In a script, use a pipe, set `NO_COLOR=1`, or use `--plain` with a command that supports it.
 
-In rich output, table cells that exceed their column width are shortened in the middle with `...`, while `label: value` panel rows wrap at word boundaries with a `│` continuation gutter. Plain output keeps rows on single lines.
+In rich output, a table cell that is wider than its column has `...` in the middle. A row with `label: value` continues on the next line between two words, after a `│` character. Plain output keeps each row on one line.
 
 | Setting | Default | Effect |
 |---|---|---|
-| `ZSH_UI_THEME` | `terminal` | Dashboard palette (`terminal`, `catppuccin-mocha`, `catppuccin-latte`, `nord`, `gruvbox-dark`, or `custom`) |
-| `ZSH_FZF_THEME` | *(empty)* | Inherits `ZSH_UI_THEME`, or set a built-in name / `custom` to theme fzf separately |
-| `ZSH_FZF_LAYOUT` | `compact` | Finder frame size: `compact`, `roomy`, or `minimal` |
-| `ZSH_FZF_EXTRA_OPTS` | *(empty)* | Extra fzf options appended after managed defaults and inherited `FZF_DEFAULT_OPTS` |
-| `ZSH_UI_GLYPHS` | `auto` | Symbol tier: `auto`, `nerd`, `unicode`, or `ascii` |
-| `ZSH_UI_CUSTOM_COLORS` | *(unset)* | Associative array of all 15 semantic roles for `custom` |
-| `NO_COLOR` | *(unset)* | Forces plain dashboards and no-color fzf without disabling fuzzy interaction |
-| `NO_NERD_FONT` | *(unset)* | Downgrades Nerd Font glyphs to ordinary Unicode without affecting color |
-| `zhelp --plain` | — | Forces plain output for `zhelp` |
+| `ZSH_UI_THEME` | `terminal` | Palette of the rich output: `terminal`, `catppuccin-mocha`, `catppuccin-latte`, `nord`, `gruvbox-dark` or `custom` |
+| `ZSH_FZF_THEME` | *(empty)* | Palette of the pickers. If it is empty, the pickers use `ZSH_UI_THEME`. Set a built-in name or `custom` to use a different palette. |
+| `ZSH_FZF_LAYOUT` | `compact` | Size of the picker frame: `compact`, `roomy` or `minimal` |
+| `ZSH_FZF_EXTRA_OPTS` | *(empty)* | More fzf options. They come after the managed defaults and the inherited `FZF_DEFAULT_OPTS`. |
+| `ZSH_UI_GLYPHS` | `auto` | Type of symbols: `auto`, `nerd`, `unicode` or `ascii` |
+| `ZSH_UI_CUSTOM_COLORS` | *(not set)* | Associative array with all 15 semantic roles for `custom` |
+| `NO_COLOR` | *(not set)* | Sets plain output and fzf without color. The pickers continue to operate. |
+| `NO_NERD_FONT` | *(not set)* | Replaces Nerd Font glyphs with usual Unicode symbols. It does not change the color. |
+| `zhelp --plain` | — | Sets plain output for `zhelp` |
 
-Set theme variables before sourcing `init.zsh`. Invalid names or malformed custom palettes fall back to `terminal` safely without evaluating input.
+Set the theme variables before the line that sources `init.zsh`. If a name or a custom palette is not valid, the configuration uses `terminal`. It does not run the input as code.
 
 ### Built-ins, color depth, and glyphs
 
-| Theme | Intent | Notes |
+| Theme | Type | Notes |
 |---|---|---|
-| `terminal` | Terminal-owned | Default; uses terminal foreground/background and named ANSI accents |
-| `catppuccin-mocha` | Dark | Adapted from [Catppuccin](https://catppuccin.com/palette/) |
-| `catppuccin-latte` | Light | Explicit light theme; terminal background brightness is never guessed |
-| `nord` | Dark | Muted cool palette adapted from [Nord](https://github.com/nordtheme/nord) |
-| `gruvbox-dark` | Dark | Warm, higher-contrast palette adapted from [Gruvbox](https://github.com/morhetz/gruvbox) |
+| `terminal` | Colors of the terminal | Default. It uses the foreground and background of the terminal and the named ANSI colors. |
+| `catppuccin-mocha` | Dark | From [Catppuccin](https://catppuccin.com/palette/) |
+| `catppuccin-latte` | Light | You must select this light theme. The configuration does not try to find the brightness of the terminal background. |
+| `nord` | Dark | Cool palette with low saturation, from [Nord](https://github.com/nordtheme/nord) |
+| `gruvbox-dark` | Dark | Warm palette with more contrast, from [Gruvbox](https://github.com/morhetz/gruvbox) |
 
-Color depth is chosen without terminal queries or subprocesses: truecolor when `COLORTERM` is `truecolor` or `24bit`, 256-color when `TERM` contains `256color`, and ANSI otherwise.
+The configuration selects the color depth without a terminal query or a subprocess:
 
-Glyph selection is independent of color:
+- Truecolor, if `COLORTERM` is `truecolor` or `24bit`
+- 256 colors, if `TERM` contains `256color`
+- ANSI colors in all other conditions
+
+The selection of glyphs does not depend on the color:
 
 | Mode | Behavior |
 |---|---|
-| `auto` | Nerd Font icons in UTF-8 locales; ordinary Unicode if `NO_NERD_FONT=1`; ASCII outside UTF-8 |
-| `nerd` | Nerd Font icons plus Unicode structure symbols (still downgraded to Unicode if `NO_NERD_FONT=1`) |
-| `unicode` | Ordinary Unicode only, no private-use glyphs |
+| `auto` | Nerd Font icons in UTF-8 locales. Usual Unicode if `NO_NERD_FONT=1`. ASCII in all other locales. |
+| `nerd` | Nerd Font icons and Unicode lines. If `NO_NERD_FONT=1`, it also changes to Unicode. |
+| `unicode` | Usual Unicode only, without private-use glyphs |
 | `ascii` | ASCII symbols only |
 
-Use `ztheme current` to inspect the resolved glyph tier and sample symbols. Status and selection states always keep text or symbol cues rather than relying on color alone.
+Use `ztheme current` to see the selected type of glyphs and some example symbols. The status and the selection always have text or a symbol. They do not use only color.
 
 ### Custom palette contract
 
-Define all 15 semantic roles as six-digit hex values (without `#`) before sourcing `init.zsh`:
+Define all 15 semantic roles before the line that sources `init.zsh`. Each value has six hexadecimal digits, without `#`:
 
 ```zsh
 typeset -gA ZSH_UI_CUSTOM_COLORS=(
@@ -308,46 +312,48 @@ typeset -g ZSH_UI_THEME=custom
 typeset -g ZSH_FZF_THEME=''
 ```
 
-Validation is atomic: missing, extra, or malformed keys cause startup to fall back to `terminal`. Values are treated strictly as data (never evaluated or loaded from disk/network).
+The configuration accepts the full palette or none of it. If a key is missing, unknown or not valid, startup uses `terminal`. The values are only data. The configuration does not run them, and it does not load a palette from a disk or a network.
 
 ### Finder layout and option precedence
 
-| Layout | Height & padding | Preview at 100+ cols | Preview below 100 cols |
+| Layout | Height and padding | Preview with 100 columns or more | Preview with less than 100 columns |
 |---|---|---|---|
-| `compact` | `60%`, padding `0,1` | right `50%` | down `40%` |
-| `roomy` | `80%`, padding `1,2` | right `55%` | down `45%` |
-| `minimal` | `45%`, padding `0,1` | right `45%` | down `35%` |
+| `compact` | `60%`, padding `0,1` | right `50%` | below `40%` |
+| `roomy` | `80%`, padding `1,2` | right `55%` | below `45%` |
+| `minimal` | `45%`, padding `0,1` | right `45%` | below `35%` |
 
-Every layout uses a single rounded outer frame with a picker label in the top border, a `Search` divider under the input, and a footer divider at the bottom. Heights are percentage requests capped by terminal size and fzf's minimum height; on very short terminals (under ~12 rows), enlarge the window or hide previews with Ctrl+P. Previews open below the list below 100 columns and on the right from 100 columns upward, and adapt on terminal resize.
+Each layout has one round outer frame. The name of the picker is in the top border. A `Search` line is below the input, and a second line is above the footer.
 
-fzf options layer in this order (later wins):
+The height is a percentage of the terminal. The terminal size and the minimum height of fzf set its limits. If the terminal has less than approximately 12 rows, make the window larger or hide the preview with Ctrl+P. When you change the terminal size, the preview moves to the correct position.
 
-1. Repository-managed chrome and semantic palette
-2. Captured inherited `FZF_DEFAULT_OPTS`
+The picker uses the fzf options in this sequence. A later option has priority:
+
+1. The frame and the semantic palette of this configuration
+2. The inherited `FZF_DEFAULT_OPTS`
 3. `ZSH_FZF_EXTRA_OPTS`
-4. Widget, completion, zoxide, or picker-specific arguments (plus their captured inherited options)
-5. Final `--no-color` when `NO_COLOR` is set
+4. The arguments of the widget, completion, zoxide or picker, and their inherited options
+5. `--no-color`, if `NO_COLOR` is set
 
-Inherited options are captured once without duplicating managed flags across re-sourcing or nested shells. `ztheme current` reports whether an external fzf option layer is active.
+The configuration records the inherited options one time only. Thus the managed options do not occur two times when you source the files again or start a nested shell. `ztheme current` tells you if external fzf options are active.
 
 ### Theme discovery and session switching
 
-`ztheme` inspects or switches themes in pure Zsh:
+`ztheme` shows and changes themes. It uses only Zsh code:
 
 ```zsh
-ztheme list                 # list built-ins and mark active/default themes
-ztheme current              # show active theme, layout, glyphs, depth, and option layers
-ztheme show nord            # display role values (with color swatches in rich terminals)
-ztheme use nord             # switch dashboards and future fzf launches for this session
-ztheme reset                # restore terminal defaults and clear ZSH_FZF_THEME override
-ztheme export nord          # print ~/.zshrc assignments (never edits files)
+ztheme list                 # show the built-in themes, the active theme and the default
+ztheme current              # show the theme, layout, glyphs, color depth and option layers
+ztheme show nord            # show the value of each role, with color samples in rich output
+ztheme use nord             # use a theme for output and new pickers in this session
+ztheme reset                # use the terminal defaults and clear ZSH_FZF_THEME
+ztheme export nord          # print the assignments for ~/.zshrc; does not edit a file
 ```
 
-- `use` and `reset` apply only to the current session and future picker launches. `use` preserves an explicit `ZSH_FZF_THEME` override; `reset` clears it.
-- Invalid names, invalid custom palettes, or failed option refreshes return nonzero without altering the active theme.
-- To persist a choice, paste `ztheme export <name>` above `source "$HOME/.config/zsh/init.zsh"` in `~/.zshrc`. Exporting `custom` prints the full `ZSH_UI_CUSTOM_COLORS` array.
+- `use` and `reset` change only the current session and the pickers that you open later. `use` keeps your value of `ZSH_FZF_THEME`. `reset` clears it.
+- If a name or palette is not valid, or if the update of the fzf options fails, the exit status is not zero. The active theme does not change.
+- To keep a theme, run `ztheme export <name>`. Paste the output in `~/.zshrc`, above `source "$HOME/.config/zsh/init.zsh"`. For `custom`, the output contains the full `ZSH_UI_CUSTOM_COLORS` array.
 
-Filesystem- and environment-derived labels in `dusage`, `bigfiles`, `path`, `ports`, and package search tables are sanitized before measuring or printing—control bytes become visible escapes (`\n`, `\t`, `\e`, `\x7f`, etc.) while printable Unicode is preserved.
+`dusage`, `bigfiles`, `path`, `ports` and the package search tables show text from the file system or the environment. These commands first replace each control byte with a visible code, such as `\n`, `\t`, `\e` or `\x7f`. Printable Unicode does not change.
 
 ## Shell options and history
 
