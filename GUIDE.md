@@ -423,15 +423,15 @@ All open shells share the history. Zsh does not save a command that starts with 
 
 ## Completion
 
-Global completion styles (`50-completion.zsh`) stay intentionally minimal for speed:
+`50-completion.zsh` sets only a small number of global styles, because completion must be fast:
 
-- Case-insensitive command and filename matching
-- Repeated slash cleanup (`squeeze-slashes`)
-- Process details for `kill <Tab>`
+- Commands and file names match without regard to letter case.
+- `squeeze-slashes` reads two or more slashes as one slash.
+- `kill <Tab>` shows details of the processes.
 
-Heavy menu selection, grouped listings, and global colored completion lists are omitted to keep Tab fast.
+There is no menu selection, group list or global color in the completion lists. These functions make Tab slower.
 
-Command-specific completions (`66-compdefs.zsh`) cover all 26 public commands:
+`66-compdefs.zsh` adds completions for all 26 public commands:
 
 ```zsh
 upkg      npkg       cgm        ztheme     zhelp      zdoctor
@@ -441,12 +441,13 @@ path      ports      myip       weather    gitcount   fanprofile
 zwork     zmachine
 ```
 
-- `zwork` completes names with paths from both files after `go`, `path`, `run`, or `--pick` and offers commands after `run NAME`. `zmachine compare` completes filenames.
-- `npkg` and `cgm` completions register only when their commands are defined.
-- No-argument helpers (`croot`, `path`, `myip`, `weather`, `gitcount`, `fanprofile`) show a `no arguments` hint on Tab; type `-` first to complete `-h`/`--help`.
-- `upkg --only` and `--skip` offer only managers detected on this machine (marking active managers vs alternates `available via --only`).
-- `npkg` completion reads any existing offline attribute cache, and `cgm` completion reads the name-only catalogue. Pressing Tab never invokes a package manager or Nix, refreshes caches, contacts Secret Service, or retrieves secrets.
-- If `compinit` has not run before `init.zsh`, `66-compdefs.zsh` is a quiet no-op.
+- `zwork` completes the workspace names after `go`, `path`, `run` or `--pick`. It shows the paths from the two workspace files. After `run NAME`, it completes commands. `zmachine compare` completes file names.
+- The completions for `npkg` and `cgm` are available only when these commands are defined.
+- `croot`, `path`, `myip`, `weather`, `gitcount` and `fanprofile` have no arguments. For these commands, Tab shows the text `no arguments`. To complete `-h` or `--help`, type `-` first.
+- `upkg --only` and `--skip` show only the package managers on this machine. An active manager has the label `active`. An alternate manager has the label `available via --only`.
+- `npkg` completion reads the attribute cache if it exists. `cgm` completion reads only the names of the credentials.
+- Tab does not start a package manager or Nix. It does not update a cache, connect to Secret Service or read a credential value.
+- If `compinit` did not run before `init.zsh`, `66-compdefs.zsh` does nothing and shows no message.
 
 ## Command discovery
 
