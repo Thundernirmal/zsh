@@ -453,55 +453,85 @@ zwork     zmachine
 
 ### zhelp
 
-`zhelp` searches public functions, aliases, and multi-step action entries:
+`zhelp` searches the public functions, the aliases and the subcommands that have their own entry:
 
 ```zsh
-zhelp                  # interactive fzf palette, or plain table
-zhelp package          # search catalogue fields
-zhelp upkg             # exact command record
-zhelp --all npkg       # include unavailable commands
-zhelp --plain file     # deterministic plain output
-zhelp -- --network     # find a flag in command usage
+zhelp                  # open the picker, or print a plain table
+zhelp package          # search the catalogue
+zhelp upkg             # show the entry of one command
+zhelp --all npkg       # include commands that are not available
+zhelp --plain file     # print plain output
+zhelp -- --network     # find an option in the usage text
 zhelp --help
 ```
 
-- **Availability filtering:** By default, commands unavailable on this machine are hidden; plain listings note how many were hidden and point to `zhelp --all`. If a query matches only unavailable commands, `zhelp` names them, suggests `zhelp --all <query>`, and returns 1. Disabled global aliases report `opt-in; export ZSH_GLOBAL_ALIASES=1 before startup`.
-- **Search and ranking:** Queries match anywhere inside command names (`kill` finds `fkill`) and at word boundaries in categories, summaries, and usage strings (never examples). Exact name matches rank first, then prefix matches, name substrings, and remaining matches. Multi-word queries match as a phrase (`zhelp cgm env` finds `cgm-env`). When nothing matches, up to five `Close matches:` are suggested.
-- **Action entries:** `upkg-plan`, `npkg-remove`, `cgm-env`, `cgm-status`, and `cgm-check` expose common subcommand workflows and disappear when their parent command is unavailable (`cgm-check` additionally requires `gdbus` even when `cgm` is available).
-- **Interactive palette:** Shows aligned command, category, and summary columns. Pressing Enter places the editable example in the command buffer without executing it. A CLI query seeds the filter. When only the usage text matches, the row shows that syntax in place of the summary. Clear the search box to browse the full eligible catalogue. Ctrl+P toggles usage previews, Ctrl+/ toggles wrapping, and Escape leaves the buffer unchanged. Falls back to plain output when fzf or a terminal is unavailable.
+**Available commands**
+
+- By default, `zhelp` does not show commands that are not available on this machine. A plain list tells you how many commands it does not show, and it refers to `zhelp --all`.
+- If a query finds only commands that are not available, `zhelp` shows their names and returns 1. It also tells you to use `zhelp --all <query>`.
+- A disabled global alias shows the text `disabled; export ZSH_GLOBAL_ALIASES=1 before startup`.
+
+**Search**
+
+- A query finds text at all positions in a command name. For example, `kill` finds `fkill`.
+- In the category, the summary and the usage text, a query finds text only at the start of a word. `zhelp` does not search the examples.
+- The sequence of the results is: the exact name, names that start with the query, names that contain the query, then all other results.
+- `zhelp` reads two or more words as one phrase. For example, `zhelp cgm env` finds `cgm-env`.
+- If there is no result, `zhelp` shows a maximum of five names after `Close matches:`.
+
+**Subcommand entries**
+
+`upkg-plan`, `npkg-remove`, `cgm-env`, `cgm-status` and `cgm-check` are entries for frequent subcommands. They are available only when their parent command is available. `cgm-check` is available only if `gdbus` is also installed.
+
+**Picker**
+
+- The picker shows the command, the category and the summary in columns.
+- Enter puts the example on the command line, where you can edit it. `zhelp` does not run it.
+- If you give a query, the picker starts with it. Clear the search text to see all available commands.
+- If only the usage text contains the query, the row shows the usage text and not the summary.
+- Ctrl+P shows or hides the usage preview. Ctrl+/ changes the line wrap. Escape closes the picker and does not change the command line.
+- Without fzf or a terminal, `zhelp` prints plain output.
 
 ### tips
 
-`tips` prints short, actionable reminders filtered to the tools installed on your machine (hook-free and loaded on first use):
+`tips` prints short tips for the tools on your machine. It loads on first use and does not add a hook:
 
 ```text
-tip: Run mkcd <dir> to create and enter a directory
+tip: Run mkcd <dir> to make a directory and go into it
 ```
 
 | Command | Result |
 |---|---|
-| `tips` | One random tip, never repeating the previous tip in this session |
-| `tips --all` | Every tip available on this machine, one per line |
-| `tips <query>` | Case-insensitive phrase search across available tips |
-| `tips --help` | Show usage |
+| `tips` | One random tip. It does not show the same tip two times in sequence. |
+| `tips --all` | All tips for this machine, one on each line |
+| `tips <query>` | The tips that contain the phrase. The search ignores letter case. |
+| `tips --help` | The usage text |
 
-Unmatched queries print `tips: no tips matched: <query>` to stderr and return 1.
+If no tip contains the query, `tips` prints `tips: no tips matched: <query>` to standard error and returns 1.
 
 ### zdoctor
 
-`zdoctor` diagnoses setup and integration health without modifying anything:
+`zdoctor` finds problems in the setup and the integrations. It does not change anything:
 
 ```zsh
 zdoctor              # local checks only
-zdoctor --network    # also probe myip and weather endpoints
-zdoctor --secrets    # also ping Secret Service via gdbus (never reads values)
+zdoctor --network    # also connect to the myip and weather endpoints
+zdoctor --secrets    # also ping Secret Service through gdbus; reads no values
 zdoctor --help
 ```
 
-- Checks the `~/.config/zsh` install path, module readability, `compinit` readiness, required and optional tools, `fzf >= 0.68.0`, glyph resolution, output mode (with plain-mode reason), and integration status (`fzf`, `zoxide`, `cgm`, `npkg`, global aliases).
-- Each line is prefixed with `ok:`, `warning:`, `fail:`, or `note:` (styled in rich terminals; bare lines when piped). Returns nonzero if any failure is present; warnings alone return 0.
-- A blocked fzf integration fails even if the binary version is valid; an unchecked integration (such as in `zsh -i -c`) is reported as a note.
-- `--network` respects `ZSH_HTTP_CONNECT_TIMEOUT` and `ZSH_HTTP_MAX_TIME`. `--secrets` sends only a D-Bus `Peer.Ping` and never unlocks or reads credentials.
+`zdoctor` examines these items:
+
+- The install path `~/.config/zsh`, the modules that it can read, and `compinit`
+- The required and optional tools, and the minimum fzf version 0.68.0
+- The glyphs, the output mode and the cause of plain output
+- The status of `fzf`, `zoxide`, `cgm`, `npkg` and the global aliases
+
+Each line starts with `ok:`, `warning:`, `fail:` or `note:`. Rich output adds color to these words. If there is a failure, the exit status is not zero. If there are only warnings, the exit status is 0.
+
+- If the fzf integration is blocked, the check fails, also when the fzf version is correct. If the shell did not start the integration, for example in `zsh -i -c`, `zdoctor` prints a note.
+- `--network` uses `ZSH_HTTP_CONNECT_TIMEOUT` and `ZSH_HTTP_MAX_TIME`.
+- `--secrets` sends only a D-Bus `Peer.Ping`. It does not unlock Secret Service or read credentials.
 
 ## Aliases
 
