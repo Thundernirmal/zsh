@@ -104,7 +104,7 @@ test_catalogue() {
   done
   print -- 'ok: every catalogue entry has concise required help fields'
 
-  assert_equals "${_ZSH_HELP_SUMMARY[upkg]}" 'Check, search, upgrade, and clean detected managers' 'upkg help summary is concise and includes cleanup' || return 1
+  assert_equals "${_ZSH_HELP_SUMMARY[upkg]}" 'Find updates and search, upgrade, or clean up packages' 'upkg help summary is concise and includes cleanup' || return 1
   assert_equals "${_ZSH_HELP_USAGE[weather]}" 'weather' 'weather help does not promise an unsupported location argument' || return 1
   assert_equals "${_ZSH_HELP_DEPS[peek]}" 'bat, batcat, or sed' 'peek help names its real fallback' || return 1
   assert_equals "${_ZSH_HELP_USAGE[ztheme]}" 'ztheme <list|current|show|use|reset|export> [theme]' 'ztheme help exposes every public subcommand' || return 1
@@ -127,10 +127,11 @@ test_catalogue() {
 }
 
 test_matching() {
+  local word
   _zsh_help_matches PACKAGES 1
   assert_equals "${(j: :)reply}" 'upkg upkg-plan npkg npkg-remove' 'query matching is case-insensitive across categories' || return 1
 
-  _zsh_help_matches 'recursively by size' 1
+  _zsh_help_matches 'largest files' 1
   assert_equals "${(j: :)reply}" 'bigfiles' 'query matching searches summaries' || return 1
 
   _zsh_help_matches '[signal]' 1
@@ -170,7 +171,11 @@ test_matching() {
   _zsh_help_matches theme 1
   assert_equals "${(j: :)reply}" ztheme 'theme finds ztheme' || return 1
   _zsh_help_matches search 1
-  assert_equals "${(j: :)reply[1,5]}" 'grep ff ft upkg tips' 'search keeps finding the search commands in registry order' || return 1
+  assert_equals "${(j: :)reply}" 'grep ff ft upkg npkg tips' 'search keeps finding the search commands in registry order' || return 1
+  for word in untar unzip archive; do
+    _zsh_help_matches $word 1
+    assert_equals "${(j: :)reply}" extract "$word finds extract by its summary" || return 1
+  done
   _zsh_help_matches Git 1
   assert_equals "${(j: :)reply}" 'gitcount croot glog gpr gun gcount fbr' 'Git ranks the name match first, then the Git category' || return 1
   _zsh_help_matches '[signal]' 1
@@ -205,13 +210,13 @@ test_plain_rendering_and_availability() {
 
   output=$(zhelp --plain --all -)
   assert_status "$?" 0 'zhelp - looks up the - alias' || return 1
-  assert_contains "$output" 'Return to the previous directory' 'zhelp - shows the record that completion offers' || return 1
+  assert_contains "$output" 'Go back to the previous directory' 'zhelp - shows the record that completion offers' || return 1
 
   output=$(zhelp --plain --all package)
-  assert_contains "$output" 'Manage Nix profiles; helper commands support --help [needs nix; jq and fzf 0.68.0+ for optional workflows]' '--all lists explain unavailable command requirements inline' || return 1
+  assert_contains "$output" 'Add, remove, search, and upgrade packages in a Nix profile [needs nix; jq and fzf 0.68.0+ for optional workflows]' '--all lists explain unavailable command requirements inline' || return 1
 
   output=$(zhelp --plain --all upkg)
-  assert_contains "$output" 'upkg: Check, search, upgrade, and clean detected managers' 'exact lookup renders a concise command summary' || return 1
+  assert_contains "$output" 'upkg: Find updates and search, upgrade, or clean up packages' 'exact lookup renders a concise command summary' || return 1
   assert_contains "$output" 'Usage:   upkg [command] [args] [flags]' 'exact lookup renders command usage' || return 1
   assert_contains "$output" 'Example: upkg search ripgrep --only=apt,nix' 'exact lookup renders the catalogue example' || return 1
 
@@ -224,7 +229,7 @@ test_plain_rendering_and_availability() {
   assert_contains "$output" 'Status:  unavailable (needs nix; jq and fzf 0.68.0+ for optional workflows)' '--all labels unavailable command requirements' || return 1
 
   output=$(zhelp --plain --all cgm)
-  assert_contains "$output" 'cgm: Store and load shell credentials securely' 'cgm has a concise help record' || return 1
+  assert_contains "$output" 'cgm: Store credentials and load them into this shell' 'cgm has a concise help record' || return 1
   assert_contains "$output" 'Status:  unavailable (needs secret-tool and a Secret Service provider)' 'cgm help explains its optional dependency' || return 1
 
   command mkdir -p -- "$fakebin"
@@ -286,13 +291,13 @@ test_hidden_matches_and_reasons() {
   unalias G 2>/dev/null
   unalias -g G NE 2>/dev/null
   output=$(zhelp --plain --all NE)
-  assert_contains "$output" 'Status:  unavailable (opt-in; export ZSH_GLOBAL_ALIASES=1 before startup)' 'a global alias that is not defined reports the opt-in setting' || return 1
+  assert_contains "$output" 'Status:  unavailable (disabled; export ZSH_GLOBAL_ALIASES=1 before startup)' 'a global alias that is not defined reports the setting' || return 1
   assert_not_contains "$output" 'needs none' 'a global alias never reports a dependency that does not apply' || return 1
   output=$(zhelp --plain --all G 2>&1)
   assert_contains "$output" 'ZSH_GLOBAL_ALIASES=1' 'list rows give the global alias reason' || return 1
   assert_not_contains "$output" '[needs grep]' 'list rows no longer blame grep for an undefined global alias' || return 1
   output=$(zhelp --plain NE 2>&1)
-  assert_contains "$output" 'zhelp: command is unavailable: NE (opt-in; export ZSH_GLOBAL_ALIASES=1 before startup)' 'the unavailable message gives the global alias reason' || return 1
+  assert_contains "$output" 'zhelp: command is unavailable: NE (disabled; export ZSH_GLOBAL_ALIASES=1 before startup)' 'the unavailable message gives the global alias reason' || return 1
   _zsh_help_unavailable_reason npkg
   assert_equals "$REPLY" 'needs nix; jq and fzf 0.68.0+ for optional workflows' 'tool-backed commands keep their dependency reason' || return 1
 }
@@ -300,7 +305,7 @@ test_hidden_matches_and_reasons() {
 test_action_entries_and_browsing() {
   local output count eligible row_log fakebin="$tmp_dir/browse-fakebin" old_path=$PATH
 
-  _zsh_help_matches 'inventory available updates' 1
+  _zsh_help_matches 'available updates' 1
   assert_equals "${(j: :)reply}" 'upkg-plan' 'action entries expose package inventories by task' || return 1
   _zsh_help_matches 'load credentials' 1
   assert_equals "${(j: :)reply}" 'cgm-env' 'action entries expose credential loading by task' || return 1
@@ -509,7 +514,7 @@ test_tip_capabilities() (
     print -r -- '#!/bin/sh' > "$fixture_dir/$manager"
     command chmod +x "$fixture_dir/$manager"
     output=$(PATH=$fixture_dir "$zsh_bin" -dfc 'source "$1"; print -rl -- "${_zsh_tip_pool[@]}"' zsh "$repo_dir/lib/tips-catalogue.zsh") || return 1
-    assert_contains "$output" 'Run upkg plan and compare per-manager elapsed times' "elapsed tip works with $manager alone" || return 1
+    assert_contains "$output" 'Run upkg plan and compare the elapsed time of each package manager' "elapsed tip works with $manager alone" || return 1
     assert_not_contains "$output" '--only=brew,npm' "elapsed tip does not require missing managers with $manager alone" || return 1
     [[ $output != *'plain scalars with cgm'* ]] || return 1
     case $manager in
@@ -530,7 +535,7 @@ test_tip_capabilities() (
   [[ $output == *'Run checkupdates'* ]] || return 1
   command rm -f -- "$fixture_dir"/*(N)
   output=$(PATH=$fixture_dir "$zsh_bin" -dfc 'source "$1"; print -rl -- "${_zsh_tip_pool[@]}"' zsh "$repo_dir/lib/tips-catalogue.zsh") || return 1
-  assert_not_contains "$output" 'per-manager elapsed times' 'elapsed tip is absent without a supported manager' || return 1
+  assert_not_contains "$output" 'compare the elapsed time' 'elapsed tip is absent without a supported manager' || return 1
   print 'ok: manager and credential tips require their own capabilities'
 )
 
@@ -557,6 +562,15 @@ test_tips_are_concise() {
         ;;
     esac
   done
+
+  # Default installation: a tip must not name a palette that does not exist.
+  output=$(print -rl -- "${_zsh_tip_pool[@]}")
+  assert_contains "$output" 'Use ZSH_UI_CUSTOM_COLORS to set all 15 colors, then run ztheme use custom' 'the custom palette tip names the setting that it needs' || return 1
+  output=$(<"$repo_dir/lib/tips-catalogue.zsh")
+  assert_contains "$output" 'Press Ctrl+P in zi to hide or show' 'the zi tip agrees with the toggle-preview binding' || return 1
+  assert_not_contains "$output" 'Ctrl-' 'tips write each key combination with a plus sign' || return 1
+  assert_not_contains "$output" 'OPENAI_KEY' 'credential tips use the variable name that the tools read' || return 1
+  assert_not_contains "$(<"$repo_dir/lib/command-registry.zsh")" 'OPENAI_KEY' 'credential examples use the variable name that the tools read' || return 1
 
   functions[_ui_plain_mode]='return 0'
   local -a full_pool=( "${_zsh_tip_pool[@]}" )

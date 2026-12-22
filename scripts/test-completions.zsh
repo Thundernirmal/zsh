@@ -178,14 +178,14 @@ test_static_values() {
   values=( "${reply[@]}" )
   assert_equals "${(j: :)values}" 'outdated check list search upgrade up update plan clean managers help' 'upkg commands match the public interface' || return 1
   assert_unique 'upkg command values are unique' "${values[@]}" || return 1
-  assert_equals "${_ZSH_UPKG_COMMAND_SPECS[9]}" 'clean:Remove unused packages and manager-owned caches' 'upkg completion describes cleanup explicitly' || return 1
+  assert_equals "${_ZSH_UPKG_COMMAND_SPECS[9]}" 'clean:Remove unused packages and the caches of the managers' 'upkg completion describes cleanup explicitly' || return 1
 
   spec_values "${_ZSH_UPKG_FLAGS[@]}"
   values=( "${reply[@]}" )
   assert_equals "${(j: :)values}" '--only --skip --sudo --dry-run --parallel --help' 'upkg flags match the public interface' || return 1
   assert_unique 'upkg flag values are unique' "${values[@]}" || return 1
-  assert_equals "${_ZSH_UPKG_FLAGS[3]}" '--sudo:Authorize privileged upgrade and cleanup backends' 'upkg sudo completion describes cleanup authorization' || return 1
-  assert_equals "${_ZSH_UPKG_FLAGS[4]}" '--dry-run:Inventory updates or preview cleanup without changing packages' 'upkg dry-run completion covers cleanup previews' || return 1
+  assert_equals "${_ZSH_UPKG_FLAGS[3]}" '--sudo:Authorize upgrades and cleanup with root privileges' 'upkg sudo completion describes cleanup authorization' || return 1
+  assert_equals "${_ZSH_UPKG_FLAGS[4]}" '--dry-run:Show the updates or preview the cleanup; change no packages' 'upkg dry-run completion covers cleanup previews' || return 1
 
   assert_equals "${(j: :)_ZSH_UPKG_MANAGERS}" 'apt dnf pacman paru brew flatpak nix npm' 'upkg manager IDs match the supported backends' || return 1
   assert_unique 'upkg manager IDs are unique' "${_ZSH_UPKG_MANAGERS[@]}" || return 1
@@ -618,7 +618,7 @@ test_search_and_query_completion() (
     words=( ${=words} '' )
     captured_specs=()
     _zsh_find_helper || return 1
-    [[ ${(j: :)captured_specs} == *'--pick[choose a result in fzf and open it in the editor]'* ]] || {
+    [[ ${(j: :)captured_specs} == *'--pick[select a match in a picker and open it in the editor]'* ]] || {
       print -u2 -- "not ok: ${words[1]} completion offers --pick"
       return 1
     }
@@ -632,7 +632,7 @@ test_search_and_query_completion() (
   words=(tips '')
   captured_specs=()
   _zsh_tips || return 1
-  [[ ${(j: :)captured_specs} == *'--all[list every tip'* ]] || { print -u2 -- 'not ok: tips completion offers --all'; return 1; }
+  [[ ${(j: :)captured_specs} == *'--all[show all tips'* ]] || { print -u2 -- 'not ok: tips completion offers --all'; return 1; }
   print -- 'ok: tips completion offers --all and free search text'
   words=(fbr '')
   captured_specs=()

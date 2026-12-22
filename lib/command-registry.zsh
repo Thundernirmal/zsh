@@ -54,71 +54,71 @@ _zsh_help_register() {
 }
 
 # Navigation
-_zsh_help_register '..' Navigation 'Move up one directory' '..' '..' none alias none
-_zsh_help_register '...' Navigation 'Move up two directories' '...' '...' none alias none
-_zsh_help_register '....' Navigation 'Move up three directories' '....' '....' none alias none
-_zsh_help_register '-' Navigation 'Return to the previous directory' '-' '-' none alias none
-_zsh_help_register z Navigation 'Jump with zoxide' 'z <query>' 'z projects' zoxide function zoxide
-_zsh_help_register zi Navigation 'Pick a zoxide directory' 'zi [query]' 'zi projects' 'zoxide and fzf 0.68.0+' function zoxide-fzf
-_zsh_help_register zwork Navigation 'Save, enter, or run commands in named workspaces' 'zwork [list|--pick [query ...]|check|save NAME|go NAME|path NAME|run NAME COMMAND ...]' 'zwork run shell git status' 'fzf 0.68.0+ for --pick' function none
-_zsh_help_register mkcd Navigation 'Create a directory and enter it' 'mkcd <directory>' 'mkcd new-project' none function none
-_zsh_help_register croot Navigation 'Enter the Git repository root' 'croot' 'croot' git function git
+_zsh_help_register '..' Navigation 'Go up one directory' '..' '..' none alias none
+_zsh_help_register '...' Navigation 'Go up two directories' '...' '...' none alias none
+_zsh_help_register '....' Navigation 'Go up three directories' '....' '....' none alias none
+_zsh_help_register '-' Navigation 'Go back to the previous directory' '-' '-' none alias none
+_zsh_help_register z Navigation 'Go to a directory that you visited before' 'z <query>' 'z projects' zoxide function zoxide
+_zsh_help_register zi Navigation 'Select a directory that you visited before and go to it' 'zi [query]' 'zi projects' 'zoxide and fzf 0.68.0+' function zoxide-fzf
+_zsh_help_register zwork Navigation 'Go to a saved workspace (directory), or run a command in it' 'zwork [list|--pick [query ...]|check|save NAME|go NAME|path NAME|run NAME COMMAND ...]' 'zwork run shell git status' 'fzf 0.68.0+ for --pick' function none
+_zsh_help_register mkcd Navigation 'Make a directory and go into it' 'mkcd <directory>' 'mkcd new-project' none function none
+_zsh_help_register croot Navigation 'Go to the root directory of the Git repository' 'croot' 'croot' git function git
 
 # Files and search
-_zsh_help_register ls Files 'List directory contents' 'ls [path]' 'ls' 'lsd or GNU ls' alias none
-_zsh_help_register ll Files 'List all entries with details' 'll [path]' 'll' 'lsd or GNU ls' alias none
-_zsh_help_register la Files 'List entries including hidden files' 'la [path]' 'la' 'lsd or GNU ls' alias none
-_zsh_help_register lt Files 'Show a three-level directory tree' 'lt [path]' 'lt' 'lsd or tree' alias none
-_zsh_help_register bcat Files 'Print files with bat highlighting' 'bcat <file>' 'bcat README.md' 'bat or batcat' alias none
-_zsh_help_register extract Files 'Unpack a supported archive' 'extract [--keep] [--destination <dir>] <archive>' 'extract archive.tar.gz' 'tar; format-specific unpackers when needed' function none
-_zsh_help_register peek Files 'Preview the first 200 lines of a file' 'peek <file>' 'peek README.md' 'bat, batcat, or sed' function peek
-_zsh_help_register dusage Files 'Rank immediate entries by disk usage' 'dusage [path] [count]' 'dusage . 10' 'GNU du and find' function disk
-_zsh_help_register bigfiles Files 'Rank files recursively by size' 'bigfiles [path] [count]' 'bigfiles . 10' 'GNU find and du' function disk
-_zsh_help_register grep Search 'Search text with automatic colour' 'grep <pattern> [file ...]' 'grep TODO README.md' 'grep with --color=auto support' alias none
-_zsh_help_register diff Files 'Compare files with automatic colour' 'diff <file-a> <file-b>' 'diff before.txt after.txt' 'diff with --color=auto support' alias none
-_zsh_help_register ff Search 'Find files by name; --pick opens a match' 'ff [--pick] [options] <pattern> [path]' 'ff config .' 'fd, fdfind, or find; fzf 0.68.0+ for --pick' function file-search
-_zsh_help_register ft Search 'Search file contents; --pick opens a match' 'ft [--pick] [-w|--word-regexp] [options] <pattern> [path]' 'ft TODO .' 'rg or grep; fzf 0.68.0+ for --pick' function text-search
+_zsh_help_register ls Files 'Show the contents of a directory' 'ls [path]' 'ls' 'lsd or GNU ls' alias none
+_zsh_help_register ll Files 'Show all entries with details' 'll [path]' 'll' 'lsd or GNU ls' alias none
+_zsh_help_register la Files 'Show all entries, also the hidden entries' 'la [path]' 'la' 'lsd or GNU ls' alias none
+_zsh_help_register lt Files 'Show a directory tree with a maximum of three levels' 'lt [path]' 'lt' 'lsd or tree' alias none
+_zsh_help_register bcat Files 'Show a file with syntax colors' 'bcat <file>' 'bcat README.md' 'bat or batcat' alias none
+_zsh_help_register extract Files 'Extract an archive (untar, unzip); can remove a .gz input' 'extract [--keep] [--destination <dir>] <archive>' 'extract archive.tar.gz' 'tar; format-specific unpackers when needed' function none
+_zsh_help_register peek Files 'Show the first 200 lines of a file' 'peek <file>' 'peek README.md' 'bat, batcat, or sed' function peek
+_zsh_help_register dusage Files 'Show which directory entries use the most disk space' 'dusage [path] [count]' 'dusage . 10' 'GNU du and find' function disk
+_zsh_help_register bigfiles Files 'Find the largest files below a path' 'bigfiles [path] [count]' 'bigfiles . 10' 'GNU find and du' function disk
+_zsh_help_register grep Search 'Search text and show the matches in color' 'grep <pattern> [file ...]' 'grep TODO README.md' 'grep with --color=auto support' alias none
+_zsh_help_register diff Files 'Compare two files and show the differences in color' 'diff <file-a> <file-b>' 'diff before.txt after.txt' 'diff with --color=auto support' alias none
+_zsh_help_register ff Search 'Find files by name; use --pick to open a match' 'ff [--pick] [options] <pattern> [path]' 'ff config .' 'fd, fdfind, or find; fzf 0.68.0+ for --pick' function file-search
+_zsh_help_register ft Search 'Search text in files; use --pick to open a match' 'ft [--pick] [-w|--word-regexp] [options] <pattern> [path]' 'ft TODO .' 'rg or grep; fzf 0.68.0+ for --pick' function text-search
 
 # Git
-_zsh_help_register glog Git 'Graph the latest 20 commits' 'glog' 'glog' git alias git
-_zsh_help_register gpr Git 'Pull with rebase' 'gpr' 'gpr' git alias git
-_zsh_help_register gun Git 'Undo the latest commit; keep changes staged' 'gun' 'gun' git alias git
-_zsh_help_register gitcount Git 'Count non-merge commits by contributor' 'gitcount' 'gitcount' git function git
-_zsh_help_register gcount Git 'Alias for gitcount' 'gcount' 'gcount' git alias git
-_zsh_help_register fbr Git 'Pick a branch; enter its worktree or check it out' 'fbr [query]' 'fbr feat' 'git and fzf 0.68.0+' function git-fzf
+_zsh_help_register glog Git 'Show the last 20 commits as a graph' 'glog' 'glog' git alias git
+_zsh_help_register gpr Git 'Pull the current branch and rebase your commits' 'gpr' 'gpr' git alias git
+_zsh_help_register gun Git 'Undo the last commit and keep its changes staged' 'gun' 'gun' git alias git
+_zsh_help_register gitcount Git 'Count commits by contributor, without merge commits' 'gitcount' 'gitcount' git function git
+_zsh_help_register gcount Git 'Count commits by contributor (same as gitcount)' 'gcount' 'gcount' git alias git
+_zsh_help_register fbr Git 'Select a branch, then check it out or enter its worktree' 'fbr [query]' 'fbr feat' 'git and fzf 0.68.0+' function git-fzf
 
 # System
-_zsh_help_register weather System 'Show the default HTTPS forecast' 'weather' 'weather' curl function curl
-_zsh_help_register fkill System 'Pick processes and send a signal' 'fkill [--all] [signal]' 'fkill 15' 'ps and fzf 0.68.0+' function process-fzf
-_zsh_help_register headers System 'Print response headers after redirects' 'headers <url>' 'headers https://example.com' curl function curl
-_zsh_help_register fanprofile System 'Show the laptop performance profile' 'fanprofile' 'fanprofile' 'Linux ACPI or ASUS WMI profile interface' function fan-profile
-_zsh_help_register ports System 'Show listening sockets and processes' 'ports [port|process]' 'ports 8080' ss function ss
-_zsh_help_register myip System 'Show the public IP address' 'myip' 'myip' curl function curl
-_zsh_help_register path System 'List PATH entries' 'path' 'path' none function none
+_zsh_help_register weather System 'Get a short weather forecast from wttr.in' 'weather' 'weather' curl function curl
+_zsh_help_register fkill System 'Select processes, then stop them or send a signal' 'fkill [--all] [signal]' 'fkill 15' 'ps and fzf 0.68.0+' function process-fzf
+_zsh_help_register headers System 'Show the HTTP headers of a URL and of each redirect' 'headers <url>' 'headers https://example.com' curl function curl
+_zsh_help_register fanprofile System 'Show the performance profile of the laptop' 'fanprofile' 'fanprofile' 'Linux ACPI or ASUS WMI profile interface' function fan-profile
+_zsh_help_register ports System 'Show listening sockets and the processes that use them' 'ports [port|process]' 'ports 8080' ss function ss
+_zsh_help_register myip System 'Get your public IP address from ifconfig.me' 'myip' 'myip' curl function curl
+_zsh_help_register path System 'Show each entry of PATH on its own line' 'path' 'path' none function none
 
 # Credentials
-_zsh_help_register cgm Security 'Store and load shell credentials securely' 'cgm <command> [credential ...]' 'cgm env OPENAI_KEY' 'secret-tool and a Secret Service provider' function secret-tool
-_zsh_help_register cgm-env Security 'Load credentials into this shell' 'cgm env <name ...>' 'cgm env OPENAI_KEY' 'secret-tool and a Secret Service provider' action secret-tool
-_zsh_help_register cgm-status Security 'Check exported credential names' 'cgm status' 'cgm status' 'secret-tool' action secret-tool
-_zsh_help_register cgm-check Security 'Check Secret Service health without values' 'cgm check' 'cgm check' 'secret-tool and gdbus' action secret-health
+_zsh_help_register cgm Security 'Store credentials and load them into this shell' 'cgm <command> [credential ...]' 'cgm env OPENAI_API_KEY' 'secret-tool and a Secret Service provider' function secret-tool
+_zsh_help_register cgm-env Security 'Load credentials into this shell' 'cgm env <name ...>' 'cgm env OPENAI_API_KEY' 'secret-tool and a Secret Service provider' action secret-tool
+_zsh_help_register cgm-status Security 'Show which saved names are exported in this shell' 'cgm status' 'cgm status' 'secret-tool' action secret-tool
+_zsh_help_register cgm-check Security 'Make sure that Secret Service responds; reads no values' 'cgm check' 'cgm check' 'secret-tool and gdbus' action secret-health
 
 # Packages and meta helpers
-_zsh_help_register upkg Packages 'Check, search, upgrade, and clean detected managers' 'upkg [command] [args] [flags]' 'upkg search ripgrep --only=apt,nix' 'a supported package manager' function package-manager
-_zsh_help_register upkg-plan Packages 'Inventory available updates' 'upkg plan [--only <list>]' 'upkg plan' 'a supported package manager' action package-manager
-_zsh_help_register npkg Packages 'Manage Nix profiles; helper commands support --help' 'npkg <command> [args]' 'npkg search ripgrep' 'nix; jq and fzf 0.68.0+ for optional workflows' function nix
+_zsh_help_register upkg Packages 'Find updates and search, upgrade, or clean up packages' 'upkg [command] [args] [flags]' 'upkg search ripgrep --only=apt,nix' 'a supported package manager' function package-manager
+_zsh_help_register upkg-plan Packages 'Show available updates; installs no packages' 'upkg plan [--only <list>]' 'upkg plan' 'a supported package manager' action package-manager
+_zsh_help_register npkg Packages 'Add, remove, search, and upgrade packages in a Nix profile' 'npkg <command> [args]' 'npkg search ripgrep' 'nix; jq and fzf 0.68.0+ for optional workflows' function nix
 _zsh_help_register npkg-remove Packages 'Remove packages from the Nix profile' 'npkg remove [package ...]' 'npkg remove' 'nix; jq and fzf 0.68.0+ for optional workflows' action nix
-_zsh_help_register G Meta 'Pipe command output to grep' '<command> G <pattern>' 'git log --oneline G fix' grep alias grep
-_zsh_help_register L Meta 'Pipe command output to less' '<command> L' 'git diff L' less alias less
-_zsh_help_register W Meta 'Pipe command output to a line count' '<command> W' 'git log --oneline W' wc alias wc
-_zsh_help_register H Meta 'Pipe command output to head' '<command> H' 'git log --oneline H' head alias head
-_zsh_help_register T Meta 'Pipe command output to tail' '<command> T' 'git log --oneline T' tail alias tail
-_zsh_help_register NE Meta 'Suppress stderr for one command' '<command> NE' 'optional-command NE' none alias none
-_zsh_help_register NUL Meta 'Suppress stdout and stderr for one command' '<command> NUL' 'noisy-command NUL' none alias none
-_zsh_help_register zmachine Meta 'Compare shell setup across machines' 'zmachine [show|snapshot|compare FILE]' 'zmachine show' none function none
-_zsh_help_register zdoctor Meta 'Diagnose setup and integration status' 'zdoctor [--network] [--secrets]' 'zdoctor' none function none
-_zsh_help_register tips Meta 'Print a random tip, list them all, or search them' 'tips [--all | <query>]' 'tips git' none function none
-_zsh_help_register ztheme Meta 'Inspect or switch shared terminal themes' 'ztheme <list|current|show|use|reset|export> [theme]' 'ztheme use nord' none function none
-_zsh_help_register zhelp Meta 'Find commands and queue an example' 'zhelp [--all] [--plain] [query]' 'zhelp package' 'fzf 0.68.0+ for the optional interactive palette' function none
+_zsh_help_register G Meta 'Filter command output with grep' '<command> G <pattern>' 'git log --oneline G fix' grep alias grep
+_zsh_help_register L Meta 'Show command output in less' '<command> L' 'git diff L' less alias less
+_zsh_help_register W Meta 'Count the lines of command output' '<command> W' 'git log --oneline W' wc alias wc
+_zsh_help_register H Meta 'Show the first lines of command output' '<command> H' 'git log --oneline H' head alias head
+_zsh_help_register T Meta 'Show the last lines of command output' '<command> T' 'git log --oneline T' tail alias tail
+_zsh_help_register NE Meta 'Hide the standard error of one command' '<command> NE' 'optional-command NE' none alias none
+_zsh_help_register NUL Meta 'Hide all output of one command' '<command> NUL' 'noisy-command NUL' none alias none
+_zsh_help_register zmachine Meta 'Compare the shell setup of two machines' 'zmachine [show|snapshot|compare FILE]' 'zmachine show' none function none
+_zsh_help_register zdoctor Meta 'Find problems in the setup and in its tools' 'zdoctor [--network] [--secrets]' 'zdoctor' none function none
+_zsh_help_register tips Meta 'Show a random tip, show all tips, or search the tips' 'tips [--all | <query>]' 'tips git' none function none
+_zsh_help_register ztheme Meta 'Show or change the color theme of output and pickers' 'ztheme <list|current|show|use|reset|export> [theme]' 'ztheme use nord' none function none
+_zsh_help_register zhelp Meta 'Find a command and put an example on the command line' 'zhelp [--all] [--plain] [query]' 'zhelp package' 'fzf 0.68.0+ for the optional picker' function none
 
 # Canonical command and mutation category are descriptive metadata, never an
 # authorization mechanism. Mixed commands require their own argument checks.

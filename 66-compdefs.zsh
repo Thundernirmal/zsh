@@ -10,25 +10,25 @@ if (( $+functions[compdef] )); then
   source "${${(%):-%N}:A:h}/lib/upkg-registry.zsh"
 
   typeset -ga _ZSH_UPKG_COMMAND_SPECS=(
-    'outdated:Show outdated packages'
+    'outdated:Show the available updates'
     'check:Alias for outdated'
     'list:Alias for outdated'
-    'search:Search package names'
-    'upgrade:Upgrade selected packages'
+    'search:Search for packages'
+    'upgrade:Upgrade the packages of the selected managers'
     'up:Alias for upgrade'
     'update:Alias for upgrade'
-    'plan:Inventory available updates'
-    'clean:Remove unused packages and manager-owned caches'
-    'managers:Show detected managers and alternates'
-    'help:Show usage help'
+    'plan:Show the available updates and install no packages'
+    'clean:Remove unused packages and the caches of the managers'
+    'managers:Show the active and the alternate managers'
+    'help:Show the help text'
   )
   typeset -ga _ZSH_UPKG_FLAGS=(
-    '--only:Include comma-separated manager IDs'
-    '--skip:Exclude comma-separated manager IDs'
-    '--sudo:Authorize privileged upgrade and cleanup backends'
-    '--dry-run:Inventory updates or preview cleanup without changing packages'
-    '--parallel:Run outdated, plan, and search queries at the same time'
-    '--help:Show usage help'
+    '--only:Use only these manager IDs; put commas between them'
+    '--skip:Do not use these manager IDs; put commas between them'
+    '--sudo:Authorize upgrades and cleanup with root privileges'
+    '--dry-run:Show the updates or preview the cleanup; change no packages'
+    '--parallel:Check or search all managers at the same time'
+    '--help:Show the help text'
   )
   typeset -ga _ZSH_EXTRACT_EXTENSIONS=(
     tar.bz2 tar.gz tar.xz tar.zst tar.lzma tar.lz bz2 rar gz xz lzma zst tar tbz tbz2 tgz txz tzst zip Z 7z
@@ -36,35 +36,35 @@ if (( $+functions[compdef] )); then
   typeset -ga _ZSH_ZTHEME_COMMAND_SPECS=(
     'list:List built-in themes'
     'current:Show active session settings'
-    'show:Show semantic role values'
-    'use:Apply a theme to this shell session'
-    'reset:Restore the terminal theme for this session'
-    'export:Print safe settings for ~/.zshrc'
+    'show:Show the color of each semantic role'
+    'use:Use a theme in this shell session'
+    'reset:Set the terminal theme for this session again'
+    'export:Print the settings for ~/.zshrc'
   )
   typeset -ga _ZSH_ZTHEME_NAMES=( "${_ZSH_UI_THEME_NAMES[@]}" )
   typeset -ga _ZSH_NPKG_COMMAND_SPECS=(
     'add:Add packages or open the package picker'
     'install:Alias for add'
     'i:Alias for add'
-    'find:Fuzzy-pick cached nixpkgs attributes'
+    'find:Select packages from the cache of nixpkgs attributes'
     'pick:Alias for find'
     'fzf:Alias for find'
-    'search:Search nixpkgs with descriptions'
+    'search:Search nixpkgs and show the descriptions'
     's:Alias for search'
-    'list:List packages in the current profile'
+    'list:Show the packages in the current profile'
     'ls:Alias for list'
     'remove:Remove packages or open the removal picker'
     'rm:Alias for remove'
     'uninstall:Alias for remove'
     'delete:Alias for remove'
-    'outdated:Compare installed and evaluated Nix outputs'
+    'outdated:Compare the installed and the evaluated Nix outputs'
     'check:Alias for outdated'
     'diff:Alias for outdated'
-    'refresh:Rebuild the cached nixpkgs attribute index'
-    'upgrade:Upgrade all or selected packages'
+    'refresh:Build the cache of nixpkgs attributes again'
+    'upgrade:Upgrade all packages or the packages that you name'
     'up:Alias for upgrade'
     'update:Alias for upgrade'
-    'help:Show usage help'
+    'help:Show the help text'
   )
   typeset -gA _ZSH_NPKG_COMPLETION_CACHE_DATA
   typeset -gA _ZSH_NPKG_COMPLETION_CACHE_PATH_KEYS
@@ -75,14 +75,14 @@ if (( $+functions[compdef] )); then
   typeset -gi _ZSH_NPKG_COMPLETION_BUILD_COUNT=${_ZSH_NPKG_COMPLETION_BUILD_COUNT:-0}
   if (( $+functions[cgm] )); then
     typeset -ga _ZSH_CGM_COMMAND_SPECS=(
-      'set:Securely store or replace one credential'
-      'list:List saved names without retrieving values'
-      'status:Show saved names and current-shell loaded state'
-      'check:Check Secret Service availability without retrieving values'
-      'env:Load credentials into the current shell'
-      'unset:Remove variables from the current shell'
-      'delete:Delete stored credentials and unset them here'
-      'help:Show usage help'
+      'set:Store or replace one credential'
+      'list:Show the saved names; does not read the values'
+      'status:Show which saved names are exported in this shell'
+      'check:Make sure that Secret Service responds; reads no values'
+      'env:Load credentials into this shell'
+      'unset:Remove variables from this shell'
+      'delete:Delete stored credentials and remove them from this shell'
+      'help:Show the help text'
     )
   fi
 
@@ -114,9 +114,9 @@ if (( $+functions[compdef] )); then
 
     _arguments -C -s \
       '(-h --help)'{-h,--help}'[show usage help]' \
-      '--only=[include comma-separated manager IDs]:manager list:_zsh_upkg_managers' \
-      '--skip=[exclude comma-separated manager IDs]:manager list:_zsh_upkg_managers' \
-      '--sudo[authorize privileged upgrade and cleanup backends]' \
+      '--only=[use only these manager IDs]:manager list:_zsh_upkg_managers' \
+      '--skip=[do not use these manager IDs]:manager list:_zsh_upkg_managers' \
+      '--sudo[authorize upgrades and cleanup with root privileges]' \
       "--dry-run[${_ZSH_UPKG_FLAGS[(r)--dry-run:*]#*:}]" \
       "--parallel[${_ZSH_UPKG_FLAGS[(r)--parallel:*]#*:}]" \
       '1:upkg command:->command' \
@@ -339,7 +339,7 @@ if (( $+functions[compdef] )); then
     local context state state_descr line
     typeset -A opt_args
 
-    _arguments -C '(-h --help)'{-h,--help}'[show usage]' '--keep[preserve compressed input]' '--destination=[extract into an existing directory]:directory:_directories' '1:archive file:->archive' '*: :_message "no additional arguments"' && return 0
+    _arguments -C '(-h --help)'{-h,--help}'[show usage]' '--keep[keep the compressed file]' '--destination=[extract into an existing directory]:directory:_directories' '1:archive file:->archive' '*: :_message "no additional arguments"' && return 0
     [[ $state == archive ]] && _files -g "*.(${(j:|:)_ZSH_EXTRACT_EXTENSIONS})"
   }
 
@@ -354,12 +354,12 @@ if (( $+functions[compdef] )); then
   _zsh_find_helper() {
     local search_root=_directories
     local -a search_flags
-    search_flags=( '--pick[choose a result in fzf and open it in the editor]' '--hidden[include hidden entries]' '--no-ignore[include ignored entries]' '--follow[follow symlinks]' )
+    search_flags=( '--pick[select a match in a picker and open it in the editor]' '--hidden[include hidden entries]' '--no-ignore[include ignored entries]' '--follow[follow symlinks]' )
     if [[ ${words[1]} == ff ]]; then
       search_flags+=( '--no-hidden[exclude hidden entries]' '--no-follow[do not follow symlinks]' )
     else
       search_root=_files
-      search_flags+=( '--word-regexp[match whole words]' '-w[match whole words]' '--fixed-strings[match literal text]' '-F[match literal text]' '--ignore-case[ignore letter case]' '-i[ignore letter case]' )
+      search_flags+=( '--word-regexp[find whole words only]' '-w[find whole words only]' '--fixed-strings[use the pattern as literal text]' '-F[use the pattern as literal text]' '--ignore-case[ignore letter case]' '-i[ignore letter case]' )
     fi
     _arguments '(-h --help)'{-h,--help}'[show usage]' "${search_flags[@]}" '1:search pattern:' "2:search root:$search_root" '*: :_message "no additional arguments"'
   }
@@ -373,7 +373,7 @@ if (( $+functions[compdef] )); then
   }
 
   _zsh_fkill() {
-    _arguments '(-h --help)'{-h,--help}'[show usage]' '--all[select processes from all users]' '-a[select processes from all users]' '1:signal:_signals' '*: :_message "no additional arguments"'
+    _arguments '(-h --help)'{-h,--help}'[show usage]' '--all[show the processes of all users]' '-a[show the processes of all users]' '1:signal:_signals' '*: :_message "no additional arguments"'
   }
 
   _zsh_ports() {
@@ -412,8 +412,8 @@ if (( $+functions[compdef] )); then
   _zsh_zhelp() {
     _arguments \
       '(-h --help)'{-h,--help}'[show zhelp usage]' \
-      '--all[include commands unavailable on this machine]' \
-      '--plain[force deterministic plain-text output]' \
+      '--all[include the commands that are not available on this machine]' \
+      '--plain[print plain text and do not open the picker]' \
       '1:command or search query:_zsh_zhelp_commands' \
       '*:additional search term:'
   }
@@ -421,10 +421,10 @@ if (( $+functions[compdef] )); then
   _zsh_zwork() {
     local -A workspaces local_names
     local -a actions=(
-      '--pick:Choose a workspace with fzf' 'list:List workspace paths' 'save:Save this directory locally'
-      'go:Enter a workspace' 'path:Print a workspace path'
-      'run:Run a command in a workspace' 'check:Find missing directories'
-      '--help:Show usage'
+      '--pick:Select a workspace in a picker' 'list:Show the workspaces and their paths' 'save:Save this directory as a workspace'
+      'go:Go to a workspace' 'path:Print the path of a workspace'
+      'run:Run a command in a workspace' 'check:Find the workspaces with a missing directory'
+      '--help:Show the help text'
     )
     if (( CURRENT == 2 )); then
       _describe 'workspace action' actions
@@ -443,8 +443,8 @@ if (( $+functions[compdef] )); then
 
   _zsh_zmachine() {
     local -a actions=(
-      'show:Summarize this shell' 'snapshot:Print a portable snapshot'
-      'compare:Compare a snapshot with this shell' '--help:Show usage'
+      'show:Show a summary of this shell' 'snapshot:Print a snapshot for a different machine'
+      'compare:Compare a snapshot with this shell' '--help:Show the help text'
     )
     if (( CURRENT == 2 )); then
       _describe 'machine action' actions
@@ -456,8 +456,8 @@ if (( $+functions[compdef] )); then
   _zsh_zdoctor() {
     _arguments \
       '(-h --help)'{-h,--help}'[show zdoctor usage]' \
-      '--network[probe the myip and weather endpoints]' \
-      '--secrets[check secret-tool without retrieving values]'
+      '--network[connect to the myip and weather endpoints]' \
+      '--secrets[connect to Secret Service; reads no values]'
   }
 
   _zsh_ztheme() {
@@ -505,7 +505,7 @@ if (( $+functions[compdef] )); then
   _zsh_tips() {
     _arguments \
       '(-h --help)'{-h,--help}'[show tips usage]' \
-      '--all[list every tip available on this machine]' \
+      '--all[show all tips for the tools on this machine]' \
       '*: :_message "search text"'
   }
 
