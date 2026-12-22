@@ -150,7 +150,8 @@ These items stay on your machine after you delete the directory:
 
 | Item | Location | What you can do |
 |---|---|---|
-| fzf and zoxide caches | `${XDG_CACHE_HOME:-~/.cache}/zsh/` | Delete the directory. |
+| fzf cache | `${XDG_CACHE_HOME:-~/.cache}/zsh/fzf/` | Delete the `fzf` directory. Keep the other files in `zsh/`, because different software can use them. |
+| zoxide cache | `${XDG_CACHE_HOME:-~/.cache}/zsh/zoxide/` | Delete the `zoxide` directory only. |
 | `npkg` cache | `${XDG_CACHE_HOME:-~/.cache}/npkg/` | Delete the directory. |
 | Names of the `cgm` credentials | `${XDG_DATA_HOME:-~/.local/share}/cgm/` | Delete the directory after you delete the credentials. |
 | Values of the `cgm` credentials | Secret Service | Use `cgm delete <name ...>` before you remove the configuration. |
@@ -765,7 +766,9 @@ The letter case of the suffix is not important. The exception is `.Z`, which mus
 **Caution:** By default, `extract` removes a single `.gz`, `.bz2`, `.xz`, `.lzma` or `.Z` file after a successful decompression. It keeps archives and `.zst` files.
 
 - `--keep` (`-k`) keeps the compressed file.
-- `--destination <dir>` (`-C`) extracts into a directory that exists. It also keeps a single compressed file. It does not replace a file in the destination. The new file has the same permissions as the input.
+- `--destination <dir>` (`-C`) extracts into a directory that exists.
+  - For a single compressed file, such as `.gz`, it keeps the input. It does not replace a file in the destination. The new file has the same permissions as the input.
+  - **Caution:** For an archive, such as `.tar.gz` or `.zip`, there is no such protection. `tar` replaces files that have the same name and does not ask. Other archive tools can ask you first.
 - For a suffix with uppercase letters, such as `.Xz` or `.BZ2`, `extract` removes the suffix itself. It does not replace an output file that exists. If the input is a symlink, use `--destination`.
 - `extract` looks for the necessary tool when you run it. For `.7z`, it tries `7z`, `7zz` and then `7za`.
 - If a file name starts with `-`, put `--` before it.

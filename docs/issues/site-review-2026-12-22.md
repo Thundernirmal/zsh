@@ -232,7 +232,7 @@ The configuration also writes these items. Tell the user which items stay after 
 | Item | Location |
 | --- | --- |
 | Workspace names | `~/.config/zsh/workspaces.local.conf`. Make a copy before you delete the directory. |
-| fzf and zoxide caches | `${XDG_CACHE_HOME:-~/.cache}/zsh/` |
+| fzf and zoxide caches | `${XDG_CACHE_HOME:-~/.cache}/zsh/fzf/` and `${XDG_CACHE_HOME:-~/.cache}/zsh/zoxide/` |
 | `npkg` cache | `${XDG_CACHE_HOME:-~/.cache}/npkg/` |
 | Names of `cgm` credentials | `${XDG_DATA_HOME:-~/.local/share}/cgm/` |
 | Values of `cgm` credentials | Secret Service. Run `cgm delete <name ...>` before removal. |
