@@ -361,32 +361,32 @@ ztheme export nord          # print the assignments for ~/.zshrc; does not edit 
 
 | Option | State | Behavior |
 |---|---|---|
-| `AUTO_PUSHD` | on | Every `cd` pushes the previous directory onto the stack |
-| `PUSHD_IGNORE_DUPS` | on | Directory stack omits duplicates |
-| `PUSHD_SILENT` | on | Stack changes do not print automatically |
-| `GLOB_DOTS` | off | Ordinary globs exclude dotfiles |
-| `NUMERIC_GLOB_SORT` | on | `file2` sorts before `file10` |
-| `CORRECT` | off | Disables command spell-correction prompts |
-| `NO_BEEP` | on | Suppresses the terminal bell |
-| `INTERACTIVE_COMMENTS` | on | Allows `#` comments on interactive command lines |
+| `AUTO_PUSHD` | on | Each `cd` puts the previous directory on the directory stack |
+| `PUSHD_IGNORE_DUPS` | on | The directory stack contains each directory only one time |
+| `PUSHD_SILENT` | on | Zsh does not print the stack when it changes |
+| `GLOB_DOTS` | off | A usual glob does not include dotfiles |
+| `NUMERIC_GLOB_SORT` | on | `file2` comes before `file10` |
+| `CORRECT` | off | Zsh does not ask you to correct the spelling of a command |
+| `NO_BEEP` | on | The terminal bell is off |
+| `INTERACTIVE_COMMENTS` | on | You can write `#` comments on the command line |
 
-Include dotfiles explicitly with `(D)`:
+To include dotfiles in a glob, add `(D)`:
 
 ```zsh
 print -rl -- *        # visible entries
 print -rl -- *(D)     # visible and hidden entries
-print -rl -- **/*(D)  # recursive, including hidden entries
+print -rl -- **/*(D)  # all levels, with hidden entries
 ```
 
-Other useful Zsh globs:
+These Zsh globs are also useful:
 
 ```zsh
 print -rl -- **/*.js
-print -rl -- *(.m-1)      # files modified in the last day
+print -rl -- *(.m-1)      # files that changed in the last day
 print -rl -- *(Lk+100)    # files larger than 100 KiB
 ```
 
-`EXTENDED_GLOB` is intentionally left off so `HEAD^`, `nixpkgs#bat`, and URLs with `#` pass through unquoted. Set `setopt EXTENDED_GLOB` in `~/.zshrc` if you want `^`, `~`, and `#` glob operators; `init.zsh` will not unset it.
+`EXTENDED_GLOB` is off. This is intentional, because you can then type `HEAD^`, `nixpkgs#bat` and URLs with `#` without quotes. If you want the glob operators `^`, `~` and `#`, set `setopt EXTENDED_GLOB` in `~/.zshrc`. `init.zsh` does not turn it off.
 
 ### Directory stack
 
@@ -398,13 +398,13 @@ cd ~1
 popd
 ```
 
-With `AUTO_PUSHD`, ordinary `cd`, `mkcd`, `croot`, `zwork go`, `zwork --pick` and `fbr` worktree jumps keep a directory stack without duplicate paths. Use `dirs -v` to find the index, then `cd ~2` to revisit entry 2.
+With `AUTO_PUSHD`, these commands keep a directory stack without duplicate paths: `cd`, `mkcd`, `croot`, `zwork go`, `zwork --pick` and a change of worktree in `fbr`. Use `dirs -v` to find the number of an entry. Then use, for example, `cd ~2` to go to entry 2.
 
 ### History
 
 | Setting | Value or state |
 |---|---|
-| `HISTFILE` | `~/.zsh_history`, or `ZSH_HISTFILE` when set |
+| `HISTFILE` | `~/.zsh_history`, or `ZSH_HISTFILE` if it is set |
 | `HISTSIZE` / `SAVEHIST` | `100000` |
 | `APPEND_HISTORY` | on |
 | `SHARE_HISTORY` | on |
@@ -413,13 +413,13 @@ With `AUTO_PUSHD`, ordinary `cd`, `mkcd`, `croot`, `zwork go`, `zwork --pick` an
 | `HIST_IGNORE_SPACE` | on |
 | `HIST_REDUCE_BLANKS` | on |
 
-`10-history.zsh` overrides any earlier `HISTFILE` (such as Oh My Zsh's). To relocate history, export `ZSH_HISTFILE` before sourcing `init.zsh` and ensure its parent directory exists:
+`10-history.zsh` replaces an earlier `HISTFILE`, for example the value from Oh My Zsh. To move the history, export `ZSH_HISTFILE` before the line that sources `init.zsh`. Make sure that its parent directory exists:
 
 ```zsh
 export ZSH_HISTFILE="${XDG_STATE_HOME:-$HOME/.local/state}/zsh/history"
 ```
 
-History is shared across shells. Commands prefixed with a space are not saved, duplicate search results are skipped, and extra blanks are collapsed.
+All open shells share the history. Zsh does not save a command that starts with a space. A search does not show the same command two times, and Zsh removes unnecessary spaces.
 
 ## Completion
 
