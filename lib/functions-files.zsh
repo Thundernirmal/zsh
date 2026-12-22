@@ -332,15 +332,18 @@ _search_pick_collect() {
   if [[ $command_name == ft ]]; then
     # Validate file<NUL>line:text before previewing it. Split off just the
     # file and line, leaving tabs in the matching text intact and searchable.
-    # rg can append an unnumbered binary notice even after valid matches.
+    # Only rg emits unnumbered binary notices. Match the complete diagnostic
+    # to avoid dropping similar-looking fragments of malformed paths.
+    local notice_filter=''
+    if [[ $2 == rg ]]; then
+      notice_filter='/^[^\x00]+: (WARNING: stopped searching binary file after match|binary file matches) \(found "\\0" byte around offset [0-9]+\)$/d'
+    fi
     "$@" | {
-      rows=$(LC_ALL=C command sed -E '
-        /^[^\t\x00]+\x00[1-9][0-9]*:/!{
-          /^[^\x00]*: (WARNING: stopped searching binary file after match|binary file matches) \(found .*\)$/d
-          Q 65
-        }
-        s/\x00([0-9]+):/\t\1\t/
-      ')
+      rows=$(LC_ALL=C command sed -E \
+        -e '/^[^\t\x00]+\x00[1-9][0-9]*:/!{' \
+        -e "$notice_filter" \
+        -e 'Q 65' -e '}' \
+        -e 's/\x00([0-9]+):/\t\1\t/')
     }
     # Only the search may fail partially. Never use a failed parser's output.
     local -a stages=( "${pipestatus[@]}" )

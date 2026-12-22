@@ -883,7 +883,9 @@ def run_pick_checks(zsh_bin: str, fzf_bin: str) -> None:
         # Never turn a fragment of a path into a preview or editor target.
         (fixture / "broken\nname").write_text("ambiguous\n")
         (fixture / "bad\t9:field").write_text("tabname\n")
-        for command in ("ff --pick broken .", "ft --pick ambiguous .", "ft --pick tabname ."):
+        (fixture / "prefix: binary file matches (found data)\nother.md").write_text("disguised\n")
+        for command in ("ff --pick broken .", "ft --pick ambiguous .", "ft --pick tabname .",
+                        "ft --pick disguised ."):
             rendered = run_pick_scenario(zsh_bin, fzf_bin, fixture, command, None, None, env)
             if result_value(rendered, "RESULT_RC") != "1" or "invalid search result" not in rendered:
                 raise AssertionError(f"{command} accepted an ambiguous filename: {rendered!r}")
