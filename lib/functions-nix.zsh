@@ -9,15 +9,15 @@
     print 'Usage: npkg <command> [args]'
     print ''
     print 'Commands:'
-    print '  add [pkg ...]        Add package(s); with no args opens an fzf picker'
+    print '  add [pkg ...]        Add packages. With no arguments, open a picker'
     print '  install [pkg ...]    Alias for add'
-    print '  find [--] [query ...] Fuzzy-pick nixpkgs attributes and add selections'
-    print '  search <query>       Run a plain nixpkgs search with descriptions'
-    print '  list                 List packages in the current profile (name, version, attribute)'
-    print '  remove [pkg ...]     Remove package(s); with no args opens an fzf picker'
-    print '  outdated             Compare installed and evaluated Nix output identities'
-    print '  refresh              Rebuild the cached nixpkgs attribute index'
-    print '  upgrade [pkg ...]    Upgrade all packages or only the named ones'
+    print '  find [--] [query ...]  Select nixpkgs packages in a picker and add them'
+    print '  search <query>       Search nixpkgs and print the descriptions'
+    print '  list                 Show the name, version, and attribute of each package'
+    print '  remove [pkg ...]     Remove packages. With no arguments, open a picker'
+    print '  outdated             Compare the installed and the evaluated Nix outputs'
+    print '  refresh              Build the cache of nixpkgs attributes again'
+    print '  upgrade [pkg ...]    Upgrade all packages, or only the packages that you name'
     print '  help                 Show this help text'
     print ''
     print 'Examples:'
@@ -29,15 +29,16 @@
     print '  npkg upgrade'
     print ''
     print 'Notes:'
-    print '  - Bare install names become nixpkgs#<name>; any option passes all add arguments to nix unchanged'
-    print '  - npkg find searches a cached list of nixpkgs attribute names'
-    print '  - npkg refresh and outdated need jq'
-    print '  - Interactive add/find/remove needs jq and fzf 0.68.0+'
-    print '  - refresh/outdated/check/diff accept no operands; -h/--help shows usage'
-    print '  - find/pick/fzf recognizes -h/--help before --; after -- they are query text'
-    print '  - list prints one compact line per package when jq is available; with any argument, or without jq, it is nix profile list'
-    print '  - Native add/remove/list/search/upgrade arguments pass through as documented'
-    print '  - Advanced nix flags can be passed through by calling nix directly'
+    print '  - npkg add changes a name such as bat to nixpkgs#bat'
+    print '  - If npkg add has an option, it sends all arguments to nix without a change'
+    print '  - npkg find searches a cache of nixpkgs attribute names'
+    print '  - jq is necessary for npkg refresh and npkg outdated'
+    print '  - jq and fzf 0.68.0+ are necessary for the add, find, and remove pickers'
+    print '  - refresh, outdated, check, and diff accept only -h or --help'
+    print '  - In find, pick, and fzf, the words after -- are always query text'
+    print '  - npkg list with an argument, or without jq, runs nix profile list'
+    print '  - npkg sends the arguments of add, remove, list, search, and upgrade to nix'
+    print '  - To use other nix options, run nix directly'
   }
 
   _npkg_helper_usage() {
@@ -45,16 +46,17 @@
     case $1 in
       refresh)
         print 'Usage: npkg refresh [-h|--help]'
-        print 'Rebuild the cached nixpkgs attribute index. No operands are accepted.'
+        print 'Build the cache of nixpkgs attributes again. This command accepts no operands.'
         ;;
       outdated|check|diff)
         print -r -- "Usage: npkg $1 [-h|--help]"
-        print 'Compare installed and evaluated outputs in the current profile. No operands are accepted.'
+        print 'Compare the installed and the evaluated outputs of the current profile.'
+        print 'This command accepts no operands.'
         ;;
       find|pick|fzf)
         print -r -- "Usage: npkg $1 [-h|--help] [--] [query ...]"
-        print 'Open the install picker with the supplied query words.'
-        print 'Use -- before a literal -h or --help query word.'
+        print 'Open the picker to add packages. The picker starts with the query words.'
+        print 'To search for the text -h or --help, put -- before it.'
         ;;
     esac
   }
@@ -199,7 +201,7 @@
 
     if ! command -v jq >/dev/null 2>&1; then
       print -u2 -r -- "npkg: jq is required for interactive ${action}"
-      print -u2 -r -- "npkg: install jq or use non-interactive commands like 'npkg search <query>'"
+      print -u2 -r -- "npkg: install jq, or use a command without a picker, such as 'npkg search <query>'"
       return 1
     fi
 

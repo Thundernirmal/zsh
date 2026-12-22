@@ -2,151 +2,151 @@
 # First-use availability checks use Zsh's prehashed command table.
 
 _zsh_tip_pool=(
-  "Run ztheme current to preview glyphs; set NO_NERD_FONT=1 if needed"
-  "Use .., ..., or .... to move up one, two, or three directories"
-  "Run dirs -v to inspect the directory stack or - to go back"
-  "Use *(D) when a glob should include hidden entries"
-  "Start a command with a space to keep it out of saved history"
-  "Use ZSH_HISTFILE=path before sourcing init.zsh to keep history elsewhere"
-  "Run zhelp to find a command and queue an editable example"
-  "Run tips <query> to list every tip about a command; tips --all lists them all"
-  "Use zwork save app in a project, then zwork go app from anywhere"
-  "Use zmachine compare laptop.txt to check this shell against a saved snapshot"
-  "Run zdoctor to check the setup and see why output looks plain"
-  "Use ztheme show custom to inspect; ztheme use custom applies the palette"
-  "Use ZSH_FZF_LAYOUT=roomy for a larger rounded finder with extra spacing"
-  "Run ll for a detailed listing that includes hidden entries"
+  "Run ztheme current to see your glyphs; set NO_NERD_FONT=1 if they look wrong"
+  "Use .., ..., or .... to go up one, two, or three directories"
+  "Run dirs -v to see the directory stack, or - to go back"
+  "Use *(D) to include hidden entries in a glob"
+  "Start a command with a space to keep it out of the saved history"
+  "Use ZSH_HISTFILE=path before init.zsh loads to move the history file"
+  "Run zhelp to find a command and put an example on the command line"
+  "Run tips <query> to see the tips for one command, or tips --all for all tips"
+  "Use zwork save app in a project, then zwork go app from any directory"
+  "Use zmachine compare laptop.txt to compare this shell with a saved snapshot"
+  "Run zdoctor to find setup problems and the cause of plain output"
+  "Use ZSH_UI_CUSTOM_COLORS to set all 15 colors, then run ztheme use custom"
+  "Use ZSH_FZF_LAYOUT=roomy to make the pickers larger"
+  "Run ll to see a detailed list that includes hidden entries"
   "Run ff <pattern> [path] to find files by name"
-  "Run ft <pattern> [path] to search file contents"
-  "Run extract --keep file.gz to preserve the compressed input"
-  "Run extract --destination DIR archive.tar.gz to unpack somewhere else"
-  "Use ff --no-ignore to search .git and ignored files too"
-  "Use ft --hidden --no-ignore to search hidden and ignored files"
+  "Run ft <pattern> [path] to search text in files"
+  "Run extract --keep file.gz to keep the compressed file"
+  "Run extract --destination DIR archive.tar.gz to extract the files into DIR"
+  "Use ff --no-ignore to include .git and ignored files"
+  "Use ft --hidden --no-ignore to include hidden and ignored files"
   "Use ft -w for whole words, -i to ignore case, or -F for literal text"
-  "Use --help with any helper to see its usage"
-  "Run mkcd <dir> to create and enter a directory"
-  "Run croot to jump to the current Git repository root"
-  "Run glog to see the latest 20 commits as a graph"
-  "Run gpr to pull the current branch with rebase"
-  "Run gun to undo the latest commit but keep changes staged"
-  "Run gitcount to count non-merge commits by contributor"
-  "Run path to inspect every PATH entry"
-  "Run dusage [path] [count] to rank immediate entries by size"
-  "Run bigfiles [path] [count] to rank files recursively"
-  "Run ports to list listening sockets or ports 8080 to narrow the results"
-  "Run myip to show your public IP address"
-  "Run weather for a concise HTTPS forecast"
-  "Run peek <file> to preview its first 200 lines"
-  "Run headers <url> to follow redirects and print HTTP headers"
-  "Press Tab after a custom command to see valid arguments"
+  "Use --help with a command to see its usage"
+  "Run mkcd <dir> to make a directory and go into it"
+  "Run croot to go to the root directory of the current Git repository"
+  "Run glog to see the last 20 commits as a graph"
+  "Run gpr to pull the current branch and rebase your commits"
+  "Run gun to undo the last commit and keep its changes staged"
+  "Run gitcount to count commits by contributor, without merge commits"
+  "Run path to see each entry of PATH"
+  "Run dusage [path] [count] to see which entries use the most disk space"
+  "Run bigfiles [path] [count] to see the largest files below a path"
+  "Run ports to see all listening sockets, or ports 8080 to see one port"
+  "Run myip to see your public IP address"
+  "Run weather to see a short forecast from https://wttr.in"
+  "Run peek <file> to see its first 200 lines"
+  "Run headers <url> to see the HTTP headers of the URL and of each redirect"
+  "Press Tab after a command to see its valid arguments"
 )
 
 if (( ${+galiases[G]} )); then
   _zsh_tip_pool+=(
-    "Use G, L, or W to pipe to grep, less, or wc -l"
-    "Use NE to hide stderr or NUL to hide all output"
-    "Use quotes around 'H' to keep a global alias literal"
+    "Use G, L, or W to pipe output to grep, less, or wc -l"
+    "Use NE to hide standard error, or NUL to hide all output"
+    "Use quotes, for example 'H', to type a global alias as text"
   )
 fi
 
 if [[ -r /sys/firmware/acpi/platform_profile || -r /sys/devices/platform/asus-nb-wmi/fan_boost_mode ]]; then
-  _zsh_tip_pool+=("Run fanprofile to show the current laptop performance profile")
+  _zsh_tip_pool+=("Run fanprofile to see the performance profile of the laptop")
 fi
 
 if (( $+commands[bat] || $+commands[batcat] )); then
-  _zsh_tip_pool+=("Run bcat <file> to print it with bat highlighting; cat stays plain")
+  _zsh_tip_pool+=("Run bcat <file> to see it with syntax colors; the output of cat stays plain")
 fi
 
 if (( $+commands[zoxide] )); then
-  _zsh_tip_pool+=("Use z <query> to jump to a remembered directory")
+  _zsh_tip_pool+=("Use z <query> to go to a directory that you visited before")
 fi
 
 if [[ ${_FZF_STATE:-blocked} == ready ]] && [[ -o interactive ]] && [[ -z ${ZSH_EXECUTION_STRING:-} ]]; then
   _zsh_tip_pool+=(
-    "Press Ctrl+R to search history and insert a command"
-    "Press Ctrl+T to insert a selected file path"
-    "Press Alt+C to select and enter a directory"
-      "Press Ctrl+P in a picker to hide its preview; Ctrl+/ toggles wrapping"
-    "Run zwork --pick app to filter workspaces, then Ctrl+U to see them all"
-    "Run fkill TERM to stop selected processes; use fkill 9 only to force"
-    "Run fkill --all to include processes from all users"
-    "Run fbr to pick a branch and check it out or enter its worktree"
-    "Run fbr <query> to filter branches and press Ctrl-P to toggle the log preview"
-    "Run ff --pick <pattern> to choose a match and open it in your editor"
-    "Run ft --pick <pattern> to open a matching line at its line number"
-    "Use * in fbr to spot the current branch and [WT] for other worktrees"
+    "Press Ctrl+R to search the history and insert a command"
+    "Press Ctrl+T to insert the path of a selected file"
+    "Press Alt+C to select a directory and go into it"
+    "Press Ctrl+P in a picker to hide or show the preview; Ctrl+/ wraps lines"
+    "Run zwork --pick app to filter workspaces, then press Ctrl+U to see all"
+    "Run fkill TERM to stop selected processes; use fkill 9 only if TERM fails"
+    "Run fkill --all to include the processes of all users"
+    "Run fbr to select a branch, then check it out or enter its worktree"
+    "Run fbr <query> to filter branches; Ctrl+P hides or shows the log preview"
+    "Run ff --pick <pattern> to select a match and open it in your editor"
+    "Run ft --pick <pattern> to select a match and open the file at that line"
+    "Use fbr to see the current branch (*) and the other worktrees ([WT])"
   )
 
   if (( $+commands[zoxide] )); then
     _zsh_tip_pool+=(
-      "Use zi to select a remembered directory interactively"
-      "Press Ctrl+P in zi to preview a directory"
+      "Use zi to select a directory that you visited before"
+      "Press Ctrl+P in zi to hide or show the directory preview"
     )
   fi
 fi
 
 if alias lt >/dev/null 2>&1; then
-  _zsh_tip_pool+=("Run lt for a tree view up to three levels deep")
+  _zsh_tip_pool+=("Run lt to see a directory tree with a maximum of three levels")
 fi
 
 if (( $+functions[cgm] )); then
   _zsh_tip_pool+=(
-      "Run cgm set OPENAI_KEY to store a credential securely"
-    "Run cgm env OPENAI_KEY to load a credential into this shell"
-    "Run cgm list to show saved names without retrieving values"
-    "Run cgm status to check which saved names are exported in this shell"
-    "Run cgm check to ping Secret Service without retrieving values"
-    "Run zdoctor --secrets to include a Secret Service ping in the diagnosis"
+    "Run cgm set OPENAI_API_KEY to store a credential in Secret Service"
+    "Run cgm env OPENAI_API_KEY to load a credential into this shell"
+    "Run cgm list to see the saved names; it does not read the values"
+    "Run cgm status to see which saved names are exported in this shell"
+    "Run cgm check to make sure that Secret Service responds; it reads no values"
+    "Run zdoctor --secrets to include Secret Service in the checks"
   )
 fi
 
 if (( $+commands[nix] )); then
   _zsh_tip_pool+=(
     "Run npkg add bat to add a package to the current Nix profile"
-    "Use nixpkgs#bat with npkg add when also passing a nix option like --priority"
+    "Use nixpkgs#bat, not bat, if npkg add also has an option such as --priority"
     "Run npkg search ripgrep to search nixpkgs"
-    "Run npkg list to show the current Nix profile"
+    "Run npkg list to see the packages in the current Nix profile"
   )
 fi
 
 if (( $+commands[nix] && $+commands[jq] )); then
   _zsh_tip_pool+=(
-    "Run npkg refresh to rebuild the cached nixpkgs attribute list"
-    "Run npkg outdated to check for Nix output changes"
+    "Run npkg refresh to build the cache of nixpkgs attributes again"
+    "Run npkg outdated to find Nix packages with different outputs"
   )
 fi
 
 if (( $+commands[nix] && $+commands[jq] )) && [[ ${_FZF_STATE:-blocked} == ready ]]; then
   _zsh_tip_pool+=(
-        "Run npkg remove with no arguments to select active installed packages"
+    "Run npkg remove with no arguments to select the packages to remove"
   )
 fi
 
 if (( $+commands[paru] || $+commands[pacman] || $+commands[apt] || $+commands[dnf] || $+commands[brew] || $+commands[flatpak] || ($+commands[nix] && $+functions[npkg]) || $+commands[npm] )); then
   _zsh_tip_pool+=(
-    "Run upkg to check every detected package manager for updates"
-    "Run upkg search ripgrep to search every detected manager"
-    "Run upkg managers to show active and alternate backends"
-    "Run upkg plan to list updates without installing anything"
-    "Run upkg clean --dry-run before package cleanup"
-    "Use Ctrl+C during upkg to stop remaining managers and cleanup phases"
-    "Run upkg plan and compare per-manager elapsed times in the summary"
-    "Use upkg plan --parallel to check every manager at the same time"
+    "Run upkg to find updates in all detected package managers"
+    "Run upkg search ripgrep to search all detected package managers"
+    "Run upkg managers to see the active and the alternate package managers"
+    "Run upkg plan to see the available updates; it installs no packages"
+    "Run upkg clean --dry-run before you clean up packages"
+    "Press Ctrl+C in upkg to stop the remaining managers and cleanup phases"
+    "Run upkg plan and compare the elapsed time of each package manager"
+    "Use upkg plan --parallel to check all package managers at the same time"
   )
 fi
 
 if (( $+commands[paru] || $+commands[pacman] || $+commands[apt] || $+commands[dnf] )); then
   _zsh_tip_pool+=(
-    "Run upkg upgrade --sudo to authorize system package upgrades"
-    "Run upkg clean --sudo to authorize system package cleanup"
+    "Run upkg upgrade --sudo to authorize upgrades of system packages"
+    "Run upkg clean --sudo to authorize the cleanup of system packages"
   )
 fi
 
 if (( $+commands[dnf] )); then
   _zsh_tip_pool+=(
     "Run upkg search ripgrep --only=dnf to search RPM package names"
-    'Use upkg --only dnf to select DNF even when another distro backend is active'
-    "Run upkg clean --dry-run --only dnf to preview cache removal"
+    "Use upkg --only dnf if a different system package manager is active"
+    "Run upkg clean --dry-run --only dnf to preview the cleanup of the DNF cache"
   )
 fi
 
@@ -158,7 +158,7 @@ fi
 
 if (( $+commands[pacman] && $+commands[checkupdates] && $+commands[fakeroot] )); then
   _zsh_tip_pool+=(
-    "Run checkupdates for a fresh Arch repo inventory without changing the live DB"
+    "Run checkupdates to find Arch updates; it does not change the live database"
   )
 fi
 
@@ -166,11 +166,12 @@ typeset -g _ZSH_TIPS_LAST=''
 
 _zsh_tips_usage() {
   print 'Usage: tips [--all | <query>]'
-  print 'Print one random short usage tip; run it again for another.'
+  print 'Show one short tip about the use of this configuration.'
   print ''
-  print '  tips            One random tip, never the same one twice in a row'
-  print '  tips --all      Every tip available on this machine, one per line'
-  print '  tips <query>    Tips containing the query (case-insensitive), one per line'
+  print '  tips            Show a random tip, but not the same tip two times in sequence'
+  print '  tips --all      Show all tips for the tools on this machine, one on each line'
+  print '  tips <query>    Show the tips that contain the query; ignores letter case'
+  print '  -h, --help      Show this help text'
 }
 
 tips() {
@@ -245,7 +246,7 @@ tips() {
     _ui_section_break
     print -nr -- '  '
     _ui_color muted
-    print -r -- 'Run tips again, or tips --all to browse'
+    print -r -- 'Run tips again, or run tips --all to see all tips'
     _ui_reset
     return 0
   fi

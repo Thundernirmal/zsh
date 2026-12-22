@@ -2,10 +2,21 @@
 
 _extract_usage() {
   print 'Usage: extract [--keep] [--destination <dir>] <file>'
+  print 'Extract the files from an archive, or decompress one file.'
   print ''
-  print 'Supported archives: tar, zip, rar, 7z, gzip, bzip2, xz, zstd, lzma, lzip, and compress.'
-  print 'Archives and .zst inputs are kept. Other bare compressed inputs are removed on success.'
-  print -r -- '--keep preserves a bare compressed input, and --destination implies keep.'
+  print 'Options:'
+  print '  -k, --keep, --keep-input         Keep the compressed input file'
+  print '  -C, --destination, --dest <dir>  Extract into this existing directory'
+  print '  -h, --help                       Show this help text'
+  print '  --                               End the options. Then a name can start with -'
+  print ''
+  print 'Input files:'
+  print '  extract keeps archives (for example .tar.gz, .zip, .rar, .7z) and .zst files.'
+  print '  extract removes other .gz, .bz2, .xz, .lzma, and .Z files after a success.'
+  print '  To keep these files, use --keep. --destination also keeps them.'
+  print ''
+  print 'Supported types:'
+  print '  tar, zip, rar, 7z, gzip, bzip2, xz, zstd, lzma, lzip, compress'
 }
 
 _extract_stream_to() {
@@ -15,7 +26,7 @@ _extract_stream_to() {
   local -a source_mode
 
   temp=$(command mktemp "${output}.partial.XXXXXX") || {
-    print -u2 -r -- "extract: cannot create a temporary output beside '$output'"
+    print -u2 -r -- "extract: cannot create a temporary file next to '$output'"
     return 1
   }
   {
@@ -32,7 +43,7 @@ _extract_stream_to() {
     # Same-directory hard-link publication refuses every existing destination,
     # including a dangling symlink, without a check-then-overwrite race.
     command ln -T -- "$temp" "$output" || {
-      print -u2 -r -- "extract: cannot publish '$output'; destination must not exist"
+      print -u2 -r -- "extract: cannot write '$output'; a file with this name must not exist"
       return 1
     }
   } always {
@@ -243,7 +254,7 @@ extract() {
     zmodload -F zsh/stat b:zstat || return 1
     zstat -LH before -- "$archive" || return 1
     if [[ -L $archive || ( $keep_input == 0 && $decoder != unzstd && $before[nlink] != 1 ) ]]; then
-      print -u2 -r -- "extract: refusing in-place extraction of linked input '$archive_arg'"
+      print -u2 -r -- "extract: '$archive_arg' is a symlink or has a hard link; use --destination to extract it"
       return 1
     fi
     _extract_stream_to "$output" "$archive" "$decoder" || return $?
@@ -252,7 +263,7 @@ extract() {
       local field
       for field in device inode nlink size mtime ctime; do
         if [[ $before[$field] != $after[$field] ]]; then
-          print -u2 -r -- "extract: input changed during extraction, leaving '$archive_arg' in place"
+          print -u2 -r -- "extract: '$archive_arg' changed during the extraction; extract did not remove it"
           return 1
         fi
       done
@@ -278,7 +289,7 @@ mkcd() {
   case ${1:-} in
     -h|--help)
       print 'Usage: mkcd <directory>'
-      print 'Create the directory if needed, then enter it.'
+      print 'Make the directory if it does not exist, then go into it.'
       return 0
       ;;
   esac
@@ -299,9 +310,19 @@ mkcd() {
 # Print the name-search options without depending on a backend.
 _ff_usage() {
   print 'Usage: ff [--pick] [--hidden|--no-hidden] [--no-ignore] [--follow|--no-follow] <pattern> [path]'
-  print 'Find names case-insensitively; hidden entries and symlink following are enabled by default.'
-  print -r -- 'Returns 1 when nothing matched. --pick chooses a match in fzf and opens it in $VISUAL or $EDITOR.'
-  print -r -- '.git directories are skipped; --no-ignore includes them and, with fd, ignored entries too.'
+  print 'Find files and directories by name. The search ignores letter case.'
+  print ''
+  print 'Options:'
+  print '  --hidden     Include hidden entries (default)'
+  print '  --no-hidden  Do not include hidden entries'
+  print '  --no-ignore  Include .git directories. With fd, also include ignored entries'
+  print '  --follow     Follow symlinks (default)'
+  print '  --no-follow  Do not follow symlinks'
+  print -r -- '  --pick       Select a match in a picker and open it in $VISUAL or $EDITOR'
+  print '  -h, --help   Show this help text'
+  print '  --           End the options. Then a pattern can start with -'
+  print ''
+  print 'The exit status is 1 if there is no match.'
 }
 
 # Shared by ff --pick and ft --pick. Both need a ready fzf and a terminal.
@@ -560,7 +581,7 @@ ff() {
     find_args=()
     (( follow )) && find_args+=(-L)
     find_args+=("$search_root")
-    (( no_ignore )) && print -u2 -r -- 'ff: find fallback has no ignore-file filtering; --no-ignore only stops skipping .git directories'
+    (( no_ignore )) && print -u2 -r -- 'ff: find does not read ignore files; --no-ignore only includes .git directories'
     if (( hidden )) && (( no_ignore )); then
       find_args+=(-iname "*$pattern*" "$emit")
     elif (( hidden )); then
@@ -621,10 +642,22 @@ _ff_pick() {
 # Print the content-search options without depending on a backend.
 _ft_usage() {
   print 'Usage: ft [--pick] [--hidden] [--no-ignore] [--follow] [--fixed-strings] [--ignore-case] [--word-regexp] <pattern> [path]'
-  print 'Search text with rg or grep. Use -F for literal text, -i to ignore case, or -w for whole words.'
-  print -r -- '--pick chooses a matching line in fzf and opens its file at that line in $VISUAL or $EDITOR.'
-  print -r -- 'If some paths cannot be searched, --pick warns and shows the matches it found.'
-  print 'The grep fallback already traverses hidden files and does not read ignore files.'
+  print 'Search text in files with rg. If rg is not installed, ft uses grep.'
+  print ''
+  print 'Options:'
+  print '  --hidden             Include hidden files'
+  print '  --no-ignore          Include files that ignore files exclude'
+  print '  --follow             Follow symlinks'
+  print '  -F, --fixed-strings  Use the pattern as literal text, not as an expression'
+  print '  -i, --ignore-case    Ignore letter case'
+  print '  -w, --word-regexp    Find whole words only'
+  print '  --pick               Select a match in a picker and open the file at that line'
+  print -r -- '                       in $VISUAL or $EDITOR'
+  print '  -h, --help           Show this help text'
+  print '  --                   End the options. Then a pattern can start with -'
+  print ''
+  print 'If ft cannot search a path, --pick shows a warning and the available matches.'
+  print 'grep always includes hidden and ignored files.'
 }
 
 # Find text in files (uses ripgrep if available, falls back to grep)
@@ -714,8 +747,8 @@ ft() {
     search_args+=(--color=auto -- "$pattern" "$search_root")
     command rg "${search_args[@]}"
   else
-    (( hidden )) && print -u2 -r -- 'ft: grep fallback includes hidden files by default; --hidden is already in effect'
-    (( no_ignore )) && print -u2 -r -- 'ft: grep fallback has no ignore-file filtering; --no-ignore is already in effect'
+    (( hidden )) && print -u2 -r -- 'ft: grep always includes hidden files; --hidden has no effect'
+    (( no_ignore )) && print -u2 -r -- 'ft: grep does not read ignore files; --no-ignore has no effect'
     if (( follow )); then
       search_args=(-RnI)
     else
@@ -793,7 +826,8 @@ peek() {
   case ${1:-} in
     -h|--help)
       print 'Usage: peek <file>'
-      print 'Preview the first 200 lines of a file with bat or batcat when available, otherwise sed.'
+      print 'Show the first 200 lines of a file with bat or batcat.'
+      print 'If these tools are not installed, peek uses sed.'
       return 0
       ;;
   esac
@@ -972,7 +1006,9 @@ dusage() {
   case ${1:-} in
     -h|--help)
       print 'Usage: dusage [path] [count]'
-      print 'Rank immediate entries, retaining partial rows when du reports an error.'
+      print 'Show the size of each entry in a directory, the largest entry first.'
+      print 'The default path is the current directory. The default count is 20.'
+      print 'If du reports an error, dusage shows the available rows.'
       return 0
       ;;
   esac
@@ -1023,7 +1059,7 @@ dusage() {
 
   if (( ${#records[@]} == 0 )); then
     if (( scan_status != 0 )); then
-      print -u2 -r -- "dusage: incomplete scan in '$display_target' (du exit $scan_status); results are partial"
+      print -u2 -r -- "dusage: incomplete scan in '$display_target' (du exit $scan_status); the results are not complete"
       _zsh_scan_print_errors dusage
       return $scan_status
     fi
@@ -1047,7 +1083,7 @@ dusage() {
       printf '%-8s %s\n' "$size_text" "$REPLY"
     done
     if (( scan_status != 0 )); then
-      print -u2 -r -- "dusage: incomplete scan in '$display_target' (du exit $scan_status); results are partial"
+      print -u2 -r -- "dusage: incomplete scan in '$display_target' (du exit $scan_status); the results are not complete"
       _zsh_scan_print_errors dusage
       return $scan_status
     fi
@@ -1085,7 +1121,7 @@ dusage() {
   _ui_panel_kv 'Entries' "${#lines[@]}" muted text
   _ui_panel_kv 'Total' "$(_ui_human_kib "$total_kib")" muted text
   if (( scan_status != 0 )); then
-    _ui_panel_kv 'Warning' "Incomplete scan ($incomplete_detail); results are partial" warning text
+    _ui_panel_kv 'Warning' "Incomplete scan ($incomplete_detail); the results are not complete" warning text
     # Not truncated: the middle of the path is usually what explains the error.
     _zsh_scan_errors_reply && _ui_panel_kv 'Scan errors' "$REPLY" warning text
   fi
@@ -1139,7 +1175,7 @@ dusage() {
   print -r -- "$footer_text"
   _ui_reset
   if (( scan_status != 0 )); then
-    print -u2 -r -- "dusage: incomplete scan in '$display_target' ($incomplete_detail); results are partial"
+    print -u2 -r -- "dusage: incomplete scan in '$display_target' ($incomplete_detail); the results are not complete"
   fi
   break
   done
@@ -1156,7 +1192,9 @@ bigfiles() {
   case ${1:-} in
     -h|--help)
       print 'Usage: bigfiles [path] [count]'
-      print 'Rank files recursively, retaining partial rows when find or du reports an error.'
+      print 'Show the largest files in a directory and its subdirectories.'
+      print 'The default path is the current directory. The default count is 20.'
+      print 'If find or du reports an error, bigfiles shows the available rows.'
       return 0
       ;;
   esac
@@ -1207,7 +1245,7 @@ bigfiles() {
 
   if (( ${#records[@]} == 0 && ${scan_result[count]:-0} == 0 )); then
     if (( incomplete_status != 0 )); then
-      print -u2 -r -- "bigfiles: incomplete scan in '$display_target' ($incomplete_detail); results are partial"
+      print -u2 -r -- "bigfiles: incomplete scan in '$display_target' ($incomplete_detail); the results are not complete"
       _zsh_scan_print_errors bigfiles
       return $incomplete_status
     fi
@@ -1217,7 +1255,7 @@ bigfiles() {
     fi
 
     _ui_title_line 'Big Files' "$display_target" accent '󰉋' '*'
-    _ui_panel_kv 'Status' 'No files found under target' muted text
+    _ui_panel_kv 'Status' 'There are no files below this path' muted text
     _ui_section_break
     print -nr -- '  '
     _ui_color muted
@@ -1244,7 +1282,7 @@ bigfiles() {
       printf '%-8s %s\n' "$size_text" "$REPLY"
     done
     if (( incomplete_status != 0 )); then
-      print -u2 -r -- "bigfiles: incomplete scan in '$display_target' ($incomplete_detail); results are partial"
+      print -u2 -r -- "bigfiles: incomplete scan in '$display_target' ($incomplete_detail); the results are not complete"
       _zsh_scan_print_errors bigfiles
       return $incomplete_status
     fi
@@ -1282,7 +1320,7 @@ bigfiles() {
   _ui_panel_kv 'Total' "$(_ui_human_kib "$total_kib")" muted text
   _ui_panel_kv 'Bars' 'relative to the largest file' muted muted
   if (( incomplete_status != 0 )); then
-    _ui_panel_kv 'Warning' "Incomplete scan ($incomplete_detail); results are partial" warning text
+    _ui_panel_kv 'Warning' "Incomplete scan ($incomplete_detail); the results are not complete" warning text
     # Not truncated: the middle of the path is usually what explains the error.
     _zsh_scan_errors_reply && _ui_panel_kv 'Scan errors' "$REPLY" warning text
   fi
@@ -1351,7 +1389,7 @@ bigfiles() {
   print -r -- "$footer_text"
   _ui_reset
   if (( incomplete_status != 0 )); then
-    print -u2 -r -- "bigfiles: incomplete scan in '$display_target' ($incomplete_detail); results are partial"
+    print -u2 -r -- "bigfiles: incomplete scan in '$display_target' ($incomplete_detail); the results are not complete"
   fi
   break
   done
@@ -1413,9 +1451,21 @@ zwork() {
     -h|--help)
       (( $# == 1 )) || return 2
       print -r -- 'Usage: zwork [list] | --pick [query ...] | go NAME | path NAME | run NAME COMMAND [ARG...] | save NAME | check | --help'
-      print -r -- 'Use --pick to filter names and paths with fzf. Clear the query to see all workspaces.'
-      print -r -- 'Save this directory locally with zwork save NAME. Use go to enter it or run to stay here.'
-      print -r -- 'Shared names live in ~/.config/zsh/workspaces.conf. Edit workspaces.local.conf for overrides.'
+      print -r -- 'Give a name to a directory, then use the name from any directory.'
+      print -r -- ''
+      print -r -- 'Commands:'
+      print -r -- '  list                          Show the workspaces and their paths (default)'
+      print -r -- '  --pick [query ...]            Select a workspace in a picker and go to it'
+      print -r -- '  go NAME                       Go to a workspace'
+      print -r -- '  path NAME                     Print the path of a workspace'
+      print -r -- '  run NAME COMMAND [ARG...]     Run a command in a workspace and stay here'
+      print -r -- '  save NAME                     Save the current directory as a workspace'
+      print -r -- '  check                         Find workspaces with a missing directory'
+      print -r -- '  -h, --help                    Show this help text'
+      print -r -- ''
+      print -r -- 'Files in ~/.config/zsh:'
+      print -r -- '  workspaces.conf               The shared names'
+      print -r -- '  workspaces.local.conf         The names for this machine. These have priority'
       return 0 ;;
     --pick) ;;
     list|check) (( $# <= 1 )) || { print -u2 -- 'zwork: unexpected arguments'; return 2; } ;;
@@ -1448,16 +1498,16 @@ zwork() {
         return 1
       fi
       if [[ -L $file ]]; then
-        print -u2 -- 'zwork: refusing symlink configuration'
+        print -u2 -- 'zwork: workspaces.local.conf is a symlink; zwork does not write to it'
         return 1
       fi
       if (( ${+local_names[$name]} )); then
-        print -u2 -r -- "zwork: $name already has a local override; edit $file"
+        print -u2 -r -- "zwork: $name is already a local name; edit $file to change it"
         return 1
       fi
       # Separate the new record even when the existing file lacks a final newline.
       ( umask 077; print -r -- $'\n'"$name $PWD" >> "$file" ) || return 1
-      print -r -- "Saved $name. Enter with zwork go $name." ;;
+      print -r -- "Saved $name. To go to it, run zwork go $name." ;;
     list|--pick)
       local -a rows
       local selected marker query label

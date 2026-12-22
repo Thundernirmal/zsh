@@ -4,12 +4,12 @@ _ztheme_usage() {
   print 'Usage: ztheme <command> [theme]'
   print
   print 'Commands:'
-  print '  list             List built-in themes'
-  print '  current          Show the active session settings'
-  print '  show [theme]     Show semantic role values'
-  print '  use <theme>      Apply a theme to this shell session'
-  print '  reset            Restore defaults and clear any fzf override'
-  print '  export <theme>   Print safe settings for ~/.zshrc'
+  print '  list             Show the built-in themes'
+  print '  current          Show the settings of this session'
+  print '  show [theme]     Show the color of each semantic role'
+  print '  use <theme>      Use a theme in this shell session'
+  print '  reset            Use the default theme again, also for fzf'
+  print '  export <theme>   Print the settings for ~/.zshrc. This does not edit the file'
 }
 
 # Short usage error (message, one usage line, pointer to --help) on stderr.
@@ -70,7 +70,7 @@ _ztheme_apply() {
     [[ $mode == reset ]] && typeset -g ZSH_FZF_THEME=''
     _zsh_theme_resolve_settings
     if ! _ztheme_refresh_integrations; then
-      print -u2 -r -- 'ztheme: could not refresh finder presentation; theme unchanged'
+      print -u2 -r -- 'ztheme: could not update the picker options; the theme did not change'
       return 1
     fi
     committed=1

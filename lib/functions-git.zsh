@@ -8,7 +8,7 @@ croot() {
   case ${1:-} in
     -h|--help)
       print 'Usage: croot'
-      print 'Change to the root directory of the current Git repository.'
+      print 'Go to the root directory of the current Git repository.'
       return 0
       ;;
   esac
@@ -35,7 +35,8 @@ function gitcount() {
   case ${1:-} in
     -h|--help)
       print 'Usage: gitcount'
-      print 'Count non-merge commits by contributor in the current Git repository.'
+      print 'Count the commits of each contributor in the current Git repository.'
+      print 'The numbers do not include merge commits.'
       return 0
       ;;
   esac
@@ -213,9 +214,11 @@ fbr() {
   case ${1:-} in
     -h|--help)
       print 'Usage: fbr [query]'
-      print 'Pick a local or remote branch and enter its worktree or check it out.'
-      print '* marks the current branch. [WT] marks another worktree.'
-      print 'Any words after fbr start the picker with that query.'
+      print 'Select a local or remote branch in a picker, then check it out.'
+      print 'If a different worktree contains the branch, fbr goes to that worktree.'
+      print ''
+      print '* shows the current branch. [WT] shows a branch in a different worktree.'
+      print 'If you give a query, the picker starts with it.'
       return 0
       ;;
     --)

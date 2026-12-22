@@ -65,8 +65,19 @@ _fkill_normalize_signal() {
 
 _fkill_usage() {
   print 'Usage: fkill [--all] [signal]'
-  print 'Pick a process and send SIGTERM by default; use --all to include other users.'
-  print 'SIGKILL and multi-process selections require an explicit confirmation.'
+  print 'Select processes in a picker, then send them a signal.'
+  print ''
+  print 'Options:'
+  print '  -a, --all   Show the processes of all users, not only your processes'
+  print '  -h, --help  Show this help text'
+  print ''
+  print 'Signal:'
+  print '  Use a number or a name, for example 9, -9, KILL, or SIGKILL.'
+  print '  The default is SIGTERM (15), which asks a process to stop.'
+  print '  SIGKILL (9) stops a process immediately. Use it only if SIGTERM fails.'
+  print ''
+  print 'fkill asks for a confirmation before it sends SIGKILL.'
+  print 'It also asks if you select more than one process.'
 }
 
 fkill() {
@@ -122,7 +133,7 @@ fkill() {
   else
     current_user=$(command id -un 2>/dev/null) || current_user=${USER:-}
     [[ -n $current_user ]] || {
-      print -u2 -r -- 'fkill: cannot determine the current user; pass --all to list every process'
+      print -u2 -r -- 'fkill: cannot find the current user; use --all to show all processes'
       return 1
     }
     scope_label="user: $current_user"
@@ -219,8 +230,9 @@ headers() {
   case ${1:-} in
     -h|--help)
       print 'Usage: headers <url>'
-      print 'Fetch response headers through redirects with bounded timeouts.'
-      print 'Override ZSH_HTTP_CONNECT_TIMEOUT and ZSH_HTTP_MAX_TIME with positive seconds.'
+      print 'Follow the redirects of a URL and show the HTTP headers of each response.'
+      print 'The maximum time is 5 seconds to connect and 15 seconds in total.'
+      print 'To change it, set ZSH_HTTP_CONNECT_TIMEOUT and ZSH_HTTP_MAX_TIME in seconds.'
       return 0
       ;;
   esac
@@ -248,7 +260,8 @@ fanprofile() {
   case ${1:-} in
     -h|--help)
       print 'Usage: fanprofile'
-      print 'Show the current Linux platform or ASUS fan profile without changing it.'
+      print 'Show the current Linux platform profile or ASUS fan profile.'
+      print 'This command does not change the profile.'
       return 0
       ;;
   esac
@@ -360,8 +373,9 @@ ports() {
   case ${1:-} in
     -h|--help)
       print 'Usage: ports [port|process]'
-      print 'Show listening sockets, TCP first, with owning processes when permitted.'
-      print 'A number matches one port exactly; other text matches process names.'
+      print 'Show the listening sockets and the processes that use them. TCP is first.'
+      print 'A number shows only that port. Other text filters by process name.'
+      print 'If you do not have permission to see a process, ports shows - as its name.'
       return 0
       ;;
   esac
@@ -569,7 +583,7 @@ ports() {
     _ui_section_break
     print -nr -- '  '
     _ui_color muted
-    print -r -- 'An owner shown as - needs root to read: sudo ss -tulnp'
+    print -r -- 'To see the processes shown as -, run: sudo ss -tulnp'
     _ui_reset
   fi
   return 0
@@ -582,8 +596,9 @@ weather() {
   case ${1:-} in
     -h|--help)
       print 'Usage: weather'
-      print 'Fetch the default concise forecast from wttr.in with bounded timeouts.'
-      print 'Override ZSH_HTTP_CONNECT_TIMEOUT and ZSH_HTTP_MAX_TIME with positive seconds.'
+      print 'Get the short default forecast from https://wttr.in.'
+      print 'The maximum time is 5 seconds to connect and 15 seconds in total.'
+      print 'To change it, set ZSH_HTTP_CONNECT_TIMEOUT and ZSH_HTTP_MAX_TIME in seconds.'
       return 0
       ;;
   esac
@@ -660,8 +675,9 @@ myip() {
   case ${1:-} in
     -h|--help)
       print 'Usage: myip'
-      print 'Look up the public IP over HTTPS with bounded timeouts.'
-      print 'Override ZSH_HTTP_CONNECT_TIMEOUT and ZSH_HTTP_MAX_TIME with positive seconds.'
+      print 'Get your public IP address from https://ifconfig.me.'
+      print 'The maximum time is 5 seconds to connect and 15 seconds in total.'
+      print 'To change it, set ZSH_HTTP_CONNECT_TIMEOUT and ZSH_HTTP_MAX_TIME in seconds.'
       return 0
       ;;
   esac
@@ -685,7 +701,7 @@ myip() {
   # A captive portal can answer 200 with a page, so only print a real address.
   ip=${ip//$'\r'/}
   if ! _myip_is_ipv4 "$ip" && ! _myip_is_ipv6 "$ip"; then
-    print -u2 -r -- 'myip: the response is not an IP address; a captive portal or proxy may be answering'
+    print -u2 -r -- 'myip: the response is not an IP address; a login page or a proxy can cause this'
     return 1
   fi
   if _ui_plain_mode; then
@@ -714,7 +730,8 @@ path() {
   case ${1:-} in
     -h|--help)
       print 'Usage: path'
-      print 'List PATH entries while preserving empty components.'
+      print 'Show each entry of PATH on its own line.'
+      print 'An empty entry stays in the list, because Zsh reads it as the current directory.'
       return 0
       ;;
   esac
@@ -786,14 +803,17 @@ path() {
 _zdoctor_usage() {
   print 'Usage: zdoctor [--network] [--secrets]'
   print ''
-  print 'Diagnose the shared Zsh setup without changing it:'
-  print '  install location, module readability, completion readiness,'
-  print '  required and optional tools, glyph configuration, and'
-  print '  integration status (fzf, zoxide, cgm, npkg, global aliases).'
+  print 'Find problems in the setup of this configuration. zdoctor changes nothing.'
   print ''
-  print 'Network endpoints and Secret Service are probed only with:'
-  print '  --network   Check the myip and weather endpoints (curl, ZSH_HTTP_* timeouts)'
-  print '  --secrets   Ping Secret Service over D-Bus without retrieving any value'
+  print 'zdoctor examines these items:'
+  print '  - The install location, the modules, and completion'
+  print '  - The required tools, the optional tools, and the glyphs'
+  print '  - The integrations: fzf, zoxide, cgm, npkg, and global aliases'
+  print ''
+  print 'Options:'
+  print '  --network   Also connect to the myip and weather endpoints with curl'
+  print '  --secrets   Also ping Secret Service through D-Bus. This does not read a value'
+  print '  -h, --help  Show this help text'
 }
 
 # Names the first reason output falls back to plain, in the rich-mode check's order.
@@ -928,7 +948,7 @@ zdoctor() {
           _zdoctor_report fail "fzf $fzf_version is older than the $fzf_minimum minimum"
         fi
       else
-        _zdoctor_report fail "fzf version is unparseable (minimum $fzf_minimum)"
+        _zdoctor_report fail "cannot read the fzf version (minimum $fzf_minimum)"
       fi
     else
       _zdoctor_report fail "required tool missing: fzf (minimum $fzf_minimum)"
@@ -938,18 +958,18 @@ zdoctor() {
       if command -v $module >/dev/null 2>&1; then
         _zdoctor_report ok "optional tool: $module"
       else
-        _zdoctor_report warn "optional tool missing: $module (only its workflows stay unavailable)"
+        _zdoctor_report warn "optional tool missing: $module (only the functions that use it are unavailable)"
       fi
     done
     if command -v bat >/dev/null 2>&1 || command -v batcat >/dev/null 2>&1; then
       _zdoctor_report ok 'optional tool: bat/batcat'
     else
-      _zdoctor_report warn 'optional tool missing: bat/batcat (peek and previews fall back to sed)'
+      _zdoctor_report warn 'optional tool missing: bat/batcat (peek and previews use sed)'
     fi
     if command -v fd >/dev/null 2>&1 || command -v fdfind >/dev/null 2>&1; then
       _zdoctor_report ok 'optional tool: fd/fdfind'
     else
-      _zdoctor_report warn 'optional tool missing: fd/fdfind (ff falls back to find)'
+      _zdoctor_report warn 'optional tool missing: fd/fdfind (ff uses find)'
     fi
 
     if (( $+functions[_zsh_theme_resolve_glyph_tier] )); then
@@ -1025,7 +1045,7 @@ zdoctor() {
         fi
       fi
     else
-      _zdoctor_report note 'network endpoints not probed (pass --network to check myip and weather)'
+      _zdoctor_report note 'network endpoints not checked (use --network to check myip and weather)'
     fi
 
     if (( check_secrets )); then
@@ -1042,7 +1062,7 @@ zdoctor() {
         _zdoctor_report fail 'Secret Service is unreachable; no credential values were requested'
       fi
     else
-      _zdoctor_report note 'Secret Service not contacted (pass --secrets to check secret-tool)'
+      _zdoctor_report note 'Secret Service not checked (use --secrets to check it)'
     fi
 
     if (( failures > 0 )); then
@@ -1084,8 +1104,18 @@ _zmachine_snapshot() {
 
 _zmachine_usage() {
   print -r -- 'Usage: zmachine [show] | snapshot | compare FILE | --help'
-  print -r -- 'Show local machine facts, save a plain snapshot, or compare one with this shell.'
-  print -r -- 'Compare: - saved, + current; exit 0 same, 1 different, 2 invalid input.'
+  print -r -- 'Compare the shell setup of two machines. Use a snapshot from the other machine.'
+  print -r -- ''
+  print -r -- 'Commands:'
+  print -r -- '  show          Show the system, versions, themes, and tools (default)'
+  print -r -- '  snapshot      Print the same data as key=value lines. Save them in a file'
+  print -r -- '  compare FILE  Compare a saved snapshot with this shell'
+  print -r -- ''
+  print -r -- 'Options:'
+  print -r -- '  -h, --help    Show this help text'
+  print -r -- ''
+  print -r -- 'In the result of compare, - shows the saved value and + shows the current value.'
+  print -r -- 'Exit status: 0 = no difference, 1 = differences, 2 = invalid input.'
 }
 
 zmachine() {

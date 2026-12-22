@@ -1,52 +1,58 @@
-# ZSH-NNN: Specific observable failure
+# ZSH-NNN: Specific failure that you can see
 
 | Field | Value |
 | --- | --- |
 | Status | Open |
-| Priority | P1 or P2, with rationale in impact |
+| Priority | P1 or P2. Give the reason in the impact section. |
 | Audit date | YYYY-MM-DD |
 | Audited baseline | Commit SHA |
-| Affected surface | Commands, startup path, or integration |
-| Evidence | Reproduced fixture, native integration check, or source/manual inspection |
+| Affected surface | Commands, startup path or integration |
+| Evidence | Test fixture, check with the real tool, or inspection of the source |
 
 ## Summary
 
-Describe the concrete failure and why the reader needs to address it.
+Describe the failure. Tell the reader why a repair is necessary.
 
 ## Affected code and documentation
 
-Link the owning source files, function names, relevant test suites, and user documentation. Keep line references tied to the baseline if used.
+Make links to the source files, the function names, the related test suites and the user documentation. If you give line numbers, use those of the baseline.
 
 ## Trigger and reproduction
 
-State prerequisites, isolation boundaries, exact input/status/stream fixtures, steps, and observed results. Distinguish a runnable reproduction from a proposed future test. Do not use real credentials or live destructive package operations.
+Give the prerequisites, the limits of the isolation, the steps and the results. Give the exact input, exit status and output. Tell the reader if the reproduction can run now, or if it is only a proposal for a test. Do not use real credentials or package operations that remove data.
 
 ## Current behavior and impact
 
-Explain observable output, file or shell-state changes, return status, affected users, and practical consequence. State conditions and evidence limits without claiming unobserved compromise or data loss.
+Describe the output, the changes to files or the shell, the exit status, the affected users and the effect. Give the conditions and the limits of the evidence. Do not write that data loss or a security problem occurred if you did not see it.
 
 ## Root cause
 
-Explain the implementation assumption and control flow that produces the failure.
+Explain the incorrect assumption in the code and the steps that cause the failure.
 
 ## Fix goal and expected behavior
 
-Define the required result after the fix: successful behavior, failure behavior, side effects, status, and state preservation. Separate required outcomes from optional implementation choices.
+Describe the necessary result after the repair:
+
+- The behavior after success and after a failure
+- The side effects and the exit status
+- The state that must not change
+
+Keep the necessary results separate from the optional details of the implementation.
 
 ## Implementation constraints
 
-List portability, guards, lazy loading, safety boundaries, compatibility, dependencies, and documentation ownership requirements that the fix must preserve.
+List the requirements that the repair must keep: portability, guards, lazy loading, safety limits, compatibility, dependencies and documentation rules.
 
 ## Acceptance criteria
 
-- [ ] Add measurable success cases.
-- [ ] Add measurable error/cancellation/state-preservation cases.
-- [ ] Add a case that prevents recurrence of the original defect.
+- [ ] Add success conditions that you can measure.
+- [ ] Add conditions for errors, for cancellation and for the state that must not change.
+- [ ] Add a condition that prevents the initial failure.
 
 ## Validation plan
 
-Name targeted regressions and assertions, plus required zsh scripts/run-tests.zsh verification. Describe any optional isolated native checks and subagent review.
+Name the related tests and their assertions. Include `zsh scripts/run-tests.zsh`. Describe optional checks with the real tools in isolation, and the review by a subagent.
 
 ## References
 
-Link official documentation/man pages, upstream source where needed, related issue reports, and the relevant repository contract.
+Make links to the official documentation and the manual pages. If necessary, also make a link to the source of the tool. Add the related issues and the related rules of this repository.

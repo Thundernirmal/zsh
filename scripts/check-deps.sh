@@ -88,7 +88,7 @@ check_fzf() {
       ;;
     ''|*[!0-9.]*|.*|*.|*..*)
       fzf_problem=1
-      printf 'unsupported required: fzf has an unparseable version (minimum %s)\n' "$fzf_min_version"
+      printf 'unsupported required: fzf version is not readable (minimum %s)\n' "$fzf_min_version"
       record_missing required "fzf>=$fzf_min_version"
       return
       ;;
@@ -100,7 +100,7 @@ check_fzf() {
   IFS=$old_ifs
   if [ "$#" -ne 2 ] && [ "$#" -ne 3 ]; then
     fzf_problem=1
-    printf 'unsupported required: fzf has an unparseable version (minimum %s)\n' "$fzf_min_version"
+    printf 'unsupported required: fzf version is not readable (minimum %s)\n' "$fzf_min_version"
     record_missing required "fzf>=$fzf_min_version"
     return
   fi
@@ -111,14 +111,14 @@ check_fzf() {
   case "$fzf_major$fzf_minor$fzf_patch" in
     ''|*[!0-9]*)
       fzf_problem=1
-      printf 'unsupported required: fzf has an unparseable version (minimum %s)\n' "$fzf_min_version"
+      printf 'unsupported required: fzf version is not readable (minimum %s)\n' "$fzf_min_version"
       record_missing required "fzf>=$fzf_min_version"
       return
       ;;
   esac
   if [ "${#fzf_major}" -gt 9 ] || [ "${#fzf_minor}" -gt 9 ] || [ "${#fzf_patch}" -gt 9 ]; then
     fzf_problem=1
-    printf 'unsupported required: fzf has an unparseable version (minimum %s)\n' "$fzf_min_version"
+    printf 'unsupported required: fzf version is not readable (minimum %s)\n' "$fzf_min_version"
     record_missing required "fzf>=$fzf_min_version"
     return
   fi
@@ -163,12 +163,12 @@ print_hints() {
       ;;
     pacman)
       printf '  sudo pacman -S zsh git curl iproute2 lsd zoxide bat tree fd ripgrep jq libsecret\n'
-      printf '  Optional for fresh repo inventories: sudo pacman -S pacman-contrib fakeroot\n'
+      printf '  Optional for current Arch updates in upkg: sudo pacman -S pacman-contrib fakeroot\n'
       printf '  Optional for npkg: install Nix from https://nixos.org/download/\n'
       ;;
     brew)
       printf '  brew install zsh git curl lsd zoxide bat tree fd ripgrep jq libsecret\n'
-      printf '  On GNU/Linux, install ss via your distro package for iproute/iproute2.\n'
+      printf '  Install ss with the iproute or iproute2 package of your distribution.\n'
       printf '  Optional for npkg: install Nix from https://nixos.org/download/\n'
       ;;
     *)
@@ -178,7 +178,7 @@ print_hints() {
   esac
 
   if ! have_cmd setsid; then
-    printf '  Optional for captured package queries: install setsid from util-linux (Linux).\n'
+    printf '  Optional for package checks and searches in upkg and npkg: install setsid from util-linux.\n'
   fi
 
   if ! have_cmd gdbus; then
@@ -186,11 +186,11 @@ print_hints() {
   fi
 
   if [ "$fzf_problem" -ne 0 ]; then
-    printf '  Install fzf %s+ from a current supported package or https://github.com/junegunn/fzf#installation\n' "$fzf_min_version"
+    printf '  Install fzf %s or newer: https://github.com/junegunn/fzf#installation\n' "$fzf_min_version"
   fi
 }
 
-printf 'Checking shared Zsh config dependencies...\n\n'
+printf 'Checking the tools that the shared Zsh configuration uses...\n\n'
 
 check_cmd zsh required
 check_cmd git required

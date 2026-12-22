@@ -2,6 +2,9 @@
 
 set -u
 
+# These checks read non-ASCII text. Use a UTF-8 locale if the caller has none.
+[[ ${(L)${LC_ALL:-${LC_CTYPE:-${LANG:-}}}} == *utf(-|)8* ]] || export LC_ALL=C.UTF-8
+
 repo_dir=${0:A:h:h}
 tmp_dir=$(mktemp -d) || { print -u2 -- 'fatal: mktemp failed'; exit 1; }
 [ -n "$tmp_dir" ] || { print -u2 -- 'fatal: mktemp returned an empty path'; exit 1; }
@@ -116,8 +119,8 @@ test_healthy_fixture() {
   assert_contains "$output" 'note: global aliases are disabled' 'zdoctor reports default-off global aliases as a note' || return 1
   assert_not_contains "$output" 'warning: global aliases' 'zdoctor does not warn about a default setting' || return 1
   assert_contains "$output" 'note: output mode: plain (stdout is not a terminal)' 'zdoctor explains plain output' || return 1
-  assert_contains "$output" 'network endpoints not probed' 'zdoctor skips network probes by default' || return 1
-  assert_contains "$output" 'Secret Service not contacted' 'zdoctor skips secret probes by default' || return 1
+  assert_contains "$output" 'network endpoints not checked' 'zdoctor skips network probes by default' || return 1
+  assert_contains "$output" 'Secret Service not checked' 'zdoctor skips secret probes by default' || return 1
   assert_contains "$output" 'zdoctor: healthy' 'zdoctor summarizes a healthy setup' || return 1
   [[ ! -e $tmp_dir/doctor-curl.log ]] || {
     print -u2 -- 'not ok: default zdoctor never invokes curl'
@@ -226,7 +229,7 @@ test_fzf_wrapper_is_not_the_binary() {
   PATH=$old_path
   rehash
   assert_contains "$output" 'required tool missing: fzf' 'zdoctor reports fzf missing even when an fzf alias exists' || return 1
-  assert_not_contains "$output" 'fzf version is unparseable' 'zdoctor never runs an fzf alias as the binary' || return 1
+  assert_not_contains "$output" 'cannot read the fzf version' 'zdoctor never runs an fzf alias as the binary' || return 1
 }
 
 test_glyph_reporting() {

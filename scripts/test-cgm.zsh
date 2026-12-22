@@ -660,8 +660,8 @@ test_help_and_rich_ui() {
   assert_contains "$output" 'env --all' 'help documents all-credential loading' || return 1
   assert_contains "$output" 'status' 'help documents current-shell credential status' || return 1
   assert_contains "$output" 'check' 'help documents the explicit backend check' || return 1
-  assert_contains "$output" 'values stay hidden' 'help states the non-disclosure contract' || return 1
-  assert_contains "$output" 'delete returns nonzero if a current-shell variable cannot be unset' 'help documents partial deletion status' || return 1
+  assert_contains "$output" 'They do not show the values' 'help states the non-disclosure contract' || return 1
+  assert_contains "$output" 'the exit status of cgm delete is not zero' 'help documents partial deletion status' || return 1
 
   cgm unknown >"$output_file" 2>"$error_file"
   rc=$?

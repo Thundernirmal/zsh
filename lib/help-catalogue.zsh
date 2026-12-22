@@ -120,7 +120,7 @@ _zsh_help_unavailable_reason() {
 
   if [[ ${_ZSH_HELP_KIND[$id]-} == alias && ${_ZSH_HELP_USAGE[$id]-} == '<command> '* ]] &&
     ! _zsh_help_entry_exists "$id"; then
-    REPLY='opt-in; export ZSH_GLOBAL_ALIASES=1 before startup'
+    REPLY='disabled; export ZSH_GLOBAL_ALIASES=1 before startup'
   else
     REPLY="needs ${_ZSH_HELP_DEPS[$id]}"
   fi
@@ -346,12 +346,13 @@ _zsh_help_close_matches() {
 }
 
 _zsh_help_usage() {
-  print 'Usage: zhelp [options] [query]'
+  print 'Usage: zhelp [--all] [--plain] [query]'
+  print 'Find a command and put its example on the command line.'
   print ''
   print 'Options:'
-  print '  --all       Include unavailable commands'
-  print '  --plain     Force plain-text output'
-  print '  -h, --help  Show help'
+  print '  --all       Include the commands that are not available on this machine'
+  print '  --plain     Print plain text and do not open the picker'
+  print '  -h, --help  Show this help text'
 }
 
 zhelp() {
@@ -401,7 +402,7 @@ zhelp() {
     if (( ! include_all )) && ! _zsh_help_is_available "$query"; then
       _zsh_help_unavailable_reason "$query"
       print -u2 -- "zhelp: command is unavailable: $query ($REPLY)"
-      print -u2 -r -- "Run 'zhelp --all $retry' to view its help."
+      print -u2 -r -- "Run 'zhelp --all $retry' to see its help."
       return 1
     fi
     _zsh_help_render_detail "$query"
@@ -417,7 +418,7 @@ zhelp() {
       if (( ${#reply[@]} > 0 )); then
         print -u2 -- "zhelp: no available commands matched: $query"
         print -u2 -- "${#reply[@]} unavailable command(s) match: ${(j:, :)${(@)reply[1,5]}}"
-        print -u2 -r -- "Run 'zhelp --all $retry' to view requirements."
+        print -u2 -r -- "Run 'zhelp --all $retry' to see the requirements."
         return 1
       fi
     fi
@@ -435,6 +436,6 @@ zhelp() {
 
   _zsh_help_render_list "$include_all" "${matches[@]}"
   if (( hidden_count > 0 )); then
-    print -r -- "$hidden_count unavailable command(s) hidden; run 'zhelp --all${query:+ $retry}' to view requirements."
+    print -r -- "$hidden_count unavailable command(s) hidden; run 'zhelp --all${query:+ $retry}' to see the requirements."
   fi
 }

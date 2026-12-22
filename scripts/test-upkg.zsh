@@ -2,6 +2,9 @@
 
 set -u
 
+# These checks read non-ASCII text. Use a UTF-8 locale if the caller has none.
+[[ ${(L)${LC_ALL:-${LC_CTYPE:-${LANG:-}}}} == *utf(-|)8* ]] || export LC_ALL=C.UTF-8
+
 repo_dir=${0:A:h:h}
 original_path=$PATH
 fakebin=$(mktemp -d) || { print -u2 -- 'fatal: mktemp failed for fakebin'; exit 1; }

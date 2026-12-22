@@ -140,8 +140,8 @@ test_search_options() {
   rehash
   output=$(ft --hidden --no-ignore --follow --fixed-strings 'a.b' "$tmp_dir" 2>&1); rc=$?
   assert_status "$rc" 0 'ft keeps the grep fallback usable with explicit controls' || return 1
-  assert_contains "$output" 'grep fallback includes hidden files' 'ft explains hidden fallback behavior' || return 1
-  assert_contains "$output" 'grep fallback has no ignore-file filtering' 'ft explains ignore fallback behavior' || return 1
+  assert_contains "$output" 'grep always includes hidden files' 'ft explains hidden fallback behavior' || return 1
+  assert_contains "$output" 'grep does not read ignore files' 'ft explains ignore fallback behavior' || return 1
   assert_file_contains "$log_file" 'grep -RnI -F' 'ft maps follow and fixed-string controls to grep' || return 1
   ft --ignore-case 'a.b' "$tmp_dir" >/dev/null 2>&1; rc=$?
   assert_status "$rc" 0 'ft accepts --ignore-case with grep' || return 1
@@ -575,6 +575,58 @@ test_npkg_helper_arguments() (
   print 'ok: npkg native operands retain expansion, quoting, and profile forwarding'
 )
 
+# ZSH-110: the help text and the parser must agree. Option names come from the
+# case patterns of the loaded function, so a new option without help text fails.
+test_help_explains_each_option() {
+  emulate -L zsh
+  setopt extendedglob
+
+  local command_name line word output
+  local -a accepted documented missing_help unknown_help wide
+
+  for command_name in extract ff ft fkill zdoctor zmachine; do
+    "$command_name" --help >/dev/null 2>&1
+    accepted=() documented=()
+    for line in "${(@f)functions[$command_name]}"; do
+      line=${line##[[:space:]]#}
+      # A pattern line looks like: (-h|--help) ...
+      [[ $line == \(-* ]] || continue
+      line=${${line#\(}%%\)*}
+      for word in "${(@s:|:)line}"; do
+        word=${${word//[[:space:]]/}%%=*}
+        [[ $word == (-[[:alpha:]]|--[[:alpha:]-]##) ]] && accepted+=("$word")
+      done
+    done
+    output=$("$command_name" --help) || return 1
+    wide=( ${(M)${(f)output}:#?(#c81,)} )
+    wide=( ${wide:#Usage:*} )
+    (( ${#wide} == 0 )) || { print -u2 -r -- "not ok: $command_name --help fits 80 columns: $wide[1]"; return 1; }
+    for line in "${(@f)output}"; do
+      # An option line looks like:   -h, --help  Description
+      [[ $line == '  '-[^[:space:]]* ]] || continue
+      line=${${line##[[:space:]]#}%%  *}
+      for word in ${(s:, :)line}; do
+        word=${word%% *}
+        [[ $word == -- ]] || documented+=("$word")
+      done
+    done
+    missing_help=( ${${(u)accepted}:|documented} )
+    unknown_help=( ${${(u)documented}:|accepted} )
+    (( ${#accepted} )) || { print -u2 -- "not ok: $command_name options found in the parser"; return 1; }
+    assert_equals "$missing_help" '' "$command_name --help explains each accepted option" || return 1
+    assert_equals "$unknown_help" '' "$command_name accepts each option in its help text" || return 1
+  done
+
+  output=$(extract --help)
+  assert_contains "$output" '.gz, .bz2, .xz, .lzma, and .Z' 'extract --help names the inputs that it removes' || return 1
+  assert_contains "$output" '--keep' 'extract --help explains --keep' || return 1
+  output=$(zmachine --help)
+  for word in show snapshot compare; do
+    [[ $output == *$'\n  '$word* ]] || { print -u2 -- "not ok: zmachine --help explains $word"; return 1; }
+  done
+  print -- 'ok: zmachine --help explains each subcommand'
+}
+
 test_usage_errors() {
   local output rc
   local -a lines
@@ -695,6 +747,7 @@ main() {
 
   test_help || return 1
   test_usage_errors || return 1
+  test_help_explains_each_option || return 1
   test_unknown_option_errors || return 1
   test_error_prefixes_and_status || return 1
   test_ff_streams_and_backends || return 1

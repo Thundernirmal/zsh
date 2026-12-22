@@ -1101,7 +1101,7 @@ test_fzf_dependency_checker() {
   blocked_cases=(
     'missing|unused|0|0|missing required: fzf (minimum 0.68.0)'
     'version failure|0.68.0|7|1|unsupported required: fzf version check failed (minimum 0.68.0)'
-    'malformed|not-a-version|0|1|unsupported required: fzf has an unparseable version (minimum 0.68.0)'
+    'malformed|not-a-version|0|1|unsupported required: fzf version is not readable (minimum 0.68.0)'
     'prerelease|0.69.0-beta|0|1|unsupported required: fzf 0.69.0-beta is a prerelease (minimum 0.68.0)'
     'below minimum|0.67.9|0|1|unsupported required: fzf 0.67.9 (minimum 0.68.0)'
   )
