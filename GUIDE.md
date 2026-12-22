@@ -29,10 +29,10 @@ Read [Before you start](#before-you-start) first. Then do these steps:
 1. Clone a release into `~/.config/zsh`. `init.zsh` loads its modules from that fixed location.
 
    ```sh
-   git clone --branch v2026.12.22 https://github.com/Thundernirmal/zsh.git "$HOME/.config/zsh"
+   git clone --branch v2026.12.23 https://github.com/Thundernirmal/zsh.git "$HOME/.config/zsh"
    ```
 
-   This command installs release `v2026.12.22`. For the newest tag, refer to the [latest release](https://github.com/Thundernirmal/zsh/releases/latest) and use its tag in the command.
+   This command installs release `v2026.12.23`. For the newest tag, refer to the [latest release](https://github.com/Thundernirmal/zsh/releases/latest) and use its tag in the command.
 
 2. Add this block near the end of `~/.zshrc`:
 
@@ -103,7 +103,7 @@ git -C "$HOME/.config/zsh" tag --list 'v*' --sort=-v:refname | head -n 1
 The last command prints the newest tag. Use that tag in this command:
 
 ```sh
-git -C "$HOME/.config/zsh" checkout v2026.12.22
+git -C "$HOME/.config/zsh" checkout v2026.12.23
 ```
 
 **For the `master` branch**, the first line is `On branch master`. Pull the new commits:

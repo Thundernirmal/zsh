@@ -13,7 +13,7 @@ Read [Before you start](./GUIDE.md#before-you-start) first. It tells you which e
 1. Clone the release into `~/.config/zsh`. `init.zsh` loads its modules from that fixed location.
 
    ```sh
-   git clone --branch v2026.12.22 https://github.com/Thundernirmal/zsh.git "$HOME/.config/zsh"
+   git clone --branch v2026.12.23 https://github.com/Thundernirmal/zsh.git "$HOME/.config/zsh"
    ```
 
    For the newest tag, refer to the [latest release](https://github.com/Thundernirmal/zsh/releases/latest).
