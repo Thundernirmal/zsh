@@ -44,7 +44,7 @@ _upkg_usage() {
   print '  managers            Show the active and the alternate managers'
   print '  help                Show this help text'
   print ''
-  print 'Options:'
+  print 'Flags:'
   print '  --only <list>       Use only these manager IDs. Put commas between them'
   print '  --skip <list>       Do not use these manager IDs. Put commas between them'
   print '  --sudo              Authorize upgrades and cleanup with root privileges'
