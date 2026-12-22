@@ -36,7 +36,7 @@
     print '  - jq and fzf 0.68.0+ are necessary for the add, find, and remove pickers'
     print '  - refresh, outdated, check, and diff accept only -h or --help'
     print '  - In find, pick, and fzf, the words after -- are always query text'
-    print '  - npkg list with an argument, or without jq, shows the output of nix profile list'
+    print '  - npkg list with an argument, or without jq, runs nix profile list'
     print '  - npkg sends the arguments of add, remove, list, search, and upgrade to nix'
     print '  - To use other nix options, run nix directly'
   }

@@ -48,7 +48,7 @@ _upkg_usage() {
   print '  --only <list>       Use only these manager IDs. Put commas between them'
   print '  --skip <list>       Do not use these manager IDs. Put commas between them'
   print '  --sudo              Authorize upgrades and cleanup with root privileges'
-  print '  --dry-run           Show the updates or preview the cleanup. Change no packages'
+  print '  --dry-run           Show the updates or preview the cleanup. Change nothing'
   print '  --parallel          Check or search all managers at the same time'
   print '  -h, --help          Show this help text'
   print ''
